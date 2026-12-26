@@ -55,7 +55,8 @@ Widget pictured(Widget app) => RepaintBoundary(key: _screen, child: app);
 /// A picture of everything that is [pictured].
 ///
 /// Each computer draws letters a little differently. So there is only a bar in
-/// the color of the text for each line.
+/// the color of the text for each line. It is a pixel larger on every side,
+/// because letters have soft edges on a Mac, and hard ones on Linux.
 Future<Pixels> picture(WidgetTester tester) async {
   final screen = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_screen),
@@ -91,7 +92,8 @@ Future<Pixels> picture(WidgetTester tester) async {
     };
     final place = object.getTransformTo(screen);
     for (final line in lines) {
-      pixels.fill(MatrixUtils.transformRect(place, line.toRect()), color!);
+      final bar = MatrixUtils.transformRect(place, line.toRect()).inflate(1);
+      pixels.fill(bar, color!);
     }
     object.visitChildrenForSemantics(cover);
   }
