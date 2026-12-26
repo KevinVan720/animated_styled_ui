@@ -32,6 +32,12 @@ class Pixels {
     }
   }
 
+  /// The color of one pixel.
+  Color at(Offset place) {
+    final start = (place.dy.floor() * width + place.dx.floor()) * 4;
+    return Color.fromARGB(0xFF, data[start], data[start + 1], data[start + 2]);
+  }
+
   /// Fills a rectangle.
   void fill(Rect rect, Color color) {
     final argb = color.toARGB32();
@@ -54,9 +60,9 @@ Widget pictured(Widget app) => RepaintBoundary(key: _screen, child: app);
 
 /// A picture of everything that is [pictured].
 ///
-/// Each computer draws letters a little differently. So there is only a bar in
-/// the color of the text for each line. It is a pixel larger on every side,
-/// because letters have soft edges on a Mac, and hard ones on Linux.
+/// Each computer draws letters a little differently: they have soft edges on a
+/// Mac, and hard ones on Linux. So there is only a bar for each line of text, and
+/// for each icon. It has the color of the first letter, which is a block in tests.
 Future<Pixels> picture(WidgetTester tester) async {
   final screen = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_screen),
@@ -68,36 +74,50 @@ Future<Pixels> picture(WidgetTester tester) async {
     return data!.buffer.asUint8List();
   });
   final pixels = Pixels(data!, screen.size.width.toInt());
-  void cover(RenderObject object) {
-    final (lines, color) = switch (object) {
-      final RenderParagraph text => (
-        text.getBoxesForSelection(
-          TextSelection(
-            baseOffset: 0,
-            extentOffset: text.text.toPlainText().length,
-          ),
-        ),
-        text.text.style?.color,
-      ),
-      final RenderEditable text => (
-        text.getBoxesForSelection(
-          TextSelection(
-            baseOffset: 0,
-            extentOffset: text.text!.toPlainText().length,
-          ),
-        ),
-        text.text!.style?.color,
-      ),
-      _ => (const <TextBox>[], null),
+  void cover(RenderObject object, Rect visible) {
+    final text = switch (object) {
+      RenderParagraph(:final text) || RenderEditable(:final text?) => text,
+      _ => null,
     };
+    final length = text?.toPlainText().length ?? 0;
+    final all = TextSelection(baseOffset: 0, extentOffset: length);
+    final lines = switch (object) {
+      RenderParagraph() => object.getBoxesForSelection(all),
+      RenderEditable() => object.getBoxesForSelection(all),
+      _ => const <TextBox>[],
+    };
+    // Without the font of an icon, there is only an empty frame.
+    final icon = length == 1 ? text!.style!.color! : null;
     final place = object.getTransformTo(screen);
     for (final line in lines) {
-      final bar = MatrixUtils.transformRect(place, line.toRect()).inflate(1);
-      pixels.fill(bar, color!);
+      final Rect(:left, :top, :right, :bottom, :height) =
+          MatrixUtils.transformRect(place, line.toRect());
+      final letter = Offset(left + height / 2, top + height / 2);
+      if (!visible.contains(letter)) continue;
+      final bar = Rect.fromLTRB(
+        left.floorToDouble() - 1,
+        top.floorToDouble() - 1,
+        right.ceilToDouble() + 1,
+        bottom.ceilToDouble() + 1,
+      );
+      final behind = pixels.at(letter);
+      pixels.fill(
+        bar.intersect(visible),
+        icon == null ? behind : Color.alphaBlend(icon, behind),
+      );
     }
-    object.visitChildrenForSemantics(cover);
+    object.visitChildren((child) {
+      if (!object.paintsChild(child)) return;
+      final clip = object.describeApproximatePaintClip(child);
+      cover(
+        child,
+        clip == null
+            ? visible
+            : MatrixUtils.transformRect(place, clip).intersect(visible),
+      );
+    });
   }
 
-  cover(screen);
+  cover(screen, Offset.zero & screen.size);
   return pixels;
 }
