@@ -107,6 +107,31 @@ void main() {
     expect(reasons, [RawToastClosedReason.action]);
   });
 
+  testWidgets('It can have an icon that says how it went', (tester) async {
+    await tester.pumpWidget(
+      show(theme: const StyledThemeData(successColor: green)),
+    );
+    for (final (tone, icon, role) in [
+      (StyledTone.neutral, null, null),
+      (StyledTone.success, null, RawGlyph.success),
+      (StyledTone.error, null, RawGlyph.error),
+      (StyledTone.success, const Text('!'), null),
+    ]) {
+      final toast = showStyledToast(
+        context: page,
+        message: 'Sent',
+        tone: tone,
+        icon: icon,
+      );
+      await appear(tester);
+      final glyphs = tester.widgetList<StyledGlyph>(find.byType(StyledGlyph));
+      expect(glyphs.map((glyph) => glyph.role), [?role]);
+      expect(find.text('!'), icon == null ? findsNothing : findsOne);
+      toast.close();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('Several are above each other', (tester) async {
     await tester.pumpWidget(show());
     for (final text in ['One', 'Two']) {
@@ -132,9 +157,12 @@ void main() {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: StyledNavigationBar(
-            items: const [StyledTab('Home'), StyledTab('Search')],
-            index: 0,
-            onChanged: (_) {},
+            destinations: const [
+              StyledDestination(label: 'Home', icon: Text('•')),
+              StyledDestination(label: 'Search', icon: Text('•')),
+            ],
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
           ),
         ),
       ),
@@ -348,7 +376,7 @@ void main() {
     showStyledAlert<void>(
       context: page,
       title: 'Sure?',
-      actions: const [StyledAlertAction('Yes')],
+      actions: const [StyledAlertAction(label: 'Yes')],
     ).ignore();
     await tester.pumpAndSettle();
     await tester.pressKey(LogicalKeyboardKey.enter);
@@ -393,7 +421,7 @@ void main() {
     ),
     (
       'sheet',
-      (context) => showStyledSheet<void>(
+      (context) => showStyledBottomSheet<void>(
         context: context,
         builder: (context) => const SizedBox(height: 300, child: Text('Hello')),
       ).ignore(),
@@ -862,5 +890,335 @@ void main() {
     await tester.pumpWidget(app(key: UniqueKey(), const Text('login')));
     await tester.pump(const Duration(seconds: 1));
     expect(reasons, [RawToastClosedReason.cleared]);
+  });
+
+  group('In a toaster', () {
+    late BuildContext list, letter;
+
+    /// A list and what is open beside it, in a window of 1000 x 800.
+    Future<void> open(
+      WidgetTester tester, {
+      double listWidth = 300,
+      bool hasLetter = true,
+      Widget bar = const SizedBox.shrink(),
+      Widget Function(Widget panes)? around,
+    }) async {
+      tester.resize(const Size(1000, 800));
+      Widget pane(ValueChanged<BuildContext> set, Widget child) =>
+          StyledToaster(
+            child: Builder(
+              builder: (context) {
+                set(context);
+                return SizedBox.expand(child: child);
+              },
+            ),
+          );
+      final panes = Row(
+        children: [
+          SizedBox(
+            width: listWidth,
+            child: pane((it) => list = it, const Text('list')),
+          ),
+          Expanded(
+            child: hasLetter
+                ? pane(
+                    (it) => letter = it,
+                    Align(alignment: Alignment.bottomCenter, child: bar),
+                  )
+                : const Text('nothing'),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        show(child: around == null ? panes : around(panes)),
+      );
+    }
+
+    double middleOf(WidgetTester tester, String text) =>
+        tester.getCenter(find.text(text)).dx;
+
+    testWidgets('they are in the middle of that part', (tester) async {
+      await open(tester);
+      showStyledToast(context: list, message: 'Deleted', duration: null);
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      showStyledToast(context: page, message: 'Offline', duration: null);
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Deleted'), closeTo(150, 1));
+      expect(middleOf(tester, 'Saved'), closeTo(650, 1));
+      expect(middleOf(tester, 'Offline'), closeTo(500, 1));
+      // It is there from the start, and doesn't come from the middle.
+      showStyledToast(context: list, message: 'Next', duration: null);
+      await tester.pump();
+      await tester.pump();
+      expect(middleOf(tester, 'Next'), closeTo(150, 1));
+    });
+
+    testWidgets('they have the space of that part', (tester) async {
+      await open(tester);
+      final long = 'word ' * 40;
+      showStyledToast(context: list, message: long, duration: null);
+      await tester.pumpAndSettle();
+      final box = tester.getRect(
+        find.ancestor(of: find.text(long), matching: find.byType(Dismissible)),
+      );
+      expect(box.left, greaterThanOrEqualTo(16));
+      expect(box.right, lessThanOrEqualTo(300 - 16));
+    });
+
+    testWidgets('its key is enough', (tester) async {
+      final key = GlobalKey();
+      tester.resize(const Size(1000, 800));
+      await tester.pumpWidget(
+        show(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: 400,
+              child: StyledToaster(key: key, child: const SizedBox.expand()),
+            ),
+          ),
+        ),
+      );
+      showStyledToast(
+        context: key.currentContext!,
+        message: 'Saved',
+        duration: null,
+      );
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(800, 1));
+    });
+
+    testWidgets('each part has space for three', (tester) async {
+      await open(tester);
+      for (var i = 1; i <= 5; i++) {
+        showStyledToast(context: list, message: 'No. $i', duration: null);
+      }
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      expect(find.text('No. 3'), findsOne);
+      expect(find.text('No. 4'), findsNothing);
+      expect(find.text('Saved'), findsOne);
+    });
+
+    testWidgets('each part has its own alignment', (tester) async {
+      await open(tester);
+      showStyledToast(context: list, message: 'Deleted', duration: null);
+      showStyledToast(
+        context: letter,
+        message: 'Saved',
+        duration: null,
+        style: const Style(selfAlignment: AlignmentDirectional.topEnd),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Deleted')).dy, greaterThan(700));
+      expect(tester.getCenter(find.text('Saved')).dy, lessThan(100));
+      expect(middleOf(tester, 'Saved'), greaterThan(850));
+      expect(middleOf(tester, 'Deleted'), closeTo(150, 1));
+    });
+
+    testWidgets('they move with it', (tester) async {
+      await open(tester);
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      await open(tester, listWidth: 600);
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(800, 1));
+    });
+
+    testWidgets('they stay above a bar in it, and only those', (tester) async {
+      await open(tester);
+      showStyledToast(context: list, message: 'Deleted', duration: null);
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      final before = tester.getRect(find.text('Deleted'));
+      await open(
+        tester,
+        bar: const KeepToastsAbove(
+          child: SizedBox(width: double.infinity, height: 100),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Saved')).bottom, lessThan(700));
+      expect(tester.getRect(find.text('Deleted')), before);
+    });
+
+    testWidgets('they stay above the keyboard', (tester) async {
+      await open(
+        tester,
+        // It ends 200 pixels above the window.
+        around: (panes) =>
+            Padding(padding: const EdgeInsets.only(bottom: 200), child: panes),
+      );
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      final before = tester.getRect(find.text('Saved'));
+      expect(before.bottom, closeTo(600 - 28, 8));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 150);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Saved')), before);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Saved')).bottom, closeTo(500 - 28, 8));
+      expect(middleOf(tester, 'Saved'), closeTo(650, 1));
+    });
+
+    testWidgets('only the edges of the window have a camera', (tester) async {
+      tester.view.padding = const FakeViewPadding(left: 60, right: 40);
+      addTearDown(tester.view.resetPadding);
+      await open(tester);
+      final long = 'word ' * 60;
+      for (final part in [list, letter]) {
+        showStyledToast(
+          context: part,
+          message: long,
+          duration: null,
+          style: const Style(maxWidth: double.infinity),
+        );
+      }
+      await tester.pumpAndSettle();
+      final boxes = [
+        for (final it in tester.widgetList(find.byType(Dismissible)))
+          tester.getRect(find.byWidget(it)),
+      ];
+      expect(boxes.first.left, greaterThanOrEqualTo(60));
+      expect(boxes.first.right, closeTo(300 - 16, 10));
+      expect(boxes.last.left, closeTo(300 + 16, 10));
+      expect(boxes.last.right, lessThanOrEqualTo(1000 - 40));
+    });
+
+    testWidgets('they go on without it', (tester) async {
+      await open(tester);
+      final done = <String>[];
+      showStyledToast(
+        context: letter,
+        message: 'Deleted',
+        actionLabel: 'Undo',
+        onAction: () => done.add('undo'),
+        duration: null,
+      );
+      await tester.pumpAndSettle();
+      await open(tester, hasLetter: false);
+      await tester.pump();
+      // It doesn't appear a second time.
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(middleOf(tester, 'Undo'), inInclusiveRange(400, 700));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(done, ['undo']);
+      expect(find.text('Deleted'), findsNothing);
+    });
+
+    testWidgets('they go on if it is hidden or too small', (tester) async {
+      Widget tabs(Widget panes, int shown) => IndexedStack(
+        index: shown,
+        sizing: StackFit.expand,
+        children: [panes, const Text('another tab')],
+      );
+      await open(tester, around: (panes) => tabs(panes, 0));
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(650, 1));
+      await open(tester, around: (panes) => tabs(panes, 1));
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(500, 1));
+      await open(tester, around: (panes) => tabs(panes, 0));
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(650, 1));
+      await open(tester, listWidth: 850, around: (panes) => tabs(panes, 0));
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(500, 1));
+    });
+
+    testWidgets('one around the whole app changes nothing', (tester) async {
+      tester.resize(const Size(1000, 800));
+      late BuildContext page;
+      await tester.pumpWidget(
+        StyledApp(
+          builder: (context, child) => Padding(
+            padding: const EdgeInsets.only(left: 200),
+            child: StyledToaster(child: child!),
+          ),
+          home: Builder(
+            builder: (context) {
+              page = context;
+              return const Text('page');
+            },
+          ),
+        ),
+      );
+      showStyledToast(context: page, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      expect(middleOf(tester, 'Saved'), closeTo(600, 1));
+    });
+
+    testWidgets('F6 goes to the newest of all', (tester) async {
+      await open(tester);
+      final done = <String>[];
+      for (final (part, name) in [(letter, 'letter'), (list, 'list')]) {
+        showStyledToast(
+          context: part,
+          message: 'About the $name',
+          actionLabel: 'Undo $name',
+          onAction: () => done.add(name),
+          duration: null,
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(done, ['list']);
+      await tester.pumpAndSettle();
+      expect(find.text('About the list'), findsNothing);
+      expect(find.text('About the letter'), findsOne);
+    });
+
+    testWidgets('a mouse only keeps those that it is on', (tester) async {
+      await open(tester);
+      showStyledToast(context: list, message: 'Deleted');
+      showStyledToast(context: letter, message: 'Saved');
+      await appear(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Saved')));
+      await mouse.moveBy(const Offset(1, 0));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted'), findsNothing);
+      expect(find.text('Saved'), findsOne);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved'), findsNothing);
+      expect(layer, findsNothing);
+    });
+
+    testWidgets('what is between them can be pressed', (tester) async {
+      var presses = 0;
+      await open(
+        tester,
+        around: (panes) => Stack(
+          children: [
+            panes,
+            Positioned(
+              left: 400,
+              top: 100,
+              child: StyledButton(
+                onPressed: () => presses++,
+                child: const Text('Press'),
+              ),
+            ),
+          ],
+        ),
+      );
+      showStyledToast(context: list, message: 'Deleted', duration: null);
+      showStyledToast(context: letter, message: 'Saved', duration: null);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Press'));
+      expect(presses, 1);
+    });
   });
 }

@@ -1,3 +1,72 @@
+## [0.1.0-beta.2] - 12/26/2026
+
+Everything that an app needs: 101 components instead of 22, and an app, pages and
+a theme to put them in.
+
+- **Actions and marks:** icon buttons, a floating button, button groups, split
+  buttons, toolbars, toggle groups, links, chips, tags, badges, avatars and keys.
+- **Fields:** for searching, passwords, codes, numbers, choices from a long list,
+  ratings and files. All of them can have something before and after the text.
+- **Dates and pickers:** a calendar, fields for a date, a time, both or a range,
+  and pickers with a wheel, a ruler, a dial and colors.
+- **Navigation:** `StyledAppShell` has a bar, a rail or a drawer, whichever fits
+  the window. Also app bars, breadcrumbs, pages, steps and menu bars.
+- **Content:** cards, rows, sections, tables, data tables, trees, timelines,
+  messages, carousels, lists to sort by hand, swipe actions and split views.
+- **Over the page:** side sheets, action sheets, hover cards, context menus, a
+  command palette, a tour, and banners and toasts with a tone. In a large window,
+  a `StyledToaster` keeps toasts beside what they are about.
+- **Numbers:** charts with lines, areas, bars, dots and slices, heatmaps, gauges,
+  meters and key figures. Each chart also has a table with its numbers.
+- `StyledApp` is a whole app without Material or Cupertino, `StyledHost` adds what
+  the components need to an app that you have already, and `StyledPage` lets one
+  page turn into the next one in any way.
+- On a computer, everything that scrolls in a `StyledApp` has a scrollbar in the look
+  of the theme. A `StyledScrollBehavior` can change how it scrolls.
+- The theme has colors for a page, for good and bad news and for charts, one text
+  style for everything, a density and your own icons. With `fields`, `boxes`,
+  `popups` and `titles`, one style is enough for everything of a kind. A
+  `StyledTheme` with `inherit: false` doesn't take anything from the one around it.
+- When a page gets light or dark, everything on it changes at the same time.
+  Before, components without colors of their own waited for the texts.
+- **Easier to read:** texts on a strong accent are white, and a pale accent gets a
+  little darker for texts and lines. If you want another color on the accent, set
+  `onAccentColor`.
+- **Easier to use:** a button with only an icon shows its name in a tooltip, icons
+  beside a text grow with the letters of the device, and the tab key goes through
+  one part of a page after the other. The page scrolls to whatever has the focus,
+  and the line around that can be seen with any colors and borders.
+- **On small phones:** an alert scrolls as a whole if a keyboard leaves it only a
+  little space, so that nobody types into a field that they can't see.
+- **Fixed:** a menu or a select closes if the app hides its button, for example
+  because a command goes to another tab. Before, it stayed on the screen, and
+  nothing else in the app could be pressed.
+- **Fixed:** a key that stays down presses something only once. Before, enter could
+  open a menu and also run its first command.
+- **Fixed:** what you put into a button or a select keeps its state when a label for
+  screen readers comes or goes, or when somebody chooses the first option.
+- **Fixed:** a sheet that is closed while a finger holds it doesn't come back, Page
+  Down works while a menu is open above a list, and a progress bar no longer shows
+  100% for a number like `0 / 0`. A menu that opens from a title has the letters of
+  the page, and not the large ones of the title.
+
+Some names have changed, so that they are the same everywhere:
+
+| Before | Now |
+| --- | --- |
+| `StyledAccordion(items: [StyledAccordionItem(…)])` | `StyledAccordion(children: [StyledDisclosure(…)])` |
+| its `open`, `initiallyOpen` and `onChanged` | `expanded`, `initiallyExpanded` and `onExpansionChanged` |
+| `StyledNavigationBar(items: …, index: …, onChanged: …)` | `StyledNavigationBar(destinations: …, selectedIndex: …, onDestinationSelected: …)` |
+| the same with `direction: Axis.vertical` | `StyledNavigationRail` |
+| `StyledTabBar(index: …)` | `StyledTabBar(selectedIndex: …)` |
+| `StyledSegmentedButton.multiple` | `StyledToggleGroup` |
+| `StyledMenuItem('Edit')`, `StyledAlertAction('OK')` | `StyledMenuItem(label: 'Edit')`, `StyledAlertAction(label: 'OK')` |
+| `isDestructive` | `isDestructiveAction` |
+| `isRequired` | `required` |
+| `showStyledSheet` | `showStyledBottomSheet` |
+| `leading` of `StyledMenuItem` and `showStyledToast` | `icon` |
+| `accordionItem`, `accordionTitle` and `accordionBody` in the theme | `disclosure`, `disclosureTitle` and `disclosureBody` |
+
 ## [0.1.0-beta.1] - 12/25/2026
 
 The first version: 22 components that only need a style, and a theme for all of

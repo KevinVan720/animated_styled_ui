@@ -1,6 +1,6 @@
 name: animated_styled_ui
-description: Buttons, switches, menus, dialogs and more that only need a style. They move smoothly between any two styles, and work with a keyboard and a screen reader.
-version: 0.1.0-beta.1
+description: A complete design system without a look of its own. 101 components only need your styles, move smoothly from any style to any other, and work with a keyboard and a screen reader.
+version: 0.1.0-beta.2
 repository: https://github.com/KevinVan720/animated_styled_ui
 issue_tracker: https://github.com/KevinVan720/animated_styled_ui/issues
 topics:
@@ -10,7 +10,7 @@ topics:
   - animation
   - ui
 screenshots:
-  - description: A page with buttons, sliders, checkboxes and fields that turns from one look into the next one.
+  - description: Stint, a team planner, on a computer and on a phone. All of it moves from one look to the next.
     path: screenshots/demo.webp
   - description: A music player in six looks that only differ in their theme.
     path: screenshots/looks.webp
@@ -22,8 +22,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  animated_styled_widget: ^1.0.0-beta.3
-  ui_core: ^3.11.0
+  animated_styled_widget: ^1.0.0-beta.4
+  ui_core: ^3.14.0
 
 dev_dependencies:
   flutter_test:
@@ -31,4 +31,4 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   leak_tracker_flutter_testing: ^3.0.8
   material_ui: ^1.14.0
-  ui_core_test: ^2.4.0
+  ui_core_test: ^2.5.0

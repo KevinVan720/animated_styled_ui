@@ -88,7 +88,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(app(components[name]!()));
+      await tester.pumpWidget(app(componentNamed(name)));
       final cursor = cursorOf(tester);
       await act(tester, opener);
       expect(names(tester), contains(choice));
@@ -126,7 +126,7 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(app(components['menu button']!()));
+    await tester.pumpWidget(app(componentNamed('menu button')));
     await act(tester, 'More');
     expect(
       tester.heard('Rename'),
@@ -145,7 +145,7 @@ void main() {
     await tester.pumpWidget(
       app(
         const StyledAccordion(
-          items: [StyledAccordionItem('Costs', child: Text('Nothing.'))],
+          children: [StyledDisclosure(title: 'Costs', child: Text('Nothing.'))],
         ),
       ),
     );
@@ -233,7 +233,7 @@ void main() {
           ),
         ),
       );
-      showStyledSheet<void>(
+      showStyledBottomSheet<void>(
         context: page,
         showDragHandle: showDragHandle,
         heightFractions: heightFractions,

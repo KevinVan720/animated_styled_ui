@@ -1,5 +1,11 @@
+import 'dart:math' show max;
+
+import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/moving_box.dart';
+import 'package:animated_styled_ui/src/press_once.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// One box of a component, which moves smoothly to each new [look].
@@ -9,6 +15,8 @@ class Part extends StatelessWidget {
     super.key,
     required this.look,
     this.states = const {},
+    this.appears = true,
+    this.ground,
     this.child,
   }) : open = null;
 
@@ -19,8 +27,9 @@ class Part extends StatelessWidget {
     required this.look,
     required Animation<double> this.open,
     this.states = const {},
+    this.ground,
     this.child,
-  });
+  }) : appears = false;
 
   /// What it looks like. This has to come from `lookOf`.
   final Style look;
@@ -31,23 +40,39 @@ class Part extends StatelessWidget {
   /// The states of the component.
   final Set<WidgetState> states;
 
+  /// Whether it comes from its [Style.hidden] when it is built.
+  final bool appears;
+
+  /// The color of the box, for all components in it. Only a box that has some
+  /// needs that. It is the `page` of its `BaseLook.inside`.
+  final Color? ground;
+
   /// What is in the box.
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => StyledContainer.controlled(
-    style: look,
-    states: states,
-    startsHidden: open == null,
-    animations: [
-      if (open case final open?)
+  Widget build(BuildContext context) => switch (open) {
+    null => LazyContainer(
+      style: look,
+      states: states,
+      startsHidden: appears,
+      ground: ground,
+      child: child,
+    ),
+    final open => MovingBox(
+      style: look,
+      states: states,
+      startsHidden: false,
+      animations: [
         Keyframes([
           closedLookIn(context, look.hidden ?? const Style(opacity: 0))!,
           const Style(),
         ], timeline: StyleTimeline.animation(open)),
-    ],
-    child: child,
-  );
+      ],
+      ground: ground,
+      child: child,
+    ),
+  };
 }
 
 /// Puts something in the middle, without taking more space than it needs.
@@ -85,6 +110,7 @@ class Place extends StatelessWidget {
     super.key,
     required this.look,
     this.usualWidth,
+    this.hasContent = true,
     this.height,
     required this.child,
   });
@@ -101,6 +127,11 @@ class Place extends StatelessWidget {
   /// here.
   final double? usualWidth;
 
+  /// Whether something in the component, such as a text, says how wide it would
+  /// like to be. A bar has nothing like that. In a column of a table that is as
+  /// wide as its content, it has its [usualWidth], instead of no width at all.
+  final bool hasContent;
+
   /// How high all of it is, if the component can't move to another height by
   /// itself.
   final double? height;
@@ -109,39 +140,147 @@ class Place extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => StyledContainer.controlled(
-    states: const {},
-    style: Style(
-      margin: look.margin,
-      selfAlignment: look.selfAlignment,
-      width: usualWidth == null ? null : look.width,
-      minWidth: usualWidth == null ? null : look.minWidth,
-      maxWidth: usualWidth == null ? null : look.maxWidth,
-      height: height,
-      motion: look.motion,
-    ),
-    child: switch (usualWidth) {
-      final width? => LimitedBox(maxWidth: width, child: child),
-      null => child,
-    },
-  );
+  Widget build(BuildContext context) {
+    final Style(:margin, :selfAlignment, :width, :motion) = look;
+    // Most components are as wide as they can be. That needs no container.
+    final isWide = width == double.infinity;
+    return PressOnce(
+      child: LazyContainer(
+        style: Style(
+          margin: margin,
+          selfAlignment: selfAlignment,
+          width: usualWidth == null || isWide ? null : width,
+          minWidth: usualWidth == null ? null : look.minWidth,
+          maxWidth: usualWidth == null ? null : look.maxWidth,
+          height: height,
+          motion: motion,
+        ),
+        child: switch (usualWidth) {
+          final usual? => _Room(
+            usualWidth: usual,
+            isWide: isWide,
+            hasContent: hasContent,
+            child: child,
+          ),
+          null => child,
+        },
+      ),
+    );
+  }
+}
+
+/// The width that a component has. It fills all of it if it [isWide], but
+/// where nothing limits that, it isn't wider than its [usualWidth].
+class _Room extends SingleChildRenderObjectWidget {
+  const _Room({
+    required this.usualWidth,
+    required this.isWide,
+    required this.hasContent,
+    required super.child,
+  });
+
+  final double usualWidth;
+  final bool isWide;
+  final bool hasContent;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRoom(usualWidth, isWide: isWide, hasContent: hasContent);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderRoom)
+        ..usualWidth = usualWidth
+        ..isWide = isWide
+        ..hasContent = hasContent;
+}
+
+class _RenderRoom extends RenderProxyBox {
+  _RenderRoom(
+    this._usualWidth, {
+    required this._isWide,
+    required this._hasContent,
+  });
+
+  double _usualWidth;
+  set usualWidth(double value) {
+    if (value == _usualWidth) return;
+    _usualWidth = value;
+    markNeedsLayout();
+  }
+
+  bool _isWide;
+  set isWide(bool value) {
+    if (value == _isWide) return;
+    _isWide = value;
+    markNeedsLayout();
+  }
+
+  bool _hasContent;
+  set hasContent(bool value) {
+    if (value == _hasContent) return;
+    _hasContent = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final width = super.computeMaxIntrinsicWidth(height);
+    return _hasContent ? width : max(width, _usualWidth);
+  }
+
+  BoxConstraints _inside(BoxConstraints constraints) {
+    if (!constraints.hasBoundedWidth) {
+      final width = constraints.constrainWidth(_usualWidth);
+      return constraints.copyWith(maxWidth: width);
+    }
+    if (!_isWide) return constraints;
+    return constraints.copyWith(minWidth: constraints.maxWidth);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(child!.getDryLayout(_inside(constraints)));
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => child!.getDryBaseline(_inside(constraints), baseline);
+
+  @override
+  void performLayout() {
+    child!.layout(_inside(constraints), parentUsesSize: true);
+    size = constraints.constrain(child!.size);
+  }
 }
 
 /// Gives icons a size that goes with the texts around them, also while those
 /// are growing.
 class IconsLikeText extends StatelessWidget {
   /// Creates the surroundings of some icons.
-  const IconsLikeText({super.key, required this.child});
+  const IconsLikeText({super.key, this.canGrow = true, required this.child});
+
+  /// Whether icons are larger if somebody has larger letters on their device.
+  /// They aren't where there is only space for an icon.
+  final bool canGrow;
 
   /// What the icons are in. It has to be in the box that says how large the
   /// texts are.
   final Widget child;
 
+  static double _sizeFor(double fontSize) => (fontSize * 1.3).roundToDouble();
+
+  /// How large an icon is beside a text of this size that can grow.
+  static double sizeIn(BuildContext context, double fontSize) =>
+      MediaQuery.textScalerOf(context).scale(_sizeFor(fontSize));
+
   @override
   Widget build(BuildContext context) {
-    final fontSize = DefaultTextStyle.of(context).style.fontSize ?? 14;
-    return IconTheme.merge(
-      data: IconThemeData(size: (fontSize * 1.3).roundToDouble()),
+    final size = _sizeFor(DefaultTextStyle.of(context).style.fontSize ?? 14);
+    return IconTheme(
+      data: IconTheme.of(context)
+          .copyWith(size: size, applyTextScaling: canGrow),
       child: child,
     );
   }

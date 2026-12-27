@@ -14,127 +14,9 @@ import 'support/components.dart';
 import 'support/film.dart';
 import 'support/fonts.dart';
 
-/// Something that changes a component, and what changes it back.
-typedef _Action = Future<void> Function(WidgetTester tester);
-
 /// Nothing may jump from one look to another one.
 void main() {
   setUpAll(loadFonts);
-
-  Future<void> show(
-    WidgetTester tester,
-    Widget child, {
-    StyledThemeData? theme,
-    bool isDark = false,
-  }) async {
-    tester.resize(const Size(420, 420));
-    await tester.pumpWidget(
-      filmed(
-        app(
-          isDark: isDark,
-          theme: theme,
-          fontFamily: 'Roboto',
-          Padding(padding: const EdgeInsets.all(40), child: child),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
-
-  void expectSmooth(Film film, String what) {
-    // Something has to happen, but never most of it at once.
-    expect(film.change, greaterThan(2), reason: '$what: nothing happens');
-    expect(
-      film.biggestStep,
-      lessThan(0.4),
-      reason: '$what: ${film.changes.map((c) => c.round()).toList()}',
-    );
-  }
-
-  /// Taps on something, for 100 ms.
-  Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.tapAt(tester.getCenter(finder));
-  }
-
-  _Action tapOn(String text) =>
-      (tester) => tap(tester, find.text(text).last);
-
-  final cases = <String, (Widget Function(), _Action, _Action)>{
-    'A toggle': (components['toggle']!, tapOn('Bold'), tapOn('Bold')),
-    'A checkbox': (components['checkbox']!, tapOn('News'), tapOn('News')),
-    'Radios': (components['radios']!, tapOn('Large'), tapOn('Small')),
-    'A switch': (components['switch']!, tapOn('WiFi'), tapOn('WiFi')),
-    'A segmented button': (
-      components['segmented button']!,
-      tapOn('Week'),
-      tapOn('Day'),
-    ),
-    'A segmented button for several': (
-      components['segmented button for several']!,
-      tapOn('Week'),
-      tapOn('Week'),
-    ),
-    'Tabs': (components['tabs']!, tapOn('Albums'), tapOn('Songs')),
-    'Vertical tabs': (
-      components['vertical tabs']!,
-      tapOn('Albums'),
-      tapOn('Songs'),
-    ),
-    'A navigation bar': (
-      components['navigation bar']!,
-      tapOn('Search'),
-      tapOn('Home'),
-    ),
-    'A slider': (
-      components['slider']!,
-      (tester) => tester.tapAt(const Offset(330, 210)),
-      (tester) => tester.tapAt(const Offset(80, 210)),
-    ),
-    'A slider for a range': (
-      components['range slider']!,
-      (tester) => tester.tapAt(const Offset(60, 210)),
-      (tester) => tester.tapAt(const Offset(360, 210)),
-    ),
-    'An accordion': (
-      components['accordion']!,
-      tapOn('Who made it?'),
-      tapOn('Who made it?'),
-    ),
-    'A menu': (
-      components['menu button']!,
-      tapOn('More'),
-      (tester) => tester.tapAt(const Offset(5, 5)),
-    ),
-    'A popover': (
-      components['popover']!,
-      tapOn('Filter'),
-      (tester) => tester.tapAt(const Offset(5, 5)),
-    ),
-    'A select': (
-      components['select']!,
-      tapOn('Small'),
-      (tester) => tester.tapAt(const Offset(5, 5)),
-    ),
-  };
-
-  for (final MapEntry(key: name, value: (build, there, back))
-      in cases.entries) {
-    testWidgets('$name moves smoothly', (tester) async {
-      await show(tester, build());
-      expectSmooth(await film(tester, () => there(tester)), 'there');
-      await tester.pumpAndSettle();
-      expectSmooth(await film(tester, () => back(tester)), 'back');
-      await tester.pumpAndSettle();
-      // Also if somebody changes their mind on the way.
-      final both = await film(
-        tester,
-        () => there(tester),
-        next: () => back(tester),
-      );
-      expect(both.jump, lessThan(4), reason: '${both.changes}');
-      await tester.pumpAndSettle();
-    });
-  }
 
   final buttons = {
     'A button': 'button',
@@ -149,7 +31,7 @@ void main() {
   };
   for (final MapEntry(key: name, value: component) in buttons.entries) {
     testWidgets('$name answers smoothly to a mouse and a key', (tester) async {
-      await show(tester, components[component]!());
+      await showFilmed(tester, componentNamed(component));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       final center = switch (component) {
@@ -174,7 +56,7 @@ void main() {
   }
 
   testWidgets('A field shows and hides an error smoothly', (tester) async {
-    await show(
+    await showFilmed(
       tester,
       Keeper<String?>(
         null,
@@ -196,7 +78,7 @@ void main() {
   });
 
   testWidgets('Something is enabled and disabled smoothly', (tester) async {
-    await show(
+    await showFilmed(
       tester,
       Keeper(
         true,
@@ -234,7 +116,7 @@ void main() {
   });
 
   testWidgets('A progress bar moves smoothly', (tester) async {
-    await show(
+    await showFilmed(
       tester,
       Keeper<double?>(
         0.2,
@@ -261,10 +143,13 @@ void main() {
       context: context,
       title: 'Delete it?',
       message: 'This cannot be undone.',
-      actions: const [StyledAlertAction('Cancel'), StyledAlertAction('Yes')],
+      actions: const [
+        StyledAlertAction(label: 'Cancel'),
+        StyledAlertAction(label: 'Yes'),
+      ],
       barrierDismissible: true,
     ).ignore(),
-    'A sheet': (context) => showStyledSheet<void>(
+    'A sheet': (context) => showStyledBottomSheet<void>(
       context: context,
       builder: (context) =>
           const SizedBox(height: 120, child: Text('In front of the page')),
@@ -272,7 +157,7 @@ void main() {
   };
   for (final MapEntry(key: name, value: open) in surfaces.entries) {
     testWidgets('$name opens and closes smoothly', (tester) async {
-      await show(tester, const Text('page'));
+      await showFilmed(tester, const Text('page'));
       final page = tester.element(find.text('page'));
       expectSmooth(await film(tester, () async => open(page)), 'open');
       await tester.pumpAndSettle();
@@ -286,7 +171,7 @@ void main() {
   }
 
   testWidgets('A toast comes and goes smoothly', (tester) async {
-    await show(tester, const Text('page'));
+    await showFilmed(tester, const Text('page'));
     late StyledToastController toast;
     expectSmooth(
       await film(tester, () async {
@@ -335,9 +220,9 @@ void main() {
   });
 
   testWidgets('A thumb turns around without a stop', (tester) async {
-    await show(
+    await showFilmed(
       tester,
-      components['switch without a label']!(),
+      componentNamed('switch without a label'),
       theme: const StyledThemeData(
         motion: StyleMotion.spring(duration: Duration(milliseconds: 600)),
         switchTrack: Style(width: 300),
@@ -367,11 +252,11 @@ void main() {
   testWidgets('A thumb keeps its speed when it moves in another way', (
     tester,
   ) async {
-    await show(
+    await showFilmed(
       tester,
-      components['switch without a label']!(),
+      componentNamed('switch without a label'),
       theme: const StyledThemeData(
-        // It goes there with a spring, and back with the same speed all the way.
+        // It goes there with a spring, and back at the same speed all the way.
         switchTrack: Style(
           width: 300,
           motion: StyleMotion.curve(Duration(milliseconds: 400), Curves.linear),
@@ -406,122 +291,6 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  /// A text in everything that opens in front of the page.
-  const texts = {
-    'menu': 'Rename',
-    'list of a select': 'Large',
-    'popover': 'Done',
-    'tooltip': 'Undo the last change',
-    'dialog': 'Save',
-    'alert': 'Delete',
-    'sheet': 'Name',
-    'toast': 'Deleted',
-  };
-
-  /// The box with this look in a component.
-  Finder boxOf(Style style) => find.byWidgetPredicate(
-    (widget) =>
-        widget is StyledContainer &&
-        !widget.hidden &&
-        widget.style.color == style.color,
-  );
-  const colorful = Style(color: green);
-  final moving = <String, (StyledThemeData, _Action)>{
-    'switch': (const StyledThemeData(switchThumb: colorful), tapOn('WiFi')),
-    'slider': (
-      const StyledThemeData(sliderThumb: colorful),
-      (tester) => tester.tapAt(const Offset(330, 210)),
-    ),
-    'segmented button': (
-      const StyledThemeData(segmentIndicator: colorful),
-      tapOn('Week'),
-    ),
-    'tabs': (const StyledThemeData(tabIndicator: colorful), tapOn('Albums')),
-    'navigation bar': (
-      const StyledThemeData(navigationIndicator: colorful),
-      tapOn('Search'),
-    ),
-  };
-
-  group('With a bounce in the theme,', () {
-    const grow = Style(hidden: Style(scale: 0.5));
-    StyledThemeData themeWith(double bounce) => StyledThemeData(
-      motion: StyleMotion.spring(
-        duration: const Duration(milliseconds: 300),
-        bounce: bounce,
-      ),
-      menu: grow,
-      popover: grow,
-      tooltip: grow,
-      dialog: grow,
-      sheet: grow,
-      toast: grow,
-    );
-
-    /// How far something is after each frame, from 0 at the start of its way to
-    /// 1 at the end.
-    Future<List<double>> way(
-      WidgetTester tester,
-      double Function() place,
-    ) async {
-      final places = <double>[];
-      for (var frame = 0; frame < 90; frame++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        places.add(place());
-      }
-      final start = places.first, end = places.last;
-      return [for (final place in places) (place - start) / (end - start)];
-    }
-
-    for (final MapEntry(key: name, value: open) in inFront.entries) {
-      testWidgets('a $name grows a little too large first', (tester) async {
-        for (final bounce in [0.0, 0.5]) {
-          await show(
-            tester,
-            theme: themeWith(bounce),
-            KeyedSubtree(
-              key: behind,
-              child: openerOf(name) ?? const Text('page'),
-            ),
-          );
-          await open(tester);
-          final text = find.text(texts[name]!);
-          for (var i = 0; i < 40 && !tester.any(text); i++) {
-            await tester.pump(const Duration(milliseconds: 16));
-          }
-          final most = (await way(
-            tester,
-            () => tester.getRect(text).width,
-          )).reduce(max);
-          expect(most, bounce == 0 ? lessThan(1.01) : greaterThan(1.03));
-          await tester.pumpWidget(const SizedBox());
-          await tester.pump(const Duration(seconds: 1));
-        }
-      });
-    }
-
-    for (final MapEntry(key: name, value: (theme, move)) in moving.entries) {
-      testWidgets('what moves in a $name goes a little too far first', (
-        tester,
-      ) async {
-        for (final bounce in [0.0, 0.5]) {
-          await show(
-            tester,
-            StyledTheme(data: theme, child: components[name]!()),
-            theme: themeWith(bounce),
-          );
-          await move(tester);
-          final most = (await way(
-            tester,
-            () => tester.getCenter(boxOf(colorful)).dx,
-          )).reduce(max);
-          expect(most, bounce == 0 ? lessThan(1.01) : greaterThan(1.03));
-          await tester.pumpWidget(const SizedBox());
-        }
-      });
-    }
-  });
-
   group('For somebody who wants less motion,', () {
     // Everything would come from far away, and from another size.
     const far = Style(
@@ -529,69 +298,18 @@ void main() {
     );
     const theme = StyledThemeData(
       button: far,
-      menu: far,
-      popover: far,
-      tooltip: far,
-      dialog: far,
-      sheet: far,
-      toast: far,
-      accordionBody: Style(hidden: Style(offset: Offset(0, 90))),
+      disclosureBody: Style(hidden: Style(offset: Offset(0, 90))),
       fieldHelper: Style(hidden: Style(offset: Offset(0, 90))),
     );
 
-    /// Something changes slowly, but the [text] is always at the same place.
-    Future<void> expectToFade(
-      WidgetTester tester,
-      Finder text,
-      Future<void> Function() action,
-    ) async {
-      final places = <Rect>{};
-      final change = await film(
-        tester,
-        action,
-        // Something can still look for its place before anybody can see it.
-        onFrame: (frame) {
-          if (frame > 1 && tester.any(text)) places.add(tester.getRect(text));
-        },
-      );
-      expect(places, hasLength(1));
-      expect(change.change, greaterThan(20));
-      expect(change.biggestStep, lessThan(0.5), reason: '${change.changes}');
-      await tester.pumpAndSettle();
-    }
-
-    for (final MapEntry(key: name, value: open) in inFront.entries) {
-      testWidgets('a $name only fades', (tester) async {
-        tester.wantLessMotion();
-        await show(
-          tester,
-          theme: theme,
-          KeyedSubtree(
-            key: behind,
-            child: openerOf(name) ?? const Text('page'),
-          ),
-        );
-        final text = find.text(texts[name]!);
-        await expectToFade(tester, text, () => open(tester));
-        await expectToFade(
-          tester,
-          text,
-          () => name == 'toast'
-              ? tester.tap(find.text('Undo'))
-              : tester.sendKeyEvent(LogicalKeyboardKey.escape),
-        );
-        expect(text, findsNothing);
-      });
-    }
-
     testWidgets('a button only fades when it appears', (tester) async {
       tester.wantLessMotion();
-      await show(tester, const SizedBox());
+      await showFilmed(tester, const SizedBox());
       await expectToFade(
         tester,
         find.text('Save'),
         () => tester.pumpWidget(
-          filmed(app(theme: theme, components['button']!())),
+          filmed(app(theme: theme, componentNamed('button'))),
         ),
       );
     });
@@ -600,9 +318,9 @@ void main() {
       tester,
     ) async {
       for (final mode in [RawMotionMode.full, RawMotionMode.reduced]) {
-        await show(
+        await showFilmed(
           tester,
-          RawMotionScope(mode: mode, child: components['toggle']!()),
+          RawMotionScope(mode: mode, child: componentNamed('toggle')),
           theme: const StyledThemeData(
             toggle: Style(
               selected: Style(width: 200),
@@ -642,7 +360,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await show(tester, components['accordion']!(), theme: theme);
+      await showFilmed(tester, componentNamed('accordion'), theme: theme);
       for (int i = 0; i < 2; i++) {
         await expectNoWay(
           'Who made it?',
@@ -652,7 +370,7 @@ void main() {
 
       final error = ValueNotifier<String?>(null);
       addTearDown(error.dispose);
-      await show(
+      await showFilmed(
         tester,
         theme: theme,
         ValueListenableBuilder(
@@ -670,19 +388,5 @@ void main() {
         await expectNoWay('Below', () async => error.value = text);
       }
     });
-
-    for (final MapEntry(key: name, value: (theme, move)) in moving.entries) {
-      testWidgets('what moves in a $name is there at once', (tester) async {
-        tester.wantLessMotion();
-        await show(tester, components[name]!(), theme: theme);
-        final before = tester.getCenter(boxOf(colorful));
-        await move(tester);
-        await tester.pump();
-        final after = tester.getCenter(boxOf(colorful));
-        expect((after.dx - before.dx).abs(), greaterThan(10));
-        await tester.pumpAndSettle();
-        expect(tester.getCenter(boxOf(colorful)), after);
-      });
-    }
   });
 }

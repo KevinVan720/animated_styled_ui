@@ -29,16 +29,16 @@ void main() {
           style: style,
           menuStyle: menuStyle,
           items: [
-            StyledMenuItem('Rename', onPressed: () => log.add('rename')),
-            const StyledMenuItem('Move', onPressed: null),
+            StyledMenuItem(label: 'Rename', onPressed: () => log.add('rename')),
+            const StyledMenuItem(label: 'Move', onPressed: null),
             StyledMenuItem(
-              'Delete',
+              label: 'Delete',
               onPressed: () => log.add('delete'),
               startsGroup: true,
               style: const Style(textStyle: TextStyle(color: red)),
             ),
             for (var i = 0; i < count; i++)
-              StyledMenuItem('Item $i', onPressed: () => log.add('$i')),
+              StyledMenuItem(label: 'Item $i', onPressed: () => log.add('$i')),
           ],
           child: const Text('More'),
         ),
@@ -107,7 +107,7 @@ void main() {
       for (final button in [
         StyledMenuButton(
           enabled: false,
-          items: [StyledMenuItem('inside', onPressed: () {})],
+          items: [StyledMenuItem(label: 'inside', onPressed: () {})],
           child: const Text('button'),
         ),
         const StyledMenuButton.secondary(items: [], child: Text('button')),
@@ -134,7 +134,7 @@ void main() {
       final buttons = [
         StyledButton.plain(onPressed: () {}, child: const Text('a')),
         StyledMenuButton.plain(
-          items: [StyledMenuItem('inside', onPressed: () {})],
+          items: [StyledMenuItem(label: 'inside', onPressed: () {})],
           child: const Text('b'),
         ),
         StyledPopover.plain(
@@ -160,7 +160,7 @@ void main() {
       final buttons = [
         StyledButton.secondary(onPressed: () {}, child: const Text('a')),
         StyledMenuButton.secondary(
-          items: [StyledMenuItem('inside', onPressed: () {})],
+          items: [StyledMenuItem(label: 'inside', onPressed: () {})],
           child: const Text('b'),
         ),
         StyledPopover.secondary(
@@ -212,8 +212,12 @@ void main() {
         app(
           StyledMenuButton(
             items: [
-              StyledMenuItem('By name', onPressed: () {}, selected: true),
-              StyledMenuItem('Reverse', onPressed: () {}),
+              StyledMenuItem(
+                label: 'By name',
+                onPressed: () {},
+                selected: true,
+              ),
+              StyledMenuItem(label: 'Reverse', onPressed: () {}),
             ],
             child: const Text('Sort'),
           ),
@@ -233,7 +237,9 @@ void main() {
       final semantics = tester.ensureSemantics();
       Widget copied(List<String> names) => app(
         StyledMenuButton(
-          items: [for (final it in names) StyledMenuItem(it, onPressed: () {})],
+          items: [
+            for (final it in names) StyledMenuItem(label: it, onPressed: () {}),
+          ],
           child: const Text('Copied'),
         ),
       );
@@ -389,7 +395,7 @@ void main() {
             app(
               key: ValueKey(margin),
               theme: StyledThemeData(menu: style, popover: style),
-              components[name]!(),
+              componentNamed(name),
             ),
           );
           await open(tester);
@@ -406,7 +412,7 @@ void main() {
         await tester.pumpWidget(
           app(
             theme: const StyledThemeData(menu: folded, popover: folded),
-            components[name]!(),
+            componentNamed(name),
           ),
         );
         // The box around everything that is in it.
@@ -438,7 +444,7 @@ void main() {
         await tester.pumpWidget(app(const Text('page')));
         showStyledDialog<void>(
           context: tester.element(find.text('page')),
-          builder: (context) => components[name]!(),
+          builder: (context) => componentNamed(name),
         ).ignore();
         await tester.pumpAndSettle();
         await open(tester);
@@ -452,6 +458,189 @@ void main() {
       });
     });
   }
+
+  group('A menu', () {
+    /// The menu, its rows and the keys in them all have this padding.
+    StyledThemeData sized(double padding) => StyledThemeData(
+      motion: const StyleMotion.curve(
+        Duration(milliseconds: 200),
+        Curves.linear,
+      ),
+      menu: Style(padding: EdgeInsets.all(padding)),
+      menuItem: Style(padding: EdgeInsets.all(padding)),
+      kbd: Style(padding: EdgeInsets.all(padding)),
+    );
+
+    final items = [
+      StyledMenuItem(
+        label: 'New',
+        onPressed: () {},
+        shortcut: const SingleActivator(LogicalKeyboardKey.keyN, control: true),
+      ),
+      StyledMenuItem(label: 'Rename', onPressed: () {}, startsGroup: true),
+    ];
+    for (final (name, menu) in [
+      (
+        'a menu button',
+        StyledMenuButton(items: items, child: const Text('File')),
+      ),
+      (
+        'a menu button that opens beside it',
+        StyledMenuButton(
+          placement: const RawPopoverPlacement(side: RawPopoverSide.end),
+          items: items,
+          child: const Text('File'),
+        ),
+      ),
+      (
+        'a menu bar',
+        StyledMenuBar(
+          menus: [StyledMenu(label: 'File', items: items)],
+        ),
+      ),
+      (
+        'a context menu',
+        StyledContextMenu(items: items, child: const Text('File')),
+      ),
+    ]) {
+      testWidgets('of $name moves smoothly to the sizes of a new theme', (
+        tester,
+      ) async {
+        Widget page(double padding) => app(theme: sized(padding), menu);
+        await tester.pumpWidget(page(8));
+        await (menu is StyledContextMenu
+            ? tester.longPress(find.text('File'))
+            : tester.tap(find.text('File')));
+        await tester.pumpAndSettle();
+        List<double> places() => [
+          for (final text in ['New', 'Ctrl', 'N', 'Rename'])
+            tester.getRect(find.text(text)).left,
+          for (final text in ['New', 'Rename'])
+            tester.getRect(find.text(text)).right,
+        ];
+        for (final padding in [13.0, 8.0]) {
+          final way = [places()];
+          await tester.pumpWidget(page(padding));
+          for (var time = 0; time <= 220; time += 10) {
+            way.add(places());
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+          await tester.pumpAndSettle();
+          way.add(places());
+          for (var i = 0; i < way.first.length; i++) {
+            for (var frame = 1; frame < way.length; frame++) {
+              expect(
+                way[frame][i],
+                // Nothing goes further than 30 in 20 frames.
+                moreOrLessEquals(way[frame - 1][i], epsilon: 3),
+                reason: 'place $i in frame $frame, with $padding',
+              );
+            }
+          }
+        }
+      });
+    }
+  });
+
+  group('A menu that closes', () {
+    for (final (name, menu)
+        in <(String, Widget Function(List<StyledMenuItem>))>[
+          (
+            'a menu button',
+            (items) =>
+                StyledMenuButton(items: items, child: const Text('File')),
+          ),
+          (
+            'a menu bar',
+            (items) => StyledMenuBar(
+              menus: [StyledMenu(label: 'File', items: items)],
+            ),
+          ),
+          (
+            'a context menu',
+            (items) =>
+                StyledContextMenu(items: items, child: const Text('File')),
+          ),
+        ]) {
+      testWidgets('keeps the items it had, in $name', (tester) async {
+        final isPinned = ValueNotifier(false);
+        addTearDown(isPinned.dispose);
+        await tester.pumpWidget(
+          app(
+            ValueListenableBuilder(
+              valueListenable: isPinned,
+              builder: (context, value, _) => menu([
+                StyledMenuItem(
+                  label: value ? 'Unpin it from here' : 'Pin',
+                  onPressed: () => isPinned.value = !value,
+                ),
+                if (!value) StyledMenuItem(label: 'Rename', onPressed: () {}),
+              ]),
+            ),
+          ),
+        );
+        Future<void> open() => name == 'a context menu'
+            ? tester.longPress(find.text('File'))
+            : tester.tap(find.text('File'));
+
+        await open();
+        await tester.pumpAndSettle();
+        final size = tester.getSize(find.byType(Surface));
+        await tester.tap(find.text('Pin'));
+        await tester.pump();
+        expect(isPinned.value, isTrue);
+        await tester.pump(const Duration(milliseconds: 30));
+        // It closes, and nothing in it changes any more.
+        expect(find.text('Pin'), findsOne);
+        expect(find.text('Rename'), findsOne);
+        expect(tester.getSize(find.byType(Surface)), size);
+        await tester.pumpAndSettle();
+        expect(find.byType(Surface), findsNothing);
+
+        await open();
+        await tester.pumpAndSettle();
+        expect(find.text('Unpin it from here'), findsOne);
+        expect(find.text('Rename'), findsNothing);
+        // While it is open, it still changes.
+        isPinned.value = false;
+        await tester.pumpAndSettle();
+        expect(find.text('Pin'), findsOne);
+      });
+    }
+
+    testWidgets('has its new items if it opens again', (tester) async {
+      final isPinned = ValueNotifier(false);
+      addTearDown(isPinned.dispose);
+      await tester.pumpWidget(
+        app(
+          ValueListenableBuilder(
+            valueListenable: isPinned,
+            builder: (context, value, _) => StyledMenuButton(
+              items: [
+                StyledMenuItem(
+                  label: value ? 'Unpin' : 'Pin',
+                  onPressed: () => isPinned.value = !value,
+                ),
+              ],
+              child: const Text('File'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pin'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(find.text('Pin'), findsOne);
+      await tester.tap(find.text('File'));
+      await tester.pump();
+      expect(find.text('Unpin'), findsOne);
+      await tester.pumpAndSettle();
+      expect(find.text('Unpin'), findsOne);
+      expect(find.text('Pin'), findsNothing);
+    });
+  });
 
   group('StyledPopover', () {
     testWidgets('shows anything, and can close itself', (tester) async {
@@ -577,6 +766,140 @@ void main() {
       expect(message, findsOne);
       await tester.pressKey(LogicalKeyboardKey.escape);
       expect(message, findsNothing);
+    });
+
+    testWidgets('can be around a button that has none of its own', (
+      tester,
+    ) async {
+      const icon = StyledGlyph(RawGlyph.add);
+      final buttons = <Widget>[
+        StyledIconButton(
+          onPressed: () {},
+          icon: icon,
+          semanticLabel: 'New',
+          showTooltip: false,
+        ),
+        StyledButton.floating(
+          onPressed: () {},
+          icon: icon,
+          child: const Text('New'),
+        ),
+      ];
+      final message = find.text('Write a page');
+      for (final button in buttons) {
+        Widget page() => app(
+          key: ValueKey(button.runtimeType),
+          StyledTooltip(message: 'Write a page', child: button),
+        );
+        await tester.pumpWidget(page());
+        final mouse = await tester.hover(find.byType(button.runtimeType));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(message, findsOne, reason: 'mouse, $button');
+        await mouse.removePointer();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(message, findsNothing, reason: 'mouse, $button');
+
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(button.runtimeType)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(message, findsOne, reason: 'finger, $button');
+        await finger.up();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(message, findsNothing, reason: 'finger, $button');
+      }
+    });
+
+    testWidgets('is there for each button with only an icon', (tester) async {
+      const icon = StyledGlyph(RawGlyph.add);
+      const name = 'Something new';
+      final buttons = <Widget>[
+        StyledIconButton(onPressed: () {}, icon: icon, semanticLabel: name),
+        StyledButton.floating(
+          onPressed: () {},
+          icon: icon,
+          semanticLabel: name,
+        ),
+        StyledMenuButton.icon(
+          semanticLabel: name,
+          items: [StyledMenuItem(label: 'Page', onPressed: () {})],
+        ),
+        StyledPopover.icon(
+          semanticLabel: name,
+          icon: icon,
+          builder: (context, close) => const Text('Page'),
+        ),
+      ];
+      for (final button in buttons) {
+        await tester.pumpWidget(app(key: UniqueKey(), button));
+        final mouse = await tester.hover(find.byType(button.runtimeType));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text(name), findsOne, reason: '$button');
+        await mouse.removePointer();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text(name), findsNothing, reason: '$button');
+      }
+      // This one says it anyway.
+      await tester.pumpWidget(
+        app(
+          StyledButton.floating(
+            onPressed: () {},
+            icon: icon,
+            semanticLabel: name,
+            child: const Text('New'),
+          ),
+        ),
+      );
+      final mouse = await tester.hover(find.byType(StyledButton));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsNothing);
+      await mouse.removePointer();
+    });
+
+    testWidgets("isn't in front of an open menu", (tester) async {
+      await tester.pumpWidget(
+        app(
+          StyledMenuButton.icon(
+            semanticLabel: 'More',
+            items: [StyledMenuItem(label: 'Page', onPressed: () {})],
+          ),
+        ),
+      );
+      final button = find.byType(StyledMenuButton);
+      final place = tester.getCenter(button);
+      final mouse = await tester.hover(button);
+      Future<void> wait() async {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      }
+
+      await wait();
+      expect(find.text('More'), findsOne);
+      await mouse.down(place);
+      await mouse.up();
+      await wait();
+      expect(find.text('Page'), findsOne);
+      expect(find.text('More'), findsNothing);
+      for (final to in [Offset.zero, place]) {
+        await mouse.moveTo(to);
+        await wait();
+        expect(find.text('More'), findsNothing);
+      }
+      await tester.pressKey(LogicalKeyboardKey.escape);
+      expect(find.text('Page'), findsNothing);
+      for (final to in [Offset.zero, place]) {
+        await mouse.moveTo(to);
+        await wait();
+      }
+      expect(find.text('More'), findsOne);
+      await mouse.removePointer();
     });
 
     testWidgets('is heard along with the name', (tester) async {

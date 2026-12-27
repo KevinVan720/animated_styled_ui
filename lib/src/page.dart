@@ -1,7 +1,121 @@
+import 'dart:math' show max;
+
+import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/popup_content.dart';
 import 'package:animated_styled_ui/src/theme.dart';
+import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+
+/// The color of a page in the dark, if nobody has said anything about it.
+const darkPage = Color(0xFF121214);
+
+/// The color of the texts on a dark page, if nobody has said anything about it.
+const lightText = Color(0xFFF2F2F5);
+
+/// The same on a light page.
+const darkText = Color(0xFF1B1B1F);
+
+/// What a page looks like here: its color, its texts, and how it opens.
+///
+/// If something [isPainted] behind it that looks like this already, then these
+/// are only the texts. A page with a pattern or a border would have it twice.
+Style pageLookOf(BuildContext context, {Style? own, bool isPainted = false}) {
+  final base = BaseLook.of(context);
+  // While the theme changes, the texts around are on their way to it. These are
+  // the colors at the end of that.
+  Color? page;
+  var texts = const TextStyle();
+  for (final theme in StyledTheme.allOf(context)) {
+    page = theme.pageColor ?? page;
+    texts = texts.merge(theme.textStyle);
+  }
+  if (_hasStyle(context)) {
+    // Without any color around, a dark page is darker than a card on it.
+    page ??= AllThemes.groundOf(context) == null && BaseLook.isLight(base.ink)
+        ? darkPage
+        : base.page;
+    texts = TextStyle(color: base.ink).merge(texts);
+  } else {
+    final isDark =
+        MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
+    page ??= isDark ? darkPage : BaseLook.white;
+    texts = TextStyle(
+      inherit: false,
+      color: BaseLook.isLight(page) ? darkText : lightText,
+      fontSize: 14,
+      textBaseline: TextBaseline.alphabetic,
+    ).merge(texts);
+  }
+  final isMirrored = Directionality.of(context) == TextDirection.rtl;
+  return lookOf(
+    context,
+    base: base,
+    plain: Style(
+      color: isPainted ? null : page,
+      textStyle: texts,
+      motion: base.slowMotion,
+      hidden: Style(opacity: 0, offset: Offset(isMirrored ? -24 : 24, 0)),
+    ),
+    part: (theme) => isPainted
+        ? switch (theme.page?.textStyle) {
+            final texts? => Style(textStyle: texts),
+            null => null,
+          }
+        : theme.page,
+    own: own,
+  );
+}
+
+/// What there is behind something, in the same route.
+enum Behind {
+  /// Nothing that is known. In an app with Material, a page is transparent if
+  /// it doesn't have a color itself.
+  nothing,
+
+  /// A page, with everything that belongs to its look.
+  page,
+
+  /// Something else with a color of its own, such as a card or a sheet.
+  surface;
+
+  /// Finds out what is behind this [context].
+  static Behind of(BuildContext context) {
+    var isOnPage = false;
+    Color? color;
+    context.visitAncestorElements((element) {
+      switch (element.widget) {
+        case OnPage(:final isPage):
+          isOnPage = isPage;
+        case Ground(color: final ground?):
+          color = ground;
+          return false;
+        case Overlay():
+          return false;
+      }
+      return true;
+    });
+    // A theme in between can have another color for its pages.
+    if (color == null || color != AllThemes.groundOf(context)) return nothing;
+    return isOnPage ? page : surface;
+  }
+}
+
+/// Is around everything that is directly on a page, in the box with its look.
+class OnPage extends StatelessWidget {
+  /// Creates what is on a page.
+  const OnPage({super.key, this.isPage = true, required this.child});
+
+  /// Whether this really is a page, and not something else with a color.
+  final bool isPage;
+
+  /// What is on it.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
 
 /// Where to look up the styles of the page that this [context] is about.
 ///
@@ -30,6 +144,27 @@ BuildContext pageOf(BuildContext context) {
   return page ?? context;
 }
 
+/// The same [media] inside of something with a [margin]: a notch, or the line
+/// at the bottom of a phone, covers less of that.
+MediaQueryData mediaInside(
+  MediaQueryData media,
+  EdgeInsetsGeometry? margin,
+  TextDirection direction,
+) {
+  if (margin == null) return media;
+  final space = margin.resolve(direction);
+  EdgeInsets less(EdgeInsets covered) => EdgeInsets.fromLTRB(
+    max(0, covered.left - space.left),
+    max(0, covered.top - space.top),
+    max(0, covered.right - space.right),
+    max(0, covered.bottom - space.bottom),
+  );
+  return media.copyWith(
+    padding: less(media.padding),
+    viewPadding: less(media.viewPadding),
+  );
+}
+
 bool _hasStyle(BuildContext context) {
   final text = context.getInheritedWidgetOfExactType<DefaultTextStyle>();
   return text != null &&
@@ -46,6 +181,12 @@ class PageStyles {
     _read();
   }
 
+  /// Reads the styles at this [context] itself. This can also be done while
+  /// something is built.
+  PageStyles.at(this.context, {required this.to}) : _page = context {
+    _read();
+  }
+
   /// Where to look for the page.
   final BuildContext context;
 
@@ -54,10 +195,12 @@ class PageStyles {
 
   BuildContext _page;
   late CapturedThemes _themes;
+  late TextStyle _texts;
   late List<Object?> _seen;
 
   void _read() {
     _themes = InheritedTheme.capture(from: _page, to: to);
+    _texts = textOfPage(_page);
     _seen = _look();
   }
 
@@ -65,8 +208,12 @@ class PageStyles {
   /// theme of Material, the texts usually change with it.
   List<Object?> _look() => [
     _page.getInheritedWidgetOfExactType<DefaultTextStyle>(),
+    textOfPage(_page),
     _page.getInheritedWidgetOfExactType<IconTheme>(),
-    ...?_page.getInheritedWidgetOfExactType<AllThemes>()?.themes,
+    ...?switch (_page.getInheritedWidgetOfExactType<AllThemes>()) {
+      final around? => [around.ground, around.texts, ...around.themes],
+      null => null,
+    },
   ];
 
   /// Reads them again, and says whether there is anything new. If the page is
@@ -119,6 +266,9 @@ class _LikePageState extends State<LikePage> {
 
   @override
   Widget build(BuildContext context) => widget.styles._themes.wrap(
-    KeyedSubtree(key: _child, child: widget.child),
+    KeyedSubtree(
+      key: _child,
+      child: PopupContent(style: widget.styles._texts, child: widget.child),
+    ),
   );
 }

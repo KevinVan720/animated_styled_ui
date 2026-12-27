@@ -59,7 +59,7 @@ class _SignUpPageState extends State<SignUpPage> {
               StyledTextField(
                 labelText: 'Email',
                 hintText: 'you@example.com',
-                isRequired: true,
+                required: true,
                 enabled: !_isSending,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
@@ -70,7 +70,7 @@ class _SignUpPageState extends State<SignUpPage> {
               StyledTextField(
                 labelText: 'Password',
                 helperText: 'At least 8 characters.',
-                isRequired: true,
+                required: true,
                 enabled: !_isSending,
                 obscureText: _isHidden,
                 autofillHints: const [AutofillHints.newPassword],
@@ -99,7 +99,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   focusNode: _country,
                   labelText: 'Country',
                   hintText: 'Choose one',
-                  isRequired: true,
+                  required: true,
                   options: const {
                     'br': 'Brazil',
                     'de': 'Germany',

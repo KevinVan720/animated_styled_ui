@@ -1,8 +1,8 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 
-/// The title of something. If the color of the texts changes, this moves there
-/// as smoothly as all components do.
+/// The title of something, in the look of all other titles. If that changes, or
+/// the color of the texts does, this moves there as smoothly as all components.
 class Heading extends StatelessWidget {
   const Heading(this.text, {super.key, this.size = 17});
 
@@ -19,7 +19,7 @@ class Heading extends StatelessWidget {
           fontSize: size,
           fontWeight: FontWeight.w700,
         ),
-      ),
+      ).merge(StyledTheme.of(context).titles),
       child: Text(text),
     ),
   );
@@ -27,9 +27,13 @@ class Heading extends StatelessWidget {
 
 /// Some widgets below a title.
 class Section extends StatelessWidget {
-  const Section(this.title, {super.key, required this.children});
+  const Section(this.title, {super.key, this.about, required this.children});
 
   final String title;
+
+  /// A sentence below the title.
+  final String? about;
+
   final List<Widget> children;
 
   @override
@@ -38,7 +42,11 @@ class Section extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 14,
-      children: [Heading(title), ...children],
+      children: [
+        Heading(title),
+        if (about case final about?) Text(about),
+        ...children,
+      ],
     ),
   );
 }

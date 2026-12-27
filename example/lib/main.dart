@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import 'components_page.dart';
-import 'looks.dart';
+import 'looks/looks.dart';
 import 'player_page.dart';
 import 'sign_up_page.dart';
 import 'theme_page.dart';
@@ -11,38 +11,18 @@ import 'theme_page.dart';
 void main() => runApp(const ExampleApp());
 
 /// This is not a `MaterialApp`, but everything also works in one.
-class ExampleApp extends StatelessWidget {
+class ExampleApp extends StatefulWidget {
   const ExampleApp({super.key});
 
   @override
-  Widget build(BuildContext context) => WidgetsApp(
-    title: 'animated_styled_ui',
-    color: const Color(0xFF4F46E5),
-    debugShowCheckedModeBanner: false,
-    // What screen readers say about some components, in 30 languages.
-    localizationsDelegates: RawWidgetsLocalizations.delegates,
-    supportedLocales: RawWidgetsLocalizations.supportedLocales,
-    pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
-      settings: settings,
-      pageBuilder: (context, _, _) => builder(context),
-    ),
-    home: const HomePage(),
-  );
+  State<ExampleApp> createState() => _ExampleAppState();
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  String _look = 'Indigo';
-  int _page = 0;
+class _ExampleAppState extends State<ExampleApp> {
+  String _look = 'Round';
 
   /// Null means that it is like the rest of the device.
-  bool? _isDark;
+  Brightness? _brightness;
 
   /// The look that somebody makes on the last page.
   StyledThemeData _own = const StyledThemeData(
@@ -50,99 +30,116 @@ class _HomePageState extends State<HomePage> {
     cornerRadius: 20,
   );
 
+  /// The theme of every look, for a light or a dark page.
+  Map<String, StyledThemeData> _looks({required bool isDark}) => {
+    for (final look in Look.all) look.name: look.theme(isDark: isDark),
+    'Yours': Look.all.first.theme(isDark: isDark).merge(_own),
+  };
+
+  // Everything moves to another theme by itself.
+  @override
+  Widget build(BuildContext context) => StyledApp(
+    title: 'animated_styled_ui',
+    color: const Color(0xFF4F46E5),
+    debugShowCheckedModeBanner: false,
+    theme: _looks(isDark: false)[_look],
+    darkTheme: _looks(isDark: true)[_look],
+    brightness: _brightness,
+    // The words that a screen reader says are there in 30 languages.
+    supportedLocales: RawWidgetsLocalizations.supportedLocales,
+    home: HomePage(
+      looks: _looks,
+      look: _look,
+      onLookChanged: (look) => setState(() => _look = look),
+      onBrightnessChanged: (value) => setState(() => _brightness = value),
+      own: _own,
+      onOwnChanged: (theme) => setState(() {
+        _own = theme;
+        _look = 'Yours';
+      }),
+    ),
+  );
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({
+    super.key,
+    required this.looks,
+    required this.look,
+    required this.onLookChanged,
+    required this.onBrightnessChanged,
+    required this.own,
+    required this.onOwnChanged,
+  });
+
+  final Map<String, StyledThemeData> Function({required bool isDark}) looks;
+  final String look;
+  final ValueChanged<String> onLookChanged;
+  final ValueChanged<Brightness> onBrightnessChanged;
+  final StyledThemeData own;
+  final ValueChanged<StyledThemeData> onOwnChanged;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int _page = 0;
+
   @override
   Widget build(BuildContext context) {
-    final isDark =
-        _isDark ?? MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final given = Look.all(isDark: isDark), plain = given.first;
-    final looks = [
-      ...given,
-      Look('Yours', page: plain.page, text: plain.text, theme: _own),
-    ];
-    final look = looks.firstWhere((look) => look.name == _look);
-
+    final isDark = StyledTheme.of(context).pageColor!.computeLuminance() < 0.3;
     final pages = {
-      const StyledTab('Components', icon: Icon(Icons.widgets_outlined)):
-          const ComponentsPage(),
-      const StyledTab('Sign up', icon: Icon(Icons.edit_outlined)):
-          const SignUpPage(),
-      const StyledTab('Player', icon: Icon(Icons.headphones_outlined)):
-          const PlayerPage(),
-      const StyledTab('Theme', icon: Icon(Icons.palette_outlined)): ThemePage(
-        theme: _own,
-        onChanged: (theme) => setState(() {
-          _own = theme;
-          _look = 'Yours';
-        }),
+      const StyledDestination(
+        label: 'Components',
+        icon: Icon(Icons.widgets_outlined),
+      ): const ComponentsPage(),
+      const StyledDestination(
+        label: 'Sign up',
+        icon: Icon(Icons.edit_outlined),
+      ): const SignUpPage(),
+      const StyledDestination(
+        label: 'Player',
+        icon: Icon(Icons.headphones_outlined),
+      ): const PlayerPage(),
+      const StyledDestination(
+        label: 'Theme',
+        icon: Icon(Icons.palette_outlined),
+      ): ThemePage(
+        theme: widget.own,
+        onChanged: widget.onOwnChanged,
       ),
     };
 
-    final isWide = MediaQuery.widthOf(context) >= 720;
-    final navigation = StyledNavigationBar(
-      direction: isWide ? Axis.vertical : Axis.horizontal,
-      items: pages.keys.toList(),
-      index: _page,
-      onChanged: (page) => setState(() => _page = page),
-      semanticLabel: 'Pages',
-    );
-    final page = Stack(
+    return Column(
       children: [
-        for (final (index, page) in pages.values.indexed)
-          Positioned.fill(
-            // Every page stays as it was, but only one of them can be seen.
-            child: StyledContainer(
-              hidden: index != _page,
-              startsHidden: false,
-              style: const Style(
-                hidden: Style(opacity: 0, offset: Offset(0, 16)),
-              ),
-              child: page,
+        SafeArea(
+          bottom: false,
+          child: _LookBar(
+            looks: widget.looks(isDark: isDark),
+            selected: widget.look,
+            onSelected: widget.onLookChanged,
+            isDark: isDark,
+            onDarkChanged: (isDark) => widget.onBrightnessChanged(
+              isDark ? Brightness.dark : Brightness.light,
             ),
           ),
-      ],
-    );
-
-    return StyledContainer(
-      style: Style(color: look.page),
-      child: DefaultTextStyle(
-        style: TextStyle(color: look.text, fontSize: 15, height: 1.35),
-        child: IconTheme(
-          data: IconThemeData(color: look.text, size: 20),
-          child: Column(
-            children: [
-              SafeArea(
-                bottom: false,
-                child: _LookBar(
-                  looks: looks,
-                  selected: look,
-                  onSelected: (look) => setState(() => _look = look.name),
-                  isDark: isDark,
-                  onDarkChanged: (isDark) => setState(() => _isDark = isDark),
-                ),
-              ),
-              Expanded(
-                // Everything below gets its look from here.
-                child: StyledTheme(
-                  data: look.theme,
-                  child: isWide
-                      ? Row(
-                          children: [
-                            navigation,
-                            Expanded(child: page),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            Expanded(child: page),
-                            navigation,
-                          ],
-                        ),
-                ),
-              ),
-            ],
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            // A bar on a phone, a rail in a wider window, and a drawer in a
+            // very wide one.
+            child: StyledAppShell(
+              destinations: pages.keys.toList(),
+              selectedIndex: _page,
+              onDestinationSelected: (page) => setState(() => _page = page),
+              body: IndexedStack(index: _page, children: pages.values.toList()),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -157,9 +154,9 @@ class _LookBar extends StatelessWidget {
     required this.onDarkChanged,
   });
 
-  final List<Look> looks;
-  final Look selected;
-  final ValueChanged<Look> onSelected;
+  final Map<String, StyledThemeData> looks;
+  final String selected;
+  final ValueChanged<String> onSelected;
   final bool isDark;
   final ValueChanged<bool> onDarkChanged;
 
@@ -173,13 +170,14 @@ class _LookBar extends StatelessWidget {
           child: Row(
             spacing: 10,
             children: [
-              for (final look in looks)
+              for (final MapEntry(key: name, value: theme) in looks.entries)
                 StyledTheme(
-                  data: look.theme,
+                  data: theme,
+                  inherit: false,
                   child: StyledToggle(
-                    selected: look == selected,
-                    onChanged: (_) => onSelected(look),
-                    child: Text(look.name),
+                    selected: name == selected,
+                    onChanged: (_) => onSelected(name),
+                    child: Text(name),
                   ),
                 ),
             ],
@@ -188,13 +186,10 @@ class _LookBar extends StatelessWidget {
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: StyledTheme(
-          data: selected.theme,
-          child: StyledSwitch(
-            value: isDark,
-            onChanged: onDarkChanged,
-            semanticLabel: 'Dark',
-          ),
+        child: StyledSwitch(
+          value: isDark,
+          onChanged: onDarkChanged,
+          semanticLabel: 'Dark',
         ),
       ),
     ],

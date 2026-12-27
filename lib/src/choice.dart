@@ -1,5 +1,6 @@
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/said_as.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,6 +12,7 @@ class ChoiceRow extends StatelessWidget {
     required this.control,
     required this.label,
     required this.labelLook,
+    required this.semanticLabel,
     this.states = const {},
     this.isLabelFirst = false,
   });
@@ -24,6 +26,9 @@ class ChoiceRow extends StatelessWidget {
   /// The look of the box around the [label].
   final Style labelLook;
 
+  /// What a screen reader says instead of the [label].
+  final String? semanticLabel;
+
   /// The states of the control.
   final Set<WidgetState> states;
 
@@ -32,6 +37,19 @@ class ChoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final around = context
+        .dependOnInheritedWidgetOfExactType<ChoiceSurroundings>()
+        ?.builder;
+    final row = SaidAs(semanticLabel, child: _row);
+    return around == null
+        ? row
+        : ChoiceSurroundings(
+            builder: null,
+            child: around(context, states, row),
+          );
+  }
+
+  Widget get _row {
     if (label == null) return control;
     final part = Flexible(
       child: Part(
@@ -45,6 +63,32 @@ class ChoiceRow extends StatelessWidget {
       children: isLabelFirst ? [part, control] : [control, part],
     );
   }
+}
+
+/// Makes a checkbox, a radio or a switch larger, such as a whole row.
+///
+/// A tap on all of that counts, and a screen reader reads its texts as the name
+/// of the control.
+class ChoiceSurroundings extends InheritedWidget {
+  /// Creates the surroundings of the control in the [child].
+  const ChoiceSurroundings({
+    super.key,
+    required this.builder,
+    required super.child,
+  });
+
+  /// Builds what is around the control while it is in these states. Without it,
+  /// there is nothing.
+  final Widget Function(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget control,
+  )?
+  builder;
+
+  @override
+  bool updateShouldNotify(ChoiceSurroundings oldWidget) =>
+      builder != oldWidget.builder;
 }
 
 /// The look of a label beside a control, which has this [space] in between.

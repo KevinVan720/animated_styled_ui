@@ -1,13 +1,15 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:ui_core/ui_core.dart' show RawScrollingBody;
 
 /// The texts of an alert, above its buttons.
 ///
 /// The buttons get the height that they need, so they are always there, and the
-/// texts scroll in the rest. On a small phone with large letters, there can be
-/// too little space even for the buttons. Then these scroll, too.
+/// texts scroll in the rest. That can be less than a text field needs, such as
+/// above the keyboard of a phone that lies on its side. Then the buttons scroll
+/// along with the texts.
 class Above extends StatefulWidget {
   /// Puts some [texts] above some [buttons].
   const Above({super.key, required this.texts, required this.buttons});
@@ -26,118 +28,196 @@ class _AboveState extends State<Above> {
   final _texts = GlobalKey();
 
   @override
-  Widget build(BuildContext context) => _Above(
+  Widget build(BuildContext context) => Actions(
+    actions: {ScrollIntent: _ScrollWithKeys(_texts)},
+    child: RawScrollingBody(
+      controller: PrimaryScrollController.maybeOf(context),
+      minChildHeight: MediaQuery.textScalerOf(context).scale(20) + 52,
+      bottom: widget.buttons,
+      child: KeyedSubtree(key: _texts, child: widget.texts),
+    ),
+  );
+}
+
+/// What the keys do that scroll, such as the arrow keys: they move the closest
+/// thing around the focus that can move. If the focus is on a button, these are
+/// often the texts above it.
+class _ScrollWithKeys extends ContextAction<ScrollIntent> {
+  _ScrollWithKeys(this._texts);
+
+  final GlobalKey _texts;
+
+  @override
+  void invoke(ScrollIntent intent, [BuildContext? context]) {
+    ScrollableState? around(BuildContext? context) =>
+        context == null ? null : Scrollable.maybeOf(context);
+    final texts = around(_texts.currentContext), all = around(texts?.context);
+    final views = <ScrollableState>[];
+    for (
+      var view = around(context);
+      view != null;
+      view = around(view.context)
+    ) {
+      views.add(view);
+      if (view == all) break;
+    }
+    for (final view in [...views, ?texts]) {
+      final ScrollMetrics(:axis, :minScrollExtent, :maxScrollExtent) =
+          view.position;
+      if (axis == axisDirectionToAxis(intent.direction) &&
+          maxScrollExtent > minScrollExtent) {
+        return ScrollAction().invoke(intent, view.notificationContext);
+      }
+    }
+  }
+}
+
+/// A header, above something that scrolls.
+///
+/// Both are as wide as the wider one of them. The header gets the height that it
+/// needs, but it leaves some of it for the other one.
+class Below extends StatelessWidget {
+  /// Puts a [child] below a [header].
+  const Below({super.key, required this.header, required this.child});
+
+  /// What should always be there.
+  final Widget header;
+
+  /// What scrolls by itself if there is too little space.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _Below(
     children: [
-      SingleChildScrollView(
-        primary: true,
-        child: KeyedSubtree(key: _texts, child: widget.texts),
-      ),
-      SingleChildScrollView(
-        primary: false,
-        // The focus is on a button, but the keys should scroll the texts.
-        child: Actions(
-          actions: {
-            ScrollIntent: CallbackAction<ScrollIntent>(
-              onInvoke: (intent) {
-                ScrollAction().invoke(intent, _texts.currentContext);
-                return null;
-              },
-            ),
-          },
-          child: widget.buttons,
-        ),
-      ),
+      _Staying(child: header),
+      child,
     ],
   );
 }
 
-class _Above extends MultiChildRenderObjectWidget {
-  const _Above({required super.children});
+/// What stays while the other one scrolls.
+class _Staying extends StatelessWidget {
+  const _Staying({required this.child});
+
+  final Widget child;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderAbove();
+  Widget build(BuildContext around) => SingleChildScrollView(
+    primary: false,
+    // If the focus is on a button in here, the keys should scroll the other
+    // one.
+    child: Actions(
+      actions: {
+        ScrollIntent: CallbackAction<ScrollIntent>(
+          onInvoke: (intent) {
+            final action = ScrollAction();
+            if (action.isEnabled(intent, around)) action.invoke(intent, around);
+            return null;
+          },
+        ),
+      },
+      child: child,
+    ),
+  );
 }
 
-class _AboveParentData extends ContainerBoxParentData<RenderBox> {}
+class _Below extends MultiChildRenderObjectWidget {
+  const _Below({required super.children});
 
-class _RenderAbove extends RenderBox
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderBelow();
+}
+
+class _BelowParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderBelow extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, _AboveParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _AboveParentData> {
-  /// The part of the height that the texts get at least, if they need it.
-  static const _leastForTexts = 0.4;
+        ContainerRenderObjectMixin<RenderBox, _BelowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _BelowParentData> {
+  /// The part of the height that is at least for what scrolls, if it needs it.
+  static const _leastToScroll = 0.4;
 
-  RenderBox get _texts => firstChild!;
-  RenderBox get _buttons => lastChild!;
+  RenderBox get _stays => firstChild!;
+  RenderBox get _scrolls => lastChild!;
 
   @override
   void setupParentData(RenderObject child) {
-    if (child.parentData is! _AboveParentData) {
-      child.parentData = _AboveParentData();
+    if (child.parentData is! _BelowParentData) {
+      child.parentData = _BelowParentData();
     }
   }
 
-  (Size, Size) _sizes(BoxConstraints limits, ChildLayouter layout) {
-    BoxConstraints upTo(double height) => BoxConstraints(
-      minWidth: limits.minWidth,
-      maxWidth: limits.maxWidth,
-      maxHeight: height,
-    );
+  ({Size stays, Size scrolls}) _sizes(
+    BoxConstraints limits,
+    ChildLayouter layout,
+  ) {
     final all = limits.maxHeight;
-    var buttons = layout(_buttons, upTo(all));
-    final texts = layout(
-      _texts,
-      upTo(
-        all.isFinite ? max(all - buttons.height, all * _leastForTexts) : all,
+    var stays = layout(_stays, limits.copyWith(minHeight: 0));
+    final rest = all.isFinite
+        ? max(all - stays.height, all * _leastToScroll)
+        : all;
+    final scrolls = layout(
+      _scrolls,
+      BoxConstraints(
+        minWidth: stays.width,
+        maxWidth: limits.maxWidth,
+        minHeight: min(max(0, limits.minHeight - stays.height), rest),
+        maxHeight: rest,
       ),
     );
-    if (texts.height + buttons.height > all) {
-      buttons = layout(_buttons, upTo(all - texts.height));
+    if (stays.height + scrolls.height > all || stays.width < scrolls.width) {
+      stays = layout(
+        _stays,
+        BoxConstraints(
+          minWidth: scrolls.width,
+          maxWidth: scrolls.width,
+          maxHeight: all - scrolls.height,
+        ),
+      );
     }
-    return (texts, buttons);
+    return (stays: stays, scrolls: scrolls);
   }
 
-  Size _whole(BoxConstraints limits, Size texts, Size buttons) =>
+  Size _whole(BoxConstraints limits, ({Size stays, Size scrolls}) sizes) =>
       limits.constrain(
-        Size(max(texts.width, buttons.width), texts.height + buttons.height),
+        Size(sizes.scrolls.width, sizes.stays.height + sizes.scrolls.height),
       );
 
-  @override
-  double computeMinIntrinsicWidth(double height) => max(
-    _texts.getMinIntrinsicWidth(double.infinity),
-    _buttons.getMinIntrinsicWidth(double.infinity),
-  );
+  double _widest(double Function(RenderBox child) width) =>
+      max(width(_stays), width(_scrolls));
 
   @override
-  double computeMaxIntrinsicWidth(double height) => max(
-    _texts.getMaxIntrinsicWidth(double.infinity),
-    _buttons.getMaxIntrinsicWidth(double.infinity),
-  );
+  double computeMinIntrinsicWidth(double height) =>
+      _widest((child) => child.getMinIntrinsicWidth(double.infinity));
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _widest((child) => child.getMaxIntrinsicWidth(double.infinity));
 
   @override
   double computeMinIntrinsicHeight(double width) =>
-      _texts.getMinIntrinsicHeight(width) +
-      _buttons.getMinIntrinsicHeight(width);
+      _stays.getMinIntrinsicHeight(width) +
+      _scrolls.getMinIntrinsicHeight(width);
 
   @override
   double computeMaxIntrinsicHeight(double width) =>
-      _texts.getMaxIntrinsicHeight(width) +
-      _buttons.getMaxIntrinsicHeight(width);
+      _stays.getMaxIntrinsicHeight(width) +
+      _scrolls.getMaxIntrinsicHeight(width);
 
   @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final (texts, buttons) = _sizes(
-      constraints,
-      ChildLayoutHelper.dryLayoutChild,
-    );
-    return _whole(constraints, texts, buttons);
-  }
+  Size computeDryLayout(BoxConstraints constraints) => _whole(
+    constraints,
+    _sizes(constraints, ChildLayoutHelper.dryLayoutChild),
+  );
 
   @override
   void performLayout() {
-    final (texts, buttons) = _sizes(constraints, ChildLayoutHelper.layoutChild);
-    (_buttons.parentData! as _AboveParentData).offset = Offset(0, texts.height);
-    size = _whole(constraints, texts, buttons);
+    final sizes = _sizes(constraints, ChildLayoutHelper.layoutChild);
+    (_scrolls.parentData! as _BelowParentData).offset = Offset(
+      0,
+      sizes.stays.height,
+    );
+    size = _whole(constraints, sizes);
   }
 
   @override

@@ -1,29 +1,66 @@
 # animated_styled_ui
 
-Buttons, switches, menus, dialogs and more that only need a style. They move smoothly
-from any style to the next, and they work with a finger, a mouse, a keyboard and a
-screen reader, in any Flutter app.
+A design system for Flutter without a look of its own: buttons, forms, navigation,
+lists, tables, dialogs, charts and everything else that an app needs. All of it works at
+once, and only waits for your styles. One color is enough, and whatever you change, it
+moves there smoothly.
 
-<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/demo.webp" width="760" alt="A mouse clicks through a page with buttons, sliders, checkboxes and fields. Each time that it chooses another look, everything on the page turns into that: from plain black and white to indigo, violet gradients, thick black lines, green paper, and lines drawn by hand.">
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/demo.webp" width="840" alt="Stint, a planner for a team, on a computer and on a phone. Every few seconds, everything on both turns into another look: from plain black and white to indigo, violet gradients, thick black lines, green paper, and lines drawn by hand.">
+
+[Example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example) ·
+[Stint, a whole app](https://github.com/KevinVan720/animated_styled_ui/tree/main/stint) ·
+[API reference](https://pub.dev/documentation/animated_styled_ui/latest/)
+
+## Install
 
 ```sh
 flutter pub add animated_styled_ui
 ```
 
-## Usage
+## A first app
 
 ```dart
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:flutter/widgets.dart';
 
-StyledSwitch(
-  value: isDark,
-  onChanged: (isDark) => setState(() => this.isDark = isDark),
-  label: const Text('Dark mode'),
-)
+void main() => runApp(
+  const StyledApp(
+    title: 'Books',
+    home: StyledScaffold(
+      appBar: StyledAppBar(title: 'Books'),
+      body: StyledListTile(title: Text('Middlemarch')),
+    ),
+  ),
+);
 ```
 
-This works without any style, on a light and on a dark page. To make it your own,
-add one. The `style` is always for the component itself, and every other part has
+If your app stays a `MaterialApp` or a `CupertinoApp`, you can use every component in
+there, too. See [In an app that you have already](#in-an-app-that-you-have-already).
+
+## What's inside
+
+| | |
+| --- | --- |
+| **App** | app, host, page route, scaffold, app bar, app shell, theme |
+| **Navigation** | navigation bar, navigation rail, navigation drawer, tab bar, breadcrumb, pagination, step progress, page dots, menu bar, command palette |
+| **Actions** | button, floating button, icon button, toggle, button group, toggle group, split button, toolbar, link, keyboard key |
+| **Forms** | text field, search field, password field, number field, one-time code, select, combobox, multi-select, checkbox, checkbox group, radio group, switch, slider, range slider, segmented button, chip, rating, file upload, field |
+| **Dates and pickers** | calendar, date picker, date range picker, time picker, date-time picker, wheel picker, ruler picker, dial picker, color picker |
+| **Lists and content** | card, list tile, list section, section header, separator, table, data table, tree, timeline, message bubble, description list, media, avatar, tag, badge, disclosure, accordion |
+| **Scrolling and moving** | scroll area, split view, carousel, reorderable list, swipe actions, refresh indicator |
+| **Overlays** | dialog, alert, bottom sheet, side sheet, action sheet, menu, context menu, popover, hover card, tooltip, tour |
+| **Feedback** | toast, banner, progress bar, progress ring, meter, skeleton, empty state, status view |
+| **Charts** | line, area, bar, scatter and pie chart, heatmap, sparkline, gauge, stat |
+
+Most of their behavior comes from [ui_core](https://pub.dev/packages/ui_core). So they
+do what people know: Tab, arrow keys and Escape, a long press, a swipe, a screen reader,
+a language that goes from right to left, and letters twice as large.
+
+## Make it yours
+
+### One component
+
+The `style` of a component is always for the component itself, and every other part has
 its own:
 
 ```dart
@@ -41,42 +78,56 @@ StyledSwitch(
 )
 ```
 
-A `Style` has colors, gradients, shapes, borders, shadows, sizes, texts and
-more, and other styles for its states: `hovered`, `focused`, `pressed`,
-`selected`, `error`, `disabled` and so on. It comes from
+A `Style` has colors, gradients, shapes, borders, shadows, sizes, texts and more, and
+other styles for its states: `hovered`, `focused`, `pressed`, `selected`, `error`,
+`disabled` and so on. It comes from
 [animated_styled_widget](https://pub.dev/packages/animated_styled_widget), which has
 [a list of everything in it](https://github.com/KevinVan720/animated_styled_widget#all-properties).
 
-## One look for the whole app
+### The whole app
 
-One color is a start. In the `builder` of your app, a theme is above all of its pages:
-
-```dart
-MaterialApp(
-  builder: (context, child) => StyledTheme(
-    data: const StyledThemeData(
-      accentColor: Color(0xFF4F46E5),
-      cornerRadius: 12,
-    ),
-    child: child!,
-  ),
-  home: page,
-)
-```
-
-`accentColor` is for everything that is filled or switched on, `surfaceColor` for
-what is in front of the page, and `errorColor` for what is wrong. `cornerRadius` is for
-buttons, fields, menus and dialogs, and `motion` for how everything moves.
-
-A theme can also have a style for every part of every component:
+A theme starts with a few values that every component uses:
 
 ```dart
 const theme = StyledThemeData(
+  accentColor: Color(0xFF4F46E5),
+  cornerRadius: 12,
+);
+```
+
+| | |
+| --- | --- |
+| `accentColor` | What is filled, switched on or chosen |
+| `onAccentColor` | The texts and marks on that. Without it, whatever can be read |
+| `pageColor`, `textStyle` | The pages and their texts |
+| `surfaceColor` | What is in front of a page, such as a menu |
+| `errorColor`, `warningColor`, `successColor`, `infoColor` | What a `StyledTone` stands for |
+| `chartColors` | The series of a chart, in this order |
+| `cornerRadius` | Buttons, fields, cards, menus and dialogs. Smaller parts have less of it |
+| `density` | How much space there is in everything |
+| `motion` | How everything moves |
+| `glyphs` | The icons that components draw themselves, such as the arrow of a select |
+
+It can also have styles. Four of them are for everything of one kind, and all others for
+one part of one component:
+
+```dart
+const line = BorderSide(color: Color(0xFF111111), width: 2.5);
+const drop = [BoxShadow(color: Color(0xFF111111), offset: Offset(4, 4))];
+
+const printed = StyledThemeData(
   accentColor: Color(0xFFFFE04A),
   cornerRadius: 0,
+  // What somebody types or chooses in, what is around the content of a page (such as
+  // cards, lists, tables, a calendar), what opens in front of it, and all titles.
+  fields: Style(side: line),
+  boxes: Style(side: line, shadows: drop),
+  popups: Style(side: line, shadows: drop),
+  titles: Style(textStyle: TextStyle(fontWeight: FontWeight.w900)),
+  // The buttons are pushed down onto their shadows.
   button: Style(
-    side: BorderSide(color: Color(0xFF111111), width: 2.5),
-    shadows: [BoxShadow(color: Color(0xFF111111), offset: Offset(4, 4))],
+    side: line,
+    shadows: drop,
     pressed: Style(offset: Offset(4, 4), shadows: []),
   ),
   switchTrack: Style(shape: RoundedRectangleBorder()),
@@ -84,19 +135,26 @@ const theme = StyledThemeData(
 );
 ```
 
-Here is one page with six themes. Nothing else about it is different:
+The styles go on top of each other: first the one for a kind, such as `fields`, then the
+one for a part, such as `searchField`, and at last the `style` of the widget. Each only
+needs what is different from the one before.
+
+A `StyledApp` takes a `theme`, and a `darkTheme` with what is different in the dark.
+Both can change at any time. For a part of the app, put a `StyledTheme` around it: that
+goes on top of the one around it, so it only needs what is different. With
+`inherit: false` it starts afresh, for example to show another look in the middle of
+yours.
+
+### A look to start from
+
+Here is one page in six looks. Nothing else about it is different:
 
 <img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/looks.webp" width="760" alt="A music player in six looks: plain black and white, indigo, soft with violet gradients, printed with thick black lines, cut out of green paper, and drawn by hand.">
 
-- **A theme in another one goes on top of it**, so it only needs what is different.
-  What a light and a dark theme have in common can be in one around both.
-- **A dark page needs nothing.** If the text around a component is light, the page must
-  be dark. For other colors, give the `StyledTheme` other data, and everything fades
-  from one look to the other one.
-- **What opens looks like its page.** Menus, dialogs and messages have the theme of the
-  page that they belong to.
-- **Your own widgets can match.** `StyledTheme.of(context)` has all colors and styles.
-- **A theme can be saved**, with `toJson` and `StyledThemeData.fromJson`.
+They are in the [example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example/lib/looks),
+as code to copy: Plain, Round, Soft, Print, Cut and Sketch. Each of them works in any
+color, in the light and in the dark. A theme can also be saved, with `toJson` and
+`StyledThemeData.fromJson`.
 
 ### What you don't have to think about
 
@@ -104,124 +162,17 @@ What you leave out fits what you set:
 
 - **Texts and marks can be read on any color.** On a yellow button, the text is black,
   and on a blue one, white. If you give a text a color, it keeps it.
+- **Your accent color can be read, too.** In a link, it gets a little darker on a light
+  page, and a little lighter on a dark one.
 - **States show on any color.** Under a mouse, everything gets a little darker or
-  lighter. What is selected, wrong, disabled or has the focus still looks like that,
-  until you give it a style for it.
-- **What belongs to a color goes with it.** If your theme makes blue buttons turn
-  green under a mouse, a button that you make red doesn't.
-
-## Components
-
-| Component | | Its parts, and their names in a theme |
-| --- | --- | --- |
-| `StyledButton` | Also `.secondary`, `.plain` and `.destructive` | `button`, `secondaryButton`, `plainButton`, `destructiveButton` |
-| `StyledToggle` | A button that stays on | `toggle` |
-| `StyledCheckbox` | Also half checked, with `null` | `checkbox`, `checkboxMark`, `checkboxLabel` |
-| `StyledRadioGroup` | With any number of `StyledRadio`s in it | `radio`, `radioMark`, `radioLabel` |
-| `StyledSwitch` | Can be tapped and dragged | `switchTrack`, `switchThumb`, `switchLabel` |
-| `StyledSlider` | Also in steps | `slider`, `sliderFill`, `sliderThumb` |
-| `StyledRangeSlider` | With two thumbs | The same |
-| `StyledSegmentedButton` | Also `.multiple` | `segmentedButton`, `segment`, `segmentIndicator` |
-| `StyledTabBar` | Also vertical, and one that scrolls | `tabBar`, `tab`, `tabIndicator` |
-| `StyledNavigationBar` | At the bottom, or as a rail at the side | `navigationBar`, `navigationItem`, `navigationIndicator` |
-| `StyledTextField` | Also with several lines, and for passwords | `textField`, `fieldLabel`, `fieldHint`, `fieldHelper` |
-| `StyledSelect` | A field that opens a list | `select`, `menu`, `menuItem`, and those of a field |
-| `StyledField` | A label and an error for anything else | `fieldLabel`, `fieldHelper` |
-| `StyledMenuButton` | A button that opens a menu | `menu`, `menuItem`, and those of a button |
-| `StyledPopover` | A button that opens anything | `popover`, and those of a button |
-| `StyledTooltip` | Under a mouse, or after a long press | `tooltip` |
-| `showStyledDialog` | With anything in it | `dialog` |
-| `showStyledAlert` | A question with buttons | `dialog`, `dialogTitle`, and those of a button |
-| `showStyledSheet` | From the bottom of the screen | `sheet`, `sheetHandle` |
-| `showStyledToast` | A short message | `toast` |
-| `StyledAccordion` | Titles that open what is below them | `accordion`, `accordionItem`, `accordionTitle`, `accordionBody` |
-| `StyledProgressBar` | Also without a value | `progressBar`, `progressFill` |
-
-The docs of each one have an example, and the [example app](example) shows all of them
-in six looks.
-
-### Ask something
-
-```dart
-final isSure = await showStyledAlert(
-  context: context,
-  title: 'Delete this photo?',
-  message: 'You cannot undo this.',
-  actions: const [
-    StyledAlertAction('Cancel', value: false),
-    StyledAlertAction('Delete', value: true, isDestructive: true),
-  ],
-);
-```
-
-`showStyledDialog` and `showStyledSheet` are for your own content. They work like
-Flutter's `showDialog` and `showModalBottomSheet`: `Navigator.pop(context, value)`
-closes them. With `heightFractions: [0.5, 1]`, a sheet opens at half of the height that
-there is, and a finger can pull it up to all of it.
-
-### Say something
-
-```dart
-showStyledToast(
-  context: context,
-  message: 'The photo is gone.',
-  actionLabel: 'Undo',
-  onAction: restore,
-);
-```
-
-You don't have to put anything around your app for that. The message stays above the
-keyboard and above a `StyledNavigationBar`. For anything else at the bottom of a
-page, there is `KeepToastsAbove`. Without a mouse, the F6 key goes to the message and
-back.
-
-### Forms
-
-A `StyledTextField` works in Flutter's own `Form`. A `RawForm` also gives the focus to
-the first field that is wrong, and tells a screen reader about it:
-
-```dart
-RawForm(
-  key: form, // A GlobalKey<RawFormState>
-  onSubmitted: signUp,
-  child: Column(
-    children: [
-      StyledTextField(
-        labelText: 'Email',
-        hintText: 'you@example.com',
-        keyboardType: TextInputType.emailAddress,
-        validator: (email) => email!.contains('@') ? null : 'It needs an @.',
-        onSaved: (email) => this.email = email,
-      ),
-      StyledButton(
-        onPressed: () => form.currentState!.submit(),
-        child: const Text('Sign up'),
-      ),
-    ],
-  ),
-)
-```
-
-Any other component goes into a `RawFormField`, or into a `FormField` of Flutter. Around
-it, a `StyledField` shows the error, and also a label. The form can only give it the
-focus if both have the same `focusNode`:
-
-```dart
-RawFormField<bool>(
-  focusNode: terms, // A FocusNode
-  initialValue: false,
-  validator: (isAccepted) => isAccepted! ? null : 'Please accept the terms.',
-  builder: (field) => StyledField(
-    errorText: field.errorText,
-    child: StyledCheckbox(
-      focusNode: terms,
-      value: field.value,
-      onChanged: field.didChange,
-      label: const Text('I accept the terms'),
-    ),
-  ),
-)
-```
+  lighter. What is chosen, wrong, disabled or has the focus still looks like that, until
+  you give it a style for it.
+- **What belongs to a color goes with it.** If your theme makes blue buttons turn green
+  under a mouse, a button that you make red doesn't.
+- **What opens looks like its page.** Menus, dialogs and messages have the theme of the
+  page that they belong to.
+- **Every list has the scrollbar of your theme** on a computer. In a `StyledApp`, that
+  is also true for a plain `ListView`.
 
 ## How everything moves
 
@@ -246,7 +197,8 @@ StyledCheckbox(
 )
 ```
 
-Menus, dialogs, sheets and toasts have a `hidden` style for how they open and close:
+What opens has a `hidden` style that says where it comes from. This also works for
+pages, with `page` in the theme:
 
 ```dart
 showStyledDialog(
@@ -262,11 +214,10 @@ showStyledDialog(
 If somebody has asked their device for less motion, all of this only fades, thumbs are
 at their new place at once, and nothing bounces.
 
-## Your own drawings
+### Your own drawings
 
-What a style can't describe, a `StylePainter` can draw. It is told how selected,
-hovered or pressed something is right now, from 0 to 1, so it moves with everything
-else:
+What a style can't describe, a `StylePainter` can draw. It is told how selected, hovered
+or pressed something is right now, from 0 to 1, so it moves with everything else:
 
 ```dart
 class Underline extends StylePainter {
@@ -283,31 +234,180 @@ class Underline extends StylePainter {
   }
 }
 
-const theme = StyledThemeData(secondaryButton: Style(painter: Underline()));
+const underlined = StyledThemeData(secondaryButton: Style(painter: Underline()));
 ```
 
-The last look in the picture above draws its lines like that. Its code is in
-[looks.dart](example/lib/looks.dart).
+The look "Sketch" draws all of its lines like that.
+
+## How to
+
+### Pages and navigation
+
+`StyledAppShell` shows the same destinations at the bottom of a phone, in a rail on a
+tablet, and in a list at the side of a large window:
+
+```dart
+StyledAppShell.branches(
+  destinations: const [
+    StyledDestination(label: 'Library', icon: Icon(libraryIcon)),
+    StyledDestination(label: 'Settings', icon: Icon(settingsIcon)),
+  ],
+  selectedIndex: page,
+  onDestinationSelected: (page) => setState(() => this.page = page),
+  branches: [
+    (context) => const LibraryPage(),
+    (context) => const SettingsPage(),
+  ],
+)
+```
+
+Each part keeps its pages, and what somebody has done there. If a router does that for
+you, use `StyledAppShell` with a `body`.
+
+`Navigator.push` with a `StyledPageRoute` opens a page over the others. For a router,
+there is `StyledPage`.
+
+### Ask something
+
+```dart
+final isSure = await showStyledAlert(
+  context: context,
+  title: 'Delete this photo?',
+  message: 'You cannot undo this.',
+  actions: const [
+    StyledAlertAction(label: 'Cancel', value: false),
+    StyledAlertAction(label: 'Delete', value: true, isDestructiveAction: true),
+  ],
+);
+```
+
+`showStyledDialog`, `showStyledBottomSheet` and `showStyledSideSheet` are for your own
+content. `Navigator.pop(context, value)` closes them, as in Flutter.
+
+### Say something
+
+```dart
+showStyledToast(
+  context: context,
+  message: 'The photo is gone.',
+  tone: StyledTone.success,
+  actionLabel: 'Undo',
+  onAction: restore,
+);
+```
+
+The message stays above the keyboard and above a navigation bar. Without a mouse, the F6
+key goes to it and back. If a large window has a list and beside it what is open, a
+`StyledToaster` around each of them keeps their messages there.
+
+### Forms
+
+A `StyledTextField`, a `StyledPasswordField` and a `StyledOtpField` have a `validator`
+and work in Flutter's own `Form`. A `RawForm` also gives the focus to the first field
+that is wrong, and tells a screen reader about it:
+
+```dart
+RawForm(
+  key: form, // A GlobalKey<RawFormState>
+  onSubmitted: signUp,
+  child: Column(
+    children: [
+      StyledTextField(
+        labelText: 'Email',
+        hintText: 'you@example.com',
+        keyboardType: TextInputType.emailAddress,
+        validator: (email) => email!.contains('@') ? null : 'It needs an @.',
+        onSaved: (email) => this.email = email,
+      ),
+      StyledButton(
+        onPressed: () => form.currentState!.submit(),
+        child: const Text('Sign up'),
+      ),
+    ],
+  ),
+)
+```
+
+Anything else goes into a `RawFormField`, or into a `FormField` of Flutter. A
+`StyledSelect` and the fields for numbers and dates can show the `errorText` themselves.
+Around a control that can't, put a `StyledField`. The form can only give it the focus if
+both have the same `focusNode`:
+
+```dart
+RawFormField<bool>(
+  focusNode: terms, // A FocusNode
+  initialValue: false,
+  validator: (isAccepted) => isAccepted! ? null : 'Please accept the terms.',
+  builder: (field) => StyledField(
+    errorText: field.errorText,
+    child: StyledCheckbox(
+      focusNode: terms,
+      value: field.value,
+      onChanged: field.didChange,
+      label: const Text('I accept the terms'),
+    ),
+  ),
+)
+```
+
+### Charts
+
+```dart
+StyledBarChart(
+  semanticLabel: 'Hours of this week',
+  labels: const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+  series: const [
+    StyledChartSeries(label: 'Work', values: [6.5, 7, 4, 8, 5.5]),
+    StyledChartSeries(label: 'Meetings', values: [1.5, 1, 3, 0.5, 2]),
+  ],
+)
+```
+
+If the numbers change, the bars move there. The first series has the accent color of the
+app, and the next ones have colors that everybody can tell apart. Whoever can't read a
+chart gets a table with the same numbers.
+
+## In an app that you have already
+
+The components need nothing around them. In a `MaterialApp`, a `CupertinoApp` or a
+`WidgetsApp`, you can use them beside the widgets that you have. To give all of them a
+theme, put a `StyledHost` into the `builder` of the app:
+
+```dart
+MaterialApp(
+  builder: (context, child) => StyledHost(theme: theme, child: child!),
+  home: const HomePage(),
+)
+```
+
+If you only want a few of them on a page that looks as it does now, a `StyledTheme`
+around them is enough.
 
 ## Good to know
 
-- **It needs nothing around it.** You can use the components in a `MaterialApp`, in a
-  `CupertinoApp` and in a `WidgetsApp`, and beside the widgets that you already have.
+- **Any icons fit.** This package only has the few that its components draw themselves.
+  Use those of Flutter, or a package such as
+  [lucide_icons_flutter](https://pub.dev/packages/lucide_icons_flutter).
 - **Icons need a name.** A button with only an icon has nothing that a screen reader
-  could say. Give it a `semanticLabel`.
+  could say, so it needs a `semanticLabel`. In a `StyledIconButton`, in a
+  `StyledButton.floating` and in the `.icon` variants of `StyledMenuButton` and
+  `StyledPopover`, that is also its tooltip. Around anything else, put a
+  `StyledTooltip`.
 - **Fingers get enough space.** On a phone, everything can be tapped in an area of at
   least 40 pixels, even if it looks smaller. For the 48 of Android's guidelines, put a
   `RawTapTargetScope` with `RawTapTargets.material` around your app, and for the 44 of
   iOS, one with `RawTapTargets.cupertino`.
-- **Languages.** A screen reader also says things that aren't on the screen, such as
-  "Tab 1 of 3". For 30 languages, add `...RawWidgetsLocalizations.delegates` to the
-  `localizationsDelegates` of your app, beside those of Flutter, and set its
-  `supportedLocales`, for example to `RawWidgetsLocalizations.supportedLocales`.
-- **Something is missing?** The components are built on
-  [ui_core](https://pub.dev/packages/ui_core), which has many more behaviors without
-  any look. Give them one with a
-  [StyledContainer](https://pub.dev/packages/animated_styled_widget), as the
-  components here do.
+- **Languages.** A few words come from the components, such as "Next page" and what a
+  screen reader says. They are there in 30 languages. A `StyledApp` only needs its
+  `supportedLocales`, for example `RawWidgetsLocalizations.supportedLocales`. In another
+  app, also add `...RawWidgetsLocalizations.delegates` to its `localizationsDelegates`,
+  beside those of Flutter.
+- **Imports.** The library also has the styles and shapes of animated_styled_widget, and
+  those names of ui_core that you need for the components.
+- **Something is missing?** Give any `Raw…` widget of ui_core a look with a
+  [StyledContainer](https://pub.dev/packages/animated_styled_widget). That is what the
+  components here do, see
+  [how they are built](https://github.com/KevinVan720/animated_styled_ui/blob/main/CONTRIBUTING.md).
 
 ## Moving from animated_styled_widget 0.5
 
@@ -319,10 +419,20 @@ with `hovered`, `pressed` and `selected` in it.
 | --- | --- |
 | `StyledButton` | `StyledButton` |
 | `StyledToggleable` | `StyledToggle` |
-| `StyledCheckbox`, `StyledRadio`, `StyledSwitch`, `StyledSlider` | The same. The `StyledRadio`s are in a `StyledRadioGroup` |
-| `StyledToggleButtons` | `StyledSegmentedButton` |
+| `StyledCheckbox`, `StyledSwitch`, `StyledSlider` | The same |
+| `StyledRadio` | `StyledRadioGroup`, which only needs its `options`. With `StyledRadioGroup.custom`, the `StyledRadio`s can be anywhere in it |
+| `StyledToggleButtons` | `StyledSegmentedButton`, or `StyledToggleGroup` for several at once |
 | `StyledPopupMenuButton` | `StyledMenuButton` |
 | `StyledNavigationBar` | `StyledNavigationBar` |
 
 What has changed in the styles is in the
 [README of animated_styled_widget](https://github.com/KevinVan720/animated_styled_widget#moving-from-version-05).
+
+## Platforms and requirements
+
+Flutter 3.47 or later, on Android, iOS, web, macOS, Windows and Linux. It depends on
+animated_styled_widget and ui_core.
+
+## License
+
+MIT, see [LICENSE](https://github.com/KevinVan720/animated_styled_ui/blob/main/LICENSE).

@@ -1,6 +1,7 @@
 import 'dart:math' show min;
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:animated_styled_ui/src/part.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -120,6 +121,88 @@ void main() {
       );
     });
 
+    testWidgets('gives a long word the space that it needs', (tester) async {
+      for (final direction in TextDirection.values) {
+        Future<void> show(double width) async {
+          await tester.pumpWidget(
+            app(
+              direction: direction,
+              textScale: 2,
+              SizedBox(
+                width: width,
+                child: Keeper<int>(
+                  0,
+                  key: ValueKey(direction),
+                  builder: (value, onChanged) => StyledSegmentedButton<int>(
+                    options: const {
+                      0: Text('All'),
+                      1: Text('Waiting'),
+                      2: Text('Today'),
+                    },
+                    value: value,
+                    onChanged: onChanged,
+                    indicatorStyle: const Style(color: green),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        final bar = find.byType(StyledSegmentedButton<int>);
+        List<double> widths() => [
+          for (final text in ['All', 'Waiting', 'Today'])
+            tester
+                .getSize(
+                  find
+                      .ancestor(
+                        of: find.text(text),
+                        matching: find.byType(Part),
+                      )
+                      .first,
+                )
+                .width,
+        ];
+        // There is enough for all: 7 letters of 28 pixels, and 28 around them.
+        await show(6 + 3 * 230);
+        expect(widths(), [230, 230, 230]);
+        // Only the long word needs more than a third.
+        await show(6 + 224 + 2 * 180);
+        expect(widths(), [180, 224, 180]);
+        // Two of them do.
+        await show(6 + 224 + 168 + 120);
+        expect(widths(), [120, 224, 168]);
+        final box = tester.getRect(bar);
+        final first = indicator(tester, bar, green);
+        expect(first.width, 120);
+        await tester.tap(find.text('Waiting'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(
+          indicator(tester, bar, green).width,
+          allOf(greaterThan(120), lessThan(224)),
+        );
+        await tester.pumpAndSettle();
+        final second = indicator(tester, bar, green);
+        expect(second.width, 224);
+        expect(second.center, tester.getCenter(find.text('Waiting')));
+        expect(second.height, first.height);
+        await tester.tap(find.text('Today'));
+        await tester.pumpAndSettle();
+        final last = indicator(tester, bar, green);
+        final isRight = direction == TextDirection.rtl;
+        expect(isRight ? last.left - box.left : box.right - last.right, 3);
+        // Then each word has to break.
+        await show(200);
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(bar).width, 200);
+        final [all, waiting, today] = widths();
+        expect(waiting, allOf(greaterThan(today), greaterThan(all)));
+        expect(all + waiting + today, moreOrLessEquals(194));
+      }
+    });
+
     testWidgets('shares what there is if its texts need more', (tester) async {
       await tester.pumpWidget(
         Center(
@@ -168,13 +251,23 @@ void main() {
       tester,
     ) async {
       // A letter is as wide as it is high here.
-      const word = 5 * 14.0, text = 13 * 14.0, around = 2 * 14.0, box = 2 * 3.0;
-      for (final (axis, count) in [(Axis.horizontal, 3), (Axis.vertical, 1)]) {
+      const text = 13 * 14.0, around = 2 * 14.0, box = 2 * 3.0;
+      for (final (axis, count, letters) in [
+        // The longest word of each one, or of all of them.
+        (
+          Axis.horizontal,
+          3,
+          'Day'
+              'Week'
+              'whole',
+        ),
+        (Axis.vertical, 1, 'whole'),
+      ]) {
         await tester.pumpWidget(view(axis: axis));
         final size = tester.renderObject<RenderBox>(bar);
         expect(
           size.getMinIntrinsicWidth(double.infinity),
-          count * (word + around) + box,
+          letters.length * 14 + count * around + box,
         );
         expect(
           size.getMaxIntrinsicWidth(double.infinity),
@@ -304,7 +397,7 @@ void main() {
         app(
           Keeper(
             const {'b'},
-            builder: (values, onChanged) => StyledSegmentedButton.multiple(
+            builder: (values, onChanged) => StyledToggleGroup(
               options: const {'b': Text('Bold'), 'i': Text('Italic')},
               values: values,
               onChanged: onChanged,
@@ -324,32 +417,6 @@ void main() {
       );
       semantics.dispose();
     });
-
-    testWidgets('can change between one choice and several', (tester) async {
-      const options = {'b': Text('Bold'), 'i': Text('Italic')};
-      final one = StyledSegmentedButton<String>(
-        options: options,
-        value: 'i',
-        onChanged: (_) {},
-      );
-      final several = StyledSegmentedButton<String>.multiple(
-        options: options,
-        values: const {'i'},
-        onChanged: (_) {},
-      );
-      Future<List<Rect>> placesIn(Widget button) async {
-        await tester.pumpWidget(app(button));
-        await tester.pumpAndSettle();
-        return [
-          for (final text in ['Bold', 'Italic'])
-            tester.getRect(find.text(text)),
-        ];
-      }
-
-      final places = await placesIn(one);
-      expect(await placesIn(several), places);
-      expect(await placesIn(one), places);
-    });
   });
 
   group('StyledTabBar', () {
@@ -367,9 +434,9 @@ void main() {
           builder: (value, set) => StyledTabBar(
             tabs: [
               for (var i = 0; i < count; i++)
-                StyledTab('Tab $i', enabled: i != 1),
+                StyledTab(label: 'Tab $i', enabled: i != 1),
             ],
-            index: value,
+            selectedIndex: value,
             onChanged: onChanged ?? set,
             isScrollable: isScrollable,
             indicatorStyle: const Style(color: green),
@@ -440,8 +507,10 @@ void main() {
             app(
               key: UniqueKey(),
               StyledTabBar(
-                tabs: [for (var i = 0; i < count; i++) StyledTab('Tab $i')],
-                index: index,
+                tabs: [
+                  for (var i = 0; i < count; i++) StyledTab(label: 'Tab $i'),
+                ],
+                selectedIndex: index,
                 onChanged: (_) {},
               ),
             ),
@@ -461,6 +530,39 @@ void main() {
       },
     );
 
+    testWidgets('can have something after a label', (tester) async {
+      final semantics = tester.ensureSemantics();
+      const badge = Key('badge');
+      await tester.pumpWidget(
+        StyledApp(
+          home: Center(
+            child: StyledTabBar(
+              selectedIndex: 0,
+              onChanged: (_) {},
+              tabs: const [
+                StyledTab(label: 'Details'),
+                StyledTab(
+                  label: 'Comments',
+                  semanticLabel: 'Comments, 2 unread',
+                  badge: SizedBox.square(key: badge, dimension: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final label = tester.getRect(find.text('Comments'));
+      final after = tester.getRect(find.byKey(badge));
+      expect(after.left - label.right, 8);
+      expect(after.center.dy, label.center.dy);
+      final names = [
+        for (final node in find.semantics.byLabel(RegExp('Tab')).evaluate())
+          node.label.split('\n').first,
+      ];
+      expect(names, ['Details', 'Comments, 2 unread']);
+      semantics.dispose();
+    });
+
     testWidgets('can get other tabs', (tester) async {
       await tester.pumpWidget(music());
       await tester.pumpWidget(music(count: 5));
@@ -473,6 +575,10 @@ void main() {
   });
 
   group('StyledNavigationBar', () {
+    const destinations = [
+      StyledDestination(label: 'Home', icon: Icon(IconData(0x2302))),
+      StyledDestination(label: 'Search', icon: Icon(IconData(0x2315))),
+    ];
     Widget home({Axis direction = Axis.horizontal, Style? style}) => app(
       isCentered: false,
       Keeper(
@@ -481,20 +587,24 @@ void main() {
           alignment: direction == Axis.horizontal
               ? Alignment.bottomCenter
               : Alignment.centerLeft,
-          child: StyledNavigationBar(
-            items: const [
-              StyledTab('Home', icon: Icon(IconData(0x2302))),
-              StyledTab('Search', icon: Icon(IconData(0x2315))),
-            ],
-            index: value,
-            onChanged: onChanged,
-            direction: direction,
-            style: style,
-          ),
+          child: direction == Axis.horizontal
+              ? StyledNavigationBar(
+                  destinations: destinations,
+                  selectedIndex: value,
+                  onDestinationSelected: onChanged,
+                  style: style,
+                )
+              : StyledNavigationRail(
+                  destinations: destinations,
+                  selectedIndex: value,
+                  onDestinationSelected: onChanged,
+                  style: style,
+                ),
         ),
       ),
     );
     final bar = find.byType(StyledNavigationBar);
+    final rail = find.byType(StyledNavigationRail);
 
     testWidgets('has labels that fit, with any size of the letters', (
       tester,
@@ -509,13 +619,22 @@ void main() {
               child: SizedBox(
                 width: 400,
                 child: StyledNavigationBar(
-                  items: const [
-                    StyledTab('Home', icon: Icon(IconData(0x2302))),
-                    StyledTab('Search', icon: Icon(IconData(0x2315))),
-                    StyledTab('You', icon: Icon(IconData(0x2315))),
+                  destinations: const [
+                    StyledDestination(
+                      label: 'Home',
+                      icon: Icon(IconData(0x2302)),
+                    ),
+                    StyledDestination(
+                      label: 'Search',
+                      icon: Icon(IconData(0x2315)),
+                    ),
+                    StyledDestination(
+                      label: 'You',
+                      icon: Icon(IconData(0x2315)),
+                    ),
                   ],
-                  index: 0,
-                  onChanged: (_) {},
+                  selectedIndex: 0,
+                  onDestinationSelected: (_) {},
                 ),
               ),
             ),
@@ -536,14 +655,26 @@ void main() {
           Align(
             alignment: Alignment.bottomCenter,
             child: StyledNavigationBar(
-              items: const [
-                StyledTab('Browse', icon: Icon(IconData(0x2302))),
-                StyledTab('Search', icon: Icon(IconData(0x2315))),
-                StyledTab('Videos', icon: Icon(IconData(0x2315))),
-                StyledTab('People', icon: Icon(IconData(0x2315))),
+              destinations: const [
+                StyledDestination(
+                  label: 'Browse',
+                  icon: Icon(IconData(0x2302)),
+                ),
+                StyledDestination(
+                  label: 'Search',
+                  icon: Icon(IconData(0x2315)),
+                ),
+                StyledDestination(
+                  label: 'Videos',
+                  icon: Icon(IconData(0x2315)),
+                ),
+                StyledDestination(
+                  label: 'People',
+                  icon: Icon(IconData(0x2315)),
+                ),
               ],
-              index: 0,
-              onChanged: (_) {},
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
             ),
           ),
         ),
@@ -555,6 +686,33 @@ void main() {
         expect(text.didExceedMaxLines, isFalse, reason: label);
         expect(text.size.width, 72);
       }
+    });
+
+    testWidgets('can say more than its labels', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        StyledApp(
+          home: StyledNavigationBar(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            destinations: const [
+              StyledDestination(icon: SizedBox.square(), label: 'Home'),
+              StyledDestination(
+                icon: SizedBox.square(),
+                label: 'Mail',
+                semanticLabel: 'Mail, 3 new messages',
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Mail'), findsOneWidget);
+      final names = [
+        for (final node in find.semantics.byLabel(RegExp('Tab')).evaluate())
+          node.label.split('\n').first,
+      ];
+      expect(names, ['Home', 'Mail, 3 new messages']);
+      semantics.dispose();
     });
 
     testWidgets('changes the page', (tester) async {
@@ -601,7 +759,7 @@ void main() {
       await tester.pumpAndSettle();
       // The six letters of "Search" have 12 pixels each, and there are twice
       // 6 pixels beside them in the item, and in the rail.
-      expect(tester.getSize(bar), const Size(72 + 12 + 12, 600));
+      expect(tester.getSize(rail), const Size(72 + 12 + 12, 600));
       expect(tester.getTopLeft(find.text('Home')).dy, lessThan(60));
       await tester.tap(find.text('Search'));
       await tester.pumpAndSettle();
@@ -619,7 +777,7 @@ void main() {
       await tester.pumpWidget(home(direction: Axis.vertical));
       await tester.pumpAndSettle();
       expect(place('Search').dy, greaterThan(place('Home').dy + 30));
-      expect(tester.getSize(bar).height, 600);
+      expect(tester.getSize(rail).height, 600);
       await tester.pumpWidget(home());
       await tester.pumpAndSettle();
       expect(place('Search').dy, place('Home').dy);
@@ -639,7 +797,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.getSize(bar), const Size(200, 600));
+      expect(tester.getSize(rail), const Size(200, 600));
       final home_ = tester.getRect(find.text('Home'));
       final search = tester.getRect(find.text('Search'));
       expect(home_.center.dx, closeTo(99.5, 0.6));
@@ -666,14 +824,17 @@ void main() {
     const names = ['One', 'Two', 'Three', 'Four'];
     final bars = <String, Widget Function(int, ValueChanged<int>)>{
       'StyledTabBar': (index, onChanged) => StyledTabBar(
-        tabs: [for (final name in names) StyledTab(name)],
-        index: index,
+        tabs: [for (final name in names) StyledTab(label: name)],
+        selectedIndex: index,
         onChanged: onChanged,
       ),
       'StyledNavigationBar': (index, onChanged) => StyledNavigationBar(
-        items: [for (final name in names) StyledTab(name)],
-        index: index,
-        onChanged: onChanged,
+        destinations: [
+          for (final name in names)
+            StyledDestination(label: name, icon: const Text('•')),
+        ],
+        selectedIndex: index,
+        onDestinationSelected: onChanged,
       ),
       'StyledSegmentedButton': (index, onChanged) => StyledSegmentedButton<int>(
         options: {for (final (i, name) in names.indexed) i: Text(name)},
@@ -757,6 +918,50 @@ void main() {
         expect(pages.page, passing);
         expect(tester.kept<int>(), passing);
       });
+    }
+  });
+
+  testWidgets('The line below a tab can be seen on any bar', (tester) async {
+    for (final direction in Axis.values) {
+      for (final (accent, bar) in [
+        (blue, null),
+        (yellow, null),
+        (blue, blue),
+        (blue, ink),
+        (yellow, ink),
+      ]) {
+        await tester.pumpWidget(
+          app(
+            theme: StyledThemeData(accentColor: accent),
+            SizedBox(
+              width: 300,
+              child: StyledTabBar(
+                key: ValueKey((direction, accent, bar)),
+                direction: direction,
+                selectedIndex: 0,
+                onChanged: (_) {},
+                style: Style(color: bar),
+                tabs: const [
+                  StyledTab(label: 'One'),
+                  StyledTab(label: 'Two'),
+                ],
+              ),
+            ),
+          ),
+        );
+        final line = tester
+            .widgetList<StyledContainer>(
+              find.descendant(
+                of: find.byType(StyledTabBar),
+                matching: find.byType(StyledContainer),
+              ),
+            )
+            .map((box) => box.style)
+            .singleWhere((style) => style.width == 2.5 || style.height == 2.5);
+        final behind = bar ?? paper;
+        expect(contrast(line.color!, behind), greaterThanOrEqualTo(3));
+        if (contrast(accent, behind) >= 3) expect(line.color, accent);
+      }
     }
   });
 }

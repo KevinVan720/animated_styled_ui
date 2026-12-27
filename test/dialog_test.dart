@@ -1,4 +1,7 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:animated_styled_ui/src/line.dart';
+import 'package:animated_styled_ui/src/part.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +31,12 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
+
+  /// The line between a title and what scrolls below that.
+  final lineBelow = find.descendant(
+    of: find.byType(Line),
+    matching: find.byType(Part),
+  );
 
   /// The box that has this [color].
   Finder box(Color color) => find.byWidgetPredicate(
@@ -370,8 +379,12 @@ void main() {
         title: 'Delete it?',
         message: 'This cannot be undone.',
         actions: const [
-          StyledAlertAction('Keep it', value: false),
-          StyledAlertAction('Delete', value: true, isDestructive: true),
+          StyledAlertAction(label: 'Keep it', value: false),
+          StyledAlertAction(
+            label: 'Delete',
+            value: true,
+            isDestructiveAction: true,
+          ),
         ],
       ),
     );
@@ -415,8 +428,8 @@ void main() {
               onChanged: (text) => name = text,
             ),
             actions: const [
-              StyledAlertAction('Cancel'),
-              StyledAlertAction('OK'),
+              StyledAlertAction(label: 'Cancel'),
+              StyledAlertAction(label: 'OK'),
             ],
           ),
         ),
@@ -480,7 +493,7 @@ void main() {
             context: context,
             title: 'What is new',
             message: [for (var i = 1; i <= 80; i++) 'Line $i'].join('\n'),
-            actions: const [StyledAlertAction('Close')],
+            actions: const [StyledAlertAction(label: 'Close')],
           ),
         ),
       );
@@ -508,9 +521,9 @@ void main() {
             title: 'Delete all of the selected photographs?',
             message: 'They will be gone on all of your devices. ' * 5,
             actions: const [
-              StyledAlertAction('Keep the photographs'),
-              StyledAlertAction('Hide the photographs'),
-              StyledAlertAction('Delete the photographs'),
+              StyledAlertAction(label: 'Keep the photographs'),
+              StyledAlertAction(label: 'Hide the photographs'),
+              StyledAlertAction(label: 'Delete the photographs'),
             ],
             style: const Style(color: blue),
           ),
@@ -530,6 +543,84 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Delete the photographs'), findsNothing);
     });
+
+    testWidgets('scrolls as a whole if a keyboard leaves it no space', (
+      tester,
+    ) async {
+      tester.resize(const Size(800, 360));
+      await tester.pumpWidget(
+        page(
+          (context) => showStyledAlert<void>(
+            context: context,
+            title: 'Rename the album',
+            content: const StyledTextField(labelText: 'Name'),
+            actions: const [
+              StyledAlertAction(label: 'Cancel'),
+              StyledAlertAction(label: 'Save'),
+            ],
+          ),
+        ),
+      );
+      await open(tester);
+      final field = find.byType(EditableText), button = find.text('Save');
+      final title = find.text('Rename the album');
+      expect(title.hitTestable(), findsOne);
+      expect(button.hitTestable(), findsOne);
+
+      await tester.enterText(field, 'Garden');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pumpAndSettle();
+      expect(field.hitTestable(), findsOne);
+      expect(tester.getRect(field).bottom, lessThan(160));
+      expect(button.hitTestable(), findsNothing);
+      // The tab key goes to the last button.
+      await tester.pressKey(LogicalKeyboardKey.tab);
+      await tester.pressKey(LogicalKeyboardKey.tab);
+      expect(button.hitTestable(), findsOne);
+      expect(title.hitTestable(), findsNothing);
+      // From there, other keys scroll all of it back.
+      await tester.pressKey(LogicalKeyboardKey.pageUp);
+      await tester.pressKey(LogicalKeyboardKey.pageUp);
+      expect(title.hitTestable(), findsOne);
+      expect(button.hitTestable(), findsNothing);
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(title.hitTestable(), findsOne);
+      expect(button.hitTestable(), findsOne);
+      expect(find.text('Garden'), findsOne);
+    });
+
+    testWidgets('scrolls a list in it with the keys', (tester) async {
+      await tester.pumpWidget(
+        page(
+          (context) => showStyledAlert<void>(
+            context: context,
+            title: 'Choose an album',
+            content: SizedBox(
+              width: 200,
+              height: 200,
+              child: ListView(
+                primary: false,
+                children: [
+                  for (var number = 1; number <= 30; number++)
+                    StyledListTile(
+                      title: Text('$number'),
+                      onPressed: () {},
+                      autofocus: number == 1,
+                    ),
+                ],
+              ),
+            ),
+            actions: const [StyledAlertAction(label: 'Close')],
+          ),
+        ),
+      );
+      await open(tester);
+      final last = find.text('5'), top = tester.getRect(last).top;
+      await tester.pressKey(LogicalKeyboardKey.pageDown);
+      expect(tester.getRect(last).top, lessThan(top - 100));
+    });
   });
 
   testWidgets('Something dangerous has a red text if it is not the last one', (
@@ -542,8 +633,8 @@ void main() {
           context: context,
           title: 'Keep it?',
           actions: const [
-            StyledAlertAction('Delete', isDestructive: true),
-            StyledAlertAction('Keep'),
+            StyledAlertAction(label: 'Delete', isDestructiveAction: true),
+            StyledAlertAction(label: 'Keep'),
           ],
         ),
       ),
@@ -551,15 +642,36 @@ void main() {
     await open(tester);
     expect(tester.textStyleOf('Delete').color, red);
     expect(tester.textStyleOf('Keep').color, isNot(red));
+
+    // The usual red is too pale for the gray of the button.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      page(
+        (context) => showStyledAlert<void>(
+          context: context,
+          title: 'Keep it?',
+          actions: const [
+            StyledAlertAction(label: 'Delete', isDestructiveAction: true),
+            StyledAlertAction(label: 'Keep'),
+          ],
+        ),
+      ),
+    );
+    await open(tester);
+    final delete = find.widgetWithText(StyledButton, 'Delete');
+    final fill = Color.alphaBlend(tester.lookIn(delete).color!, paper);
+    final color = tester.textStyleOf('Delete').color!;
+    expect(contrast(color, fill), greaterThanOrEqualTo(4.5));
+    expect(color.r, greaterThan(color.g + 0.4));
   });
 
-  group('showStyledSheet', () {
+  group('showStyledBottomSheet', () {
     Widget sheet({
       List<double>? heightFractions,
       bool enableDrag = true,
       Widget Function(BuildContext context)? builder,
     }) => page(
-      (context) => showStyledSheet<String>(
+      (context) => showStyledBottomSheet<String>(
         context: context,
         heightFractions: heightFractions,
         enableDrag: enableDrag,
@@ -636,7 +748,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         page(
-          (context) => showStyledSheet<void>(
+          (context) => showStyledBottomSheet<void>(
             context: context,
             style: const Style(color: blue),
             builder: (context) =>
@@ -698,7 +810,7 @@ void main() {
     testWidgets('can have several lists', (tester) async {
       await tester.pumpWidget(
         page(
-          (context) => showStyledSheet<void>(
+          (context) => showStyledBottomSheet<void>(
             context: context,
             isScrollable: false,
             builder: (context) => Row(
@@ -755,6 +867,308 @@ void main() {
     });
   });
 
+  group('With a title,', () {
+    const lines = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('The first line'),
+        SizedBox(height: 900),
+        Text('The last line'),
+      ],
+    );
+
+    void showDialog(
+      BuildContext context, {
+      String title = 'What is new',
+      String? semanticLabel,
+      Style? titleStyle,
+      Widget child = lines,
+    }) => showStyledDialog<void>(
+      context: context,
+      title: title,
+      semanticLabel: semanticLabel,
+      style: const Style(color: blue),
+      titleStyle: titleStyle,
+      builder: (context) => child,
+    ).ignore();
+
+    void showSheet(
+      BuildContext context, {
+      String title = 'What is new',
+      String? semanticLabel,
+      Style? titleStyle,
+      Widget child = lines,
+    }) => showStyledBottomSheet<void>(
+      context: context,
+      title: title,
+      semanticLabel: semanticLabel,
+      style: const Style(color: blue),
+      titleStyle: titleStyle,
+      builder: (context) => child,
+    ).ignore();
+
+    void showSideSheet(
+      BuildContext context, {
+      String title = 'What is new',
+      String? semanticLabel,
+      Style? titleStyle,
+      Widget child = lines,
+    }) => showStyledSideSheet<void>(
+      context: context,
+      title: title,
+      semanticLabel: semanticLabel,
+      style: const Style(color: blue),
+      titleStyle: titleStyle,
+      builder: (context) => child,
+    ).ignore();
+
+    for (final (name, show) in [
+      ('a dialog', showDialog),
+      ('a bottom sheet', showSheet),
+      ('a side sheet', showSideSheet),
+    ]) {
+      testWidgets('$name keeps it in sight while the rest scrolls', (
+        tester,
+      ) async {
+        // Also with large letters on a small phone.
+        tester.resize(const Size(320, 480));
+        await tester.pumpWidget(page(textScale: 2, show));
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        final title = find.text('What is new');
+        final first = find.text('The first line');
+        final place = tester.getRect(title);
+        final all = tester.getRect(box(blue));
+        expect(all.expandToInclude(place), all);
+        final start = tester.getRect(first);
+        expect(start.top, greaterThan(place.bottom));
+        expect(start.left, place.left);
+
+        // While something is below the title, there is a line.
+        bool hasLine() => tester.widget<Part>(lineBelow).look.opacity != 0;
+        expect(hasLine(), isFalse);
+        await tester.dragFrom(start.center, const Offset(0, -150));
+        await tester.pumpAndSettle();
+        expect(hasLine(), isTrue);
+        expect(tester.getRect(title), place);
+        expect(title.hitTestable(), findsOne);
+        expect(tester.getRect(first).top, lessThan(start.top - 100));
+        await tester.scrollUntilVisible(
+          find.text('The last line'),
+          200,
+          scrollable: find.ancestor(
+            of: first,
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(tester.getRect(title), place);
+        final last = tester.getRect(find.text('The last line'));
+        expect(last.bottom, lessThanOrEqualTo(all.bottom - 24));
+        await tester.drag(find.text('The last line'), const Offset(0, 2000));
+        await tester.pumpAndSettle();
+        if (name != 'a bottom sheet') expect(hasLine(), isFalse);
+      });
+
+      testWidgets('$name scrolls with the keys', (tester) async {
+        await tester.pumpWidget(page(show));
+        await open(tester);
+        final first = find.text('The first line');
+        final start = tester.getRect(first).top;
+        // The first time, there is something beside the title that has the
+        // focus: the handle of the bottom sheet, or the button of the other
+        // one.
+        await tester.pressKey(LogicalKeyboardKey.tab);
+        await tester.pressKey(LogicalKeyboardKey.pageDown);
+        expect(tester.getRect(first).top, lessThan(start - 200));
+        await tester.pressKey(LogicalKeyboardKey.pageUp);
+        expect(tester.getRect(first).top, start);
+        if (name == 'a bottom sheet') return;
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        await open(tester);
+        await tester.pressKey(LogicalKeyboardKey.pageDown);
+        expect(tester.getRect(first).top, lessThan(start - 200));
+      }, variant: TargetPlatformVariant.all());
+
+      testWidgets('$name has a heading and a name for a screen reader', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        Iterable<SemanticsNode> named(String name) => [
+          for (final node in find.semantics.byLabel(name).evaluate())
+            if (node.getSemanticsData().flagsCollection.namesRoute) node,
+        ];
+        Iterable<SemanticsNode> headings() => [
+          for (final node in find.semantics.byLabel('What is new').evaluate())
+            if (node.getSemanticsData().flagsCollection.isHeader) node,
+        ];
+        await tester.pumpWidget(page(show));
+        await open(tester);
+        expect(headings(), hasLength(1));
+        expect(named('What is new'), isNotEmpty);
+        expect(named('Bottom sheet'), isEmpty);
+        await tester.pressKey(LogicalKeyboardKey.escape);
+
+        await tester.pumpWidget(
+          page((context) => show(context, semanticLabel: 'All of the news')),
+        );
+        await open(tester);
+        expect(headings(), hasLength(1));
+        expect(named('All of the news'), hasLength(1));
+        semantics.dispose();
+      });
+
+      testWidgets('$name leaves some space for the rest below a long one', (
+        tester,
+      ) async {
+        tester.resize(const Size(568, 320));
+        await tester.pumpWidget(
+          page(
+            textScale: 2.5,
+            (context) => show(context, title: 'Everything that is new ' * 8),
+          ),
+        );
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        final first = find.text('The first line');
+        final all = tester.getRect(box(blue));
+        expect(tester.getRect(first).top, lessThan(all.top + all.height * 0.7));
+        await tester.dragFrom(
+          tester.getTopLeft(first) + const Offset(20, 20),
+          const Offset(0, -60),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getRect(first).top, lessThan(all.top + all.height * 0.5));
+      });
+
+      testWidgets('$name shows it as the styles say', (tester) async {
+        await tester.pumpWidget(
+          page(
+            theme: const StyledThemeData(
+              dialogTitle: Style(textStyle: TextStyle(color: yellow)),
+            ),
+            (context) => show(
+              context,
+              titleStyle: const Style(
+                textStyle: TextStyle(fontSize: 20),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        );
+        await open(tester);
+        final style = tester.textStyleOf('What is new');
+        expect((style.color, style.fontSize), (yellow, 20));
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('What is new'),
+            matching: find.byType(RichText),
+          ),
+        );
+        final letters = text.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 11),
+        );
+        final left = letters.first.left, right = letters.last.right;
+        expect(left, closeTo(text.size.width - right, 0.1));
+        expect(left, greaterThan(0));
+      });
+    }
+
+    for (final direction in TextDirection.values) {
+      testWidgets('a dialog is only as wide as it has to be, '
+          '${direction.name}', (tester) async {
+        final isMirrored = direction == TextDirection.rtl;
+        Future<Rect> show(String title, double width) async {
+          await tester.pumpWidget(
+            page(
+              direction: direction,
+              (context) => showDialog(
+                context,
+                title: title,
+                child: SizedBox(
+                  key: const ValueKey('content'),
+                  width: width,
+                  height: 20,
+                ),
+              ),
+            ),
+          );
+          await open(tester);
+          return tester.getRect(box(blue));
+        }
+
+        final content = find.byKey(const ValueKey('content'));
+        // The content is wider than the title.
+        var all = await show('New', 300);
+        expect(all.width, 300 + 48);
+        final title = tester.getRect(find.text('New'));
+        expect(
+          isMirrored ? all.right - title.right : title.left - all.left,
+          24,
+        );
+        await tester.pressKey(LogicalKeyboardKey.escape);
+
+        // The title is wider than the content, so that has more space.
+        all = await show('Everything new', 20);
+        expect(all.width, allOf(greaterThan(280), lessThan(440)));
+        expect(tester.getSize(content).width, all.width - 48);
+        await tester.pressKey(LogicalKeyboardKey.escape);
+
+        all = await show('New', 20);
+        expect(all.width, 280);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a line around something with the focus is not cut off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        page(
+          (context) => showDialog(
+            context,
+            child: StyledButton(onPressed: () {}, child: const Text('Go')),
+          ),
+        ),
+      );
+      await open(tester);
+      final button = find.widgetWithText(StyledButton, 'Go');
+      final edge = tester.getRect(
+        find.ancestor(of: button, matching: find.byType(Scrollable)),
+      );
+      expect(tester.getRect(button).top - edge.top, greaterThanOrEqualTo(4));
+    });
+
+    testWidgets('a list in a dialog scrolls below it', (tester) async {
+      await tester.pumpWidget(
+        page(
+          (context) => showStyledDialog<void>(
+            context: context,
+            title: 'All songs',
+            style: const Style(height: 400, color: blue),
+            isScrollable: false,
+            builder: (context) => ListView(
+              children: [for (var i = 0; i < 60; i++) Text('Song $i')],
+            ),
+          ),
+        ),
+      );
+      await open(tester);
+      final list = tester.getRect(find.byType(ListView));
+      final all = tester.getRect(box(blue));
+      expect((all.height, list.bottom), (400, all.bottom - 24));
+      final title = tester.getRect(find.text('All songs'));
+      expect(tester.getRect(lineBelow).bottom, list.top);
+      expect(tester.widget<Part>(lineBelow).look.opacity, 0);
+      await tester.drag(find.text('Song 5'), const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Part>(lineBelow).look.opacity, isNull);
+      expect(find.text('Song 0').hitTestable(), findsNothing);
+      expect(tester.getRect(find.text('All songs')), title);
+    });
+  });
+
   group('If the app turns dark,', () {
     final kinds = <String, void Function(BuildContext context)>{
       'a dialog': (context) => showStyledDialog<void>(
@@ -764,9 +1178,9 @@ void main() {
       'an alert': (context) => showStyledAlert<void>(
         context: context,
         title: 'In front',
-        actions: const [StyledAlertAction('OK')],
+        actions: const [StyledAlertAction(label: 'OK')],
       ).ignore(),
-      'a sheet': (context) => showStyledSheet<void>(
+      'a sheet': (context) => showStyledBottomSheet<void>(
         context: context,
         builder: (context) => const Text('In front'),
       ).ignore(),

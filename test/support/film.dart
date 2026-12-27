@@ -1,9 +1,12 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'app.dart';
 
 /// Every frame of a change, to find out whether something jumps.
 class Film {
@@ -76,8 +79,8 @@ Future<Color> colorAt(WidgetTester tester, Offset place) async {
 
 /// Films everything that is [filmed] after an [action]. A frame takes 16 ms.
 ///
-/// With [next], there is another action after some frames. And [onFrame] is told
-/// the number of each frame when it is there.
+/// With [next], there is another action after some frames. And [onFrame] is
+/// told the number of each frame when it is there.
 Future<Film> film(
   WidgetTester tester,
   Future<void> Function() action, {
@@ -106,4 +109,56 @@ Future<Film> film(
     await shoot();
   }
   return Film._(pixels);
+}
+
+/// Shows something in a window with 420 by 420 pixels, for a [film].
+Future<void> showFilmed(
+  WidgetTester tester,
+  Widget child, {
+  StyledThemeData? theme,
+  bool isDark = false,
+}) async {
+  tester.resize(const Size(420, 420));
+  await tester.pumpWidget(
+    filmed(
+      app(
+        isDark: isDark,
+        theme: theme,
+        fontFamily: 'Roboto',
+        Padding(padding: const EdgeInsets.all(40), child: child),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Something has to happen, but never most of it at once.
+void expectSmooth(Film film, String what) {
+  expect(film.change, greaterThan(2), reason: '$what: nothing happens');
+  expect(
+    film.biggestStep,
+    lessThan(0.4),
+    reason: '$what: ${film.changes.map((c) => c.round()).toList()}',
+  );
+}
+
+/// Something changes slowly, but the [text] is always at the same place.
+Future<void> expectToFade(
+  WidgetTester tester,
+  Finder text,
+  Future<void> Function() action,
+) async {
+  final places = <Rect>{};
+  final change = await film(
+    tester,
+    action,
+    // Something can still look for its place before anybody can see it.
+    onFrame: (frame) {
+      if (frame > 1 && tester.any(text)) places.add(tester.getRect(text));
+    },
+  );
+  expect(places, hasLength(1));
+  expect(change.change, greaterThan(20));
+  expect(change.biggestStep, lessThan(0.5), reason: '${change.changes}');
+  await tester.pumpAndSettle();
 }

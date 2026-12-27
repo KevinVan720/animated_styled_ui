@@ -33,9 +33,11 @@ Style plainClosed(RawPopoverSide? side, TextDirection direction) {
   );
 }
 
-/// One row of a menu or of a select.
-Style plainItem(BaseLook base) => Style(
-  width: double.infinity,
+/// One row of a menu or of a select, or one of the words [isInBar] that is
+/// above a text.
+Style plainItem(BaseLook base, {bool isInBar = false}) => Style(
+  width: isInBar ? null : double.infinity,
+  minWidth: isInBar ? base.target : null,
   // A finger needs a little more space than a mouse.
   minHeight: max(36, base.target),
   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),

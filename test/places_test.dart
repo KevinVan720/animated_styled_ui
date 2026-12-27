@@ -18,92 +18,25 @@ import 'support/fonts.dart';
 /// Everything moves for 200 milliseconds, always as fast. If it [hasLetters],
 /// those have other sizes, too.
 StyledThemeData _theme(double more, {bool hasLetters = false}) {
-  Map<String, dynamic> style(Style Function(double size) of) =>
-      of(8 + more)
-          .merge(
-            Style(
-              hovered: of(11 + more),
-              pressed: of(4 + more),
-              focused: of(13 + more),
-              selected: of(16 + more),
-            ),
-          )
-          .toJson();
-  final box = style(
-    (size) => Style(
-      padding: EdgeInsets.fromLTRB(size + 6, size, size + 2, size + 1),
-      textStyle: hasLetters ? TextStyle(fontSize: 10 + size / 3) : null,
-    ),
+  Style styleOf(ThemePart part) {
+    Style sized(double size) => part.sized(size + more, hasLetters: hasLetters);
+    return sized(8).merge(
+      Style(
+        hovered: sized(11),
+        pressed: sized(4),
+        focused: sized(13),
+        selected: sized(16),
+      ),
+    );
+  }
+
+  return themeOf(
+    {
+      for (final MapEntry(key: name, value: part) in parts.entries)
+        name: styleOf(part),
+    },
+    motion: const StyleMotion.curve(Duration(milliseconds: 200), Curves.linear),
   );
-  final mark = style((size) => Style(width: size + 4, height: size + 3));
-  final indicator = style(
-    (size) => Style(
-      margin: EdgeInsets.fromLTRB(size / 2, size / 3, size / 4, size / 3),
-    ),
-  );
-  Map<String, dynamic> track(double width, double height) => style(
-    (size) => Style(
-      width: width == 0 ? null : width + size,
-      height: height + size,
-      padding: EdgeInsets.fromLTRB(size, 2, size / 2, 4),
-    ),
-  );
-  final fill = style((size) => Style(height: 6 + size));
-  return StyledThemeData.fromJson({
-    'motion': const Style(
-      motion: StyleMotion.curve(Duration(milliseconds: 200), Curves.linear),
-    ).toJson()['motion'],
-    for (final name in [
-      'button',
-      'secondaryButton',
-      'plainButton',
-      'destructiveButton',
-      'toggle',
-      'checkboxLabel',
-      'radioLabel',
-      'switchLabel',
-      'segmentedButton',
-      'segment',
-      'tabBar',
-      'tab',
-      'navigationBar',
-      'navigationItem',
-      'textField',
-      'select',
-      'fieldLabel',
-      'fieldHelper',
-      'accordion',
-      'accordionItem',
-      'accordionTitle',
-      'accordionBody',
-      'menu',
-      'menuItem',
-      'popover',
-      'tooltip',
-      'dialog',
-      'dialogTitle',
-      'sheet',
-      'toast',
-    ])
-      name: box,
-    for (final name in [
-      'checkbox',
-      'checkboxMark',
-      'radio',
-      'radioMark',
-      'switchThumb',
-      'sliderThumb',
-      'sheetHandle',
-    ])
-      name: mark,
-    'segmentIndicator': indicator,
-    'navigationIndicator': indicator,
-    'switchTrack': track(60, 40),
-    'slider': track(0, 30),
-    'progressBar': track(0, 20),
-    'sliderFill': fill,
-    'progressFill': fill,
-  });
 }
 
 /// The boxes and the texts on the screen, and where they are.
@@ -147,7 +80,12 @@ void main() {
   ) async {
     final places = [_places(tester)];
     await action();
-    for (int time = 0; time <= 210; time += 3) {
+    for (
+      int time = 0;
+      // Something may only start to move after a while.
+      time <= 210 || time <= 420 && tester.hasRunningAnimations;
+      time += 3
+    ) {
       await tester.pump(Duration(milliseconds: time == 0 ? 0 : 3));
       places.add(_places(tester));
     }
@@ -246,15 +184,12 @@ void main() {
     });
   }
 
-  for (final MapEntry(key: name, value: open) in inFront.entries) {
+  for (final MapEntry(key: name, value: opening) in inFront.entries) {
     testWidgets('An open $name moves to the sizes of a new theme', (
       tester,
     ) async {
-      final theme = await show(
-        tester,
-        KeyedSubtree(key: behind, child: openerOf(name) ?? const Text('page')),
-      );
-      await open(tester);
+      final theme = await show(tester, pageFor(opening));
+      await opening.open(tester);
       await tester.pumpAndSettle();
       for (final more in [5.0, 0.0]) {
         await expectNoJump(
@@ -268,12 +203,13 @@ void main() {
     });
   }
 
-  for (final name in ['menu', 'list of a select', 'popover', 'tooltip']) {
+  for (final MapEntry(key: name, value: opening) in inFront.entries) {
+    if (opening.opener == null) continue;
     testWidgets('Every text in an open $name stays in one line', (
       tester,
     ) async {
-      final theme = await show(tester, openerOf(name)!, hasLetters: true);
-      await inFront[name]!(tester);
+      final theme = await show(tester, pageFor(opening), hasLetters: true);
+      await opening.open(tester);
       await tester.pumpAndSettle();
       for (final more in [5.0, 0.0]) {
         theme.value = _theme(more, hasLetters: true);

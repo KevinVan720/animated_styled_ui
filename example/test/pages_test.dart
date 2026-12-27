@@ -1,5 +1,6 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
-import 'package:animated_styled_ui_example/looks.dart';
+import 'package:animated_styled_ui_example/components_page.dart';
+import 'package:animated_styled_ui_example/looks/looks.dart';
 import 'package:animated_styled_ui_example/main.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,10 +21,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  Finder tab(String name) => find.descendant(
-    of: find.byType(StyledNavigationBar),
-    matching: find.text(name),
-  );
+  /// Opens a page with the bar of a phone, or at the side of a window.
+  Future<void> goTo(WidgetTester tester, String page) async {
+    await tester.tap(find.bySemanticsLabel(RegExp('^$page\\nTab . of 4\$')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
 
   for (final (size, textScale) in const [
     (Size(390, 844), 1.0),
@@ -32,13 +35,15 @@ void main() {
   ]) {
     testWidgets('Every page works in every look, $size', (tester) async {
       await open(tester, size, textScale: textScale);
-      final names = [
-        for (final look in Look.all(isDark: false)) look.name,
-        'Yours',
-      ];
-      for (final page in ['Components', 'Sign up', 'Player', 'Theme']) {
-        await tester.tap(tab(page));
+      final names = [for (final look in Look.all) look.name, 'Yours'];
+      for (final group in gallery.keys) {
+        await tester.ensureVisible(find.text(group));
+        await tester.tap(find.text(group));
         await tester.pump(const Duration(seconds: 1));
+        expect(tester.takeException(), isNull, reason: group);
+      }
+      for (final page in ['Components', 'Sign up', 'Player', 'Theme']) {
+        await goTo(tester, page);
         for (final name in names) {
           await tester.ensureVisible(find.text(name));
           await tester.tap(find.text(name));
@@ -55,16 +60,21 @@ void main() {
 
   testWidgets('The form says what is missing', (tester) async {
     await open(tester, const Size(390, 1000));
-    await tester.tap(tab('Sign up'));
-    await tester.pump(const Duration(seconds: 1));
+    await goTo(tester, 'Sign up');
     final send = find.widgetWithText(StyledButton, 'Sign up');
     await tester.tap(send);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Please enter your email.'), findsOne);
     expect(find.text('Please accept the terms.'), findsOne);
 
-    await tester.enterText(find.byType(EditableText).at(2), 'ada@example.com');
-    await tester.enterText(find.byType(EditableText).at(3), 'analytical');
+    Finder field(String label) => find.descendant(
+      of: find.byWidgetPredicate(
+        (it) => it is StyledTextField && it.labelText == label,
+      ),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(field('Email').last, 'ada@example.com');
+    await tester.enterText(field('Password'), 'analytical');
     await tester.tap(find.text('Choose one'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Japan'));
@@ -86,8 +96,7 @@ void main() {
     tester,
   ) async {
     await open(tester, const Size(390, 844));
-    await tester.tap(tab('Sign up'));
-    await tester.pump(const Duration(seconds: 1));
+    await goTo(tester, 'Sign up');
     tester.view.viewInsets = const FakeViewPadding(bottom: 360);
     await tester.pump();
     await tester.dragFrom(const Offset(200, 400), const Offset(0, -800));
@@ -98,8 +107,7 @@ void main() {
 
   testWidgets('The player goes to the next song', (tester) async {
     await open(tester, const Size(390, 844));
-    await tester.tap(tab('Player'));
-    await tester.pump(const Duration(seconds: 1));
+    await goTo(tester, 'Player');
     expect(find.text('Morning Tide'), findsOne);
     await tester.tap(find.bySemanticsLabel('Play'));
     await tester.pump(const Duration(seconds: 1));
@@ -113,8 +121,7 @@ void main() {
 
   testWidgets('A new theme is there at once', (tester) async {
     await open(tester, const Size(390, 844));
-    await tester.tap(tab('Theme'));
-    await tester.pump(const Duration(seconds: 1));
+    await goTo(tester, 'Theme');
     await tester.tap(find.bySemanticsLabel('Green'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('0xFF16A34A'), findsOne);

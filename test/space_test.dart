@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:flutter/rendering.dart';
@@ -58,6 +60,8 @@ void main() {
       const empty = ExcludeSemantics(child: SizedBox());
       await tester.pumpWidget(app(onOneLine(empty)));
       if (tester.takeException() != null) return;
+      // What is added to a row can be on its way there for a while.
+      await tester.pumpWidget(const SizedBox());
       await show(tester, onOneLine(build()));
     });
 
@@ -94,59 +98,56 @@ void main() {
     });
   }
 
-  for (final MapEntry(key: name, value: open) in inFront.entries) {
-    testWidgets('$name can be measured', (tester) async {
-      await tester.pumpWidget(
-        app(
-          KeyedSubtree(
-            key: behind,
-            child: openerOf(name) ?? const Text('behind it'),
-          ),
+  /// On a phone, the first list of a page has the scroll controller of that
+  /// page. If something else takes it, too, a key such as Page Down breaks.
+  Future<void> expectOneList(
+    WidgetTester tester,
+    Widget child, {
+    Doing? open,
+  }) async {
+    final list = GlobalKey();
+    await tester.pumpWidget(
+      app(
+        Column(
+          children: [
+            SizedBox(height: 300, child: Center(child: child)),
+            Expanded(
+              child: ListView(
+                key: list,
+                children: [for (var i = 0; i < 50; i++) Text('Row $i')],
+              ),
+            ),
+          ],
         ),
-      );
-      await strictly(tester, () => open(tester));
-      await strictly(tester, () => tester.pumpWidget(const SizedBox()));
-    });
+      ),
+    );
+    await open?.call(tester);
+    await tester.pumpAndSettle();
+    expect(
+      PrimaryScrollController.of(list.currentContext!).positions,
+      hasLength(1),
+    );
   }
 
-  // A design system for phones can ask for larger targets.
-  for (final name in [
-    'button',
-    'secondary button',
-    'plain button',
-    'toggle',
-    'checkbox',
-    'checkbox without a label',
-    'switch',
-    'switch without a label',
-    'slider',
-    'segmented button',
-    'tabs',
-    'navigation bar',
-    'text field',
-    'select',
-    'menu button',
-    'popover',
-  ]) {
-    testWidgets('$name can be easier to hit', (tester) async {
-      await tester.pumpWidget(
-        app(
-          RawTapTargetScope(
-            targets: RawTapTargets.material,
-            child: components[name]!(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final isField = name.contains('field') || name == 'select';
-      // Something that looks smaller has space around it.
-      final target = isField
-          ? find.byWidgetPredicate(
-              (it) => it is Part && it.look.minHeight != null,
-            )
-          : find.byType(RawTapTargetScope);
-      final height = tester.getSize(target.first).height;
-      expect(height, greaterThanOrEqualTo(48));
+  for (final MapEntry(key: name, value: build) in components.entries) {
+    // These have the list of a page themselves.
+    if (const {'page', 'page with a large title'}.contains(name)) continue;
+    testWidgets(
+      '$name leaves the controller of a page to its list',
+      (tester) => expectOneList(tester, build()),
+    );
+  }
+
+  for (final MapEntry(key: name, value: opening) in inFront.entries) {
+    testWidgets(
+      '$name leaves the controller of a page to its list',
+      (tester) => expectOneList(tester, pageFor(opening), open: opening.open),
+    );
+
+    testWidgets('$name can be measured', (tester) async {
+      await tester.pumpWidget(app(pageFor(opening)));
+      await strictly(tester, () => opening.open(tester));
+      await strictly(tester, () => tester.pumpWidget(const SizedBox()));
     });
   }
 
@@ -159,7 +160,7 @@ void main() {
         app(
           RawTapTargetScope(
             targets: RawTapTargets.material,
-            child: components[name]!(),
+            child: componentNamed(name),
           ),
         ),
       );
@@ -193,42 +194,16 @@ void main() {
     expect(size().height, 90);
   });
 
-  const margin = Style(margin: EdgeInsets.all(30));
-  const withMargins = StyledThemeData(
-    button: margin,
-    secondaryButton: margin,
-    toggle: margin,
-    slider: margin,
-    segmentedButton: margin,
-    tabBar: margin,
-    navigationBar: margin,
-    textField: margin,
-    select: margin,
-    accordion: margin,
-  );
-  for (final name in [
-    'button',
-    'secondary button',
-    'toggle',
-    'slider',
-    'range slider',
-    'segmented button',
-    'tabs',
-    'vertical tabs',
-    'navigation bar',
-    'text field for several lines',
-    'select',
-    'menu button',
-    'popover',
-    'accordion',
-  ]) {
+  for (final MapEntry(key: style, value: part) in parts.entries) {
+    if (!part.hasMargin) continue;
+    final name = part.component;
     testWidgets('$name has a margin that nobody can touch', (tester) async {
       const key = ValueKey('component');
       Future<Rect> look(StyledThemeData theme) async {
         await tester.pumpWidget(
           app(
             theme: theme,
-            KeyedSubtree(key: key, child: components[name]!()),
+            KeyedSubtree(key: key, child: componentNamed(name)),
           ),
         );
         await tester.pumpAndSettle();
@@ -249,9 +224,13 @@ void main() {
       }
 
       final without = await look(const StyledThemeData());
-      final rect = await look(withMargins);
+      final rect = await look(
+        themeOf({style: const Style(margin: EdgeInsets.all(30))}),
+      );
       expect(rect.width, greaterThan(without.width - 1));
-      expect(rect.height, greaterThanOrEqualTo(without.height + 40));
+      // A rail is always as high as the window.
+      final isHigher = without.height + 40;
+      expect(rect.height, greaterThanOrEqualTo(min(isHigher, 600)));
       for (final place in [
         rect.centerLeft + const Offset(8, 0),
         rect.centerRight - const Offset(8, 0),
