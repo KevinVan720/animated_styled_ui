@@ -38,6 +38,19 @@ class Pixels {
     return Color.fromARGB(0xFF, data[start], data[start + 1], data[start + 2]);
   }
 
+  /// How many pixels are different in the [other] picture. A shade that nobody
+  /// can see doesn't count.
+  int differencesTo(Pixels other) {
+    if (other.data.length != data.length) return max(width * height, 1);
+    var count = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      if ([i, i + 1, i + 2].any((i) => (data[i] - other.data[i]).abs() > 3)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   /// Fills a rectangle.
   void fill(Rect rect, Color color) {
     final argb = color.toARGB32();
@@ -61,8 +74,9 @@ Widget pictured(Widget app) => RepaintBoundary(key: _screen, child: app);
 /// A picture of everything that is [pictured].
 ///
 /// Each computer draws letters a little differently: they have soft edges on a
-/// Mac, and hard ones on Linux. So there is only a bar for each line of text, and
-/// for each icon. It has the color of the first letter, which is a block in tests.
+/// Mac, and hard ones on Linux. So there is only a bar for each line of text,
+/// and for each icon. It has the color of the first letter, which is a block in
+/// tests.
 Future<Pixels> picture(WidgetTester tester) async {
   final screen = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_screen),

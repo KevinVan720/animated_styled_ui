@@ -23,20 +23,21 @@ RawMotion rawMotionOf(StyleMotion? motion) => switch (motion) {
 /// The same motions for something that only takes a time and a curve.
 AnimationStyle animationStyleOf(StyleMotion open, StyleMotion close) =>
     AnimationStyle(
-      duration: _timeOf(open),
-      curve: _curveOf(open),
-      reverseDuration: _timeOf(close),
-      reverseCurve: _curveOf(close).flipped,
+      duration: timeOf(open),
+      curve: curveOf(open),
+      reverseDuration: timeOf(close),
+      reverseCurve: curveOf(close).flipped,
     );
 
-/// Nobody sees a difference any more after one and a half times the duration
-/// of a spring.
-Duration _timeOf(StyleMotion motion) => switch (motion) {
+/// How long a [motion] takes. Nobody sees a difference any more after one and a
+/// half times the duration of a spring.
+Duration timeOf(StyleMotion motion) => switch (motion) {
   SpringMotion(:final duration) => duration * 1.5,
   CurveMotion(:final duration) => duration,
 };
 
-Curve _curveOf(StyleMotion motion) => switch (motion) {
+/// How far a [motion] is at each moment of its time.
+Curve curveOf(StyleMotion motion) => switch (motion) {
   SpringMotion() => _SpringCurve(motion),
   CurveMotion(:final curve) => curve,
 };
@@ -56,7 +57,7 @@ class _SpringCurve extends Curve {
     0,
     1,
     0,
-  ).x(t * _timeOf(motion).inMicroseconds / Duration.microsecondsPerSecond);
+  ).x(t * timeOf(motion).inMicroseconds / Duration.microsecondsPerSecond);
 
   @override
   bool operator ==(Object other) =>

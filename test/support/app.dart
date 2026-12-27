@@ -1,5 +1,6 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -10,12 +11,22 @@ const ink = Color(0xFF1B1B1F), paper = Color(0xFFFFFFFF);
 const blue = Color(0xFF1D4ED8), green = Color(0xFF15803D);
 const red = Color(0xFFB91C1C), yellow = Color(0xFFFACC15);
 
-/// How well one color can be seen on the other one, from 1 to 21.
+/// How well one color can be seen on the other one, from 1 to 21. Both are as a
+/// screen shows them, in 255 steps.
 double contrast(Color a, Color b) {
-  final one = a.computeLuminance(), other = b.computeLuminance();
+  double lightOf(Color color) => Color(color.toARGB32()).computeLuminance();
+  final one = lightOf(a), other = lightOf(b);
   return one > other
       ? (one + 0.05) / (other + 0.05)
       : (other + 0.05) / (one + 0.05);
+}
+
+/// Whether everybody can read a text with this [color] on what is [behind] it.
+/// White texts are also fine on a strong color.
+bool isReadable(Color color, Color behind) {
+  final found = contrast(color, behind);
+  final isStrong = HSVColor.fromColor(behind).saturation > 0.2;
+  return found >= 4.5 || isStrong && color == paper && found >= 3;
 }
 
 /// An app that has no design system at all. Its page is light, or [isDark].
@@ -86,6 +97,30 @@ class KeeperState<T> extends State<Keeper<T>> {
   Widget build(BuildContext context) => widget.builder(value, set);
 }
 
+/// Something with a text in it that is there from the start.
+class Prefilled extends StatefulWidget {
+  const Prefilled(this.text, {super.key, required this.builder});
+
+  final String text;
+  final Widget Function(TextEditingController controller) builder;
+
+  @override
+  State<Prefilled> createState() => _PrefilledState();
+}
+
+class _PrefilledState extends State<Prefilled> {
+  late final _controller = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
+}
+
 extension Reading on WidgetTester {
   /// The value that a [Keeper] has.
   T kept<T>() => state<KeeperState<T>>(find.byType(Keeper<T>)).value;
@@ -115,6 +150,26 @@ extension Reading on WidgetTester {
   Future<void> pressKey(LogicalKeyboardKey key) async {
     await sendKeyEvent(key);
     await pumpAndSettle();
+  }
+
+  /// Presses the tab key at the end of a page, to get to its start.
+  ///
+  /// In a browser, this first leaves the app, so it takes two presses.
+  Future<void> pressTabAtTheEnd() async {
+    await pressKey(LogicalKeyboardKey.tab);
+    if (kIsWeb) await pressKey(LogicalKeyboardKey.tab);
+  }
+
+  /// Presses a key that is for the text field with the focus, such as an arrow
+  /// key. Returns whether the field has got it.
+  ///
+  /// It is false in a browser, which does the rest itself. There, it only has
+  /// to get the key.
+  Future<bool> pressKeyInField(LogicalKeyboardKey key) async {
+    final isTaken = await sendKeyEvent(key);
+    await pumpAndSettle();
+    if (kIsWeb) expect(isTaken, isFalse, reason: 'It is for the browser.');
+    return !kIsWeb;
   }
 
   /// What a screen reader knows about something, by its name.

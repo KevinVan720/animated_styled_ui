@@ -77,7 +77,7 @@ class ThemePage extends StatelessWidget {
             Section(
               'Color',
               children: [
-                StyledRadioGroup(
+                StyledRadioGroup.custom(
                   value: theme.accentColor,
                   onChanged: (color) => _change(color: color),
                   semanticLabel: 'Color',

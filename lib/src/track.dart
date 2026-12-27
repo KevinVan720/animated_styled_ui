@@ -1,6 +1,7 @@
 import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -88,7 +89,7 @@ class Track extends StatelessWidget {
         ),
       );
     }
-    return StyledContainer.controlled(
+    return MovingBox(
       style: movesOf(look),
       states: states,
       child: TrackLayout(

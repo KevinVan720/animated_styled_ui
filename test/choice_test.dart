@@ -155,11 +155,11 @@ void main() {
     });
   });
 
-  group('StyledRadioGroup', () {
+  group('StyledRadioGroup.custom', () {
     Widget sizes({String? first = 's', ValueChanged<String>? onChanged}) => app(
       Keeper<String?>(
         first,
-        builder: (value, set) => StyledRadioGroup<String>(
+        builder: (value, set) => StyledRadioGroup<String>.custom(
           value: value,
           onChanged: (value) {
             set(value);
@@ -202,7 +202,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(
         app(
-          StyledRadioGroup<String>(
+          StyledRadioGroup<String>.custom(
             value: 's',
             onChanged: (_) {},
             semanticLabel: 'Size',
@@ -243,7 +243,7 @@ void main() {
       for (final focusNode in [null, node, null]) {
         await tester.pumpWidget(
           app(
-            StyledRadioGroup<String>(
+            StyledRadioGroup<String>.custom(
               value: 's',
               onChanged: (_) {},
               child: StyledRadio(value: 's', focusNode: focusNode),

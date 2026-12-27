@@ -230,7 +230,7 @@ class _PlayerPageState extends State<PlayerPage>
   );
 
   Future<void> _showSongs() async {
-    final chosen = await showStyledSheet<int>(
+    final chosen = await showStyledBottomSheet<int>(
       context: context,
       semanticLabel: 'All songs',
       // A finger can make it higher.

@@ -1,4 +1,8 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:animated_styled_ui/src/look.dart';
+import 'package:animated_styled_ui/src/moving_box.dart';
+import 'package:animated_styled_ui/src/part.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,200 +16,8 @@ const _navy = Color(0xFF0B1030), _lilac = Color(0xFFC4B5FD);
 /// The colors of an error without any theme.
 const _darkRed = Color(0xFFDC2626), _lightRed = Color(0xFFF87171);
 
-/// Boxes of all kinds, on which a text has to be readable.
-const _fills = <String, Style>{
-  'white': Style(color: paper),
-  'black': Style(color: Color(0xFF000000)),
-  'yellow': Style(color: yellow),
-  'navy': Style(color: _navy),
-  'gray': Style(color: _middleGray),
-  'lilac': Style(color: _lilac),
-  'translucent': Style(color: Color(0x33FACC15)),
-  'transparent': Style(color: Color(0x00FACC15)),
-  'dark gradient': Style(
-    gradient: LinearGradient(colors: [_navy, Color(0xFF7C3AED)]),
-  ),
-  'light gradient': Style(gradient: LinearGradient(colors: [yellow, paper])),
-};
-
-/// The colors behind the texts in a box with this [look] on a page.
-List<Color> _behind(Style look, Color page) => [
-  for (final color in look.gradient?.colors ?? [look.color!])
-    Color.alphaBlend(color, page),
-];
-
 void main() {
   group('One color is enough', () {
-    // Everything with a text, where the color of the box behind it is in the
-    // theme, and the texts that are on it.
-    final cases = <String, (StyledThemeData Function(Style), List<String>)>{
-      'button': ((style) => StyledThemeData(button: style), ['Save']),
-      'secondary button': (
-        (style) => StyledThemeData(secondaryButton: style),
-        ['Cancel'],
-      ),
-      'destructive button': (
-        (style) => StyledThemeData(destructiveButton: style),
-        ['Delete'],
-      ),
-      'toggle': ((style) => StyledThemeData(toggle: style), ['Bold']),
-      'checkbox': ((style) => StyledThemeData(checkboxLabel: style), ['News']),
-      'segmented button': (
-        (style) => StyledThemeData(segmentedButton: style),
-        ['Week'],
-      ),
-      'segmented button for several': (
-        (style) => StyledThemeData(segmentIndicator: style),
-        ['Day'],
-      ),
-      'tabs': ((style) => StyledThemeData(tabBar: style), ['Songs', 'Albums']),
-      'navigation bar': (
-        (style) => StyledThemeData(navigationBar: style),
-        ['Search'],
-      ),
-      'navigation rail': (
-        (style) => StyledThemeData(navigationIndicator: style),
-        ['Home'],
-      ),
-      'text field with an error': (
-        (style) => StyledThemeData(textField: style),
-        ['ada'],
-      ),
-      'text field': (
-        (style) => StyledThemeData(textField: style),
-        ['you@example.com'],
-      ),
-      'select': ((style) => StyledThemeData(select: style), ['Small']),
-      'empty select': (
-        (style) => StyledThemeData(select: style),
-        ['Choose one'],
-      ),
-      'menu button': (
-        (style) => StyledThemeData(menu: style),
-        ['Rename', 'Delete'],
-      ),
-      'secondary popover': (
-        (style) => StyledThemeData(popover: style),
-        ['It is on its way.'],
-      ),
-      'tooltip': (
-        (style) => StyledThemeData(tooltip: style),
-        ['Undo the last change'],
-      ),
-      'accordion': (
-        (style) => StyledThemeData(accordionItem: style),
-        ['What does it cost?', 'Nothing.'],
-      ),
-      'alert': ((style) => StyledThemeData(dialog: style), ['Sure?']),
-      'sheet': ((style) => StyledThemeData(sheet: style), ['content']),
-      'toast': ((style) => StyledThemeData(toast: style), ['Saved']),
-    };
-    final opened = <String, void Function(BuildContext context)>{
-      'alert': (context) => showStyledAlert<void>(
-        context: context,
-        title: 'Sure?',
-        actions: const [StyledAlertAction('Yes')],
-      ).ignore(),
-      'sheet': (context) => showStyledSheet<void>(
-        context: context,
-        builder: (context) => const Text('content'),
-      ).ignore(),
-      'toast': (context) =>
-          showStyledToast(context: context, message: 'Saved', duration: null),
-    };
-
-    for (final MapEntry(key: name, value: (theme, texts)) in cases.entries) {
-      testWidgets('for the texts of a $name', (tester) async {
-        for (final MapEntry(key: fill, value: style) in _fills.entries) {
-          for (final isDark in [false, true]) {
-            await tester.pumpWidget(const SizedBox());
-            final open = opened[name];
-            await tester.pumpWidget(
-              app(
-                isDark: isDark,
-                theme: theme(style),
-                open == null
-                    ? components[name]!()
-                    : Builder(
-                        builder: (context) => StyledButton(
-                          onPressed: () => open(context),
-                          child: const Text('More'),
-                        ),
-                      ),
-              ),
-            );
-            if (open != null || name == 'menu button') {
-              await tester.tap(find.text('More'));
-            } else if (name == 'secondary popover') {
-              await tester.tap(find.text('Where is it?'));
-            } else if (name == 'tooltip') {
-              await tester.longPress(find.byType(StyledButton));
-            }
-            await tester.pumpAndSettle();
-            final page = isDark ? const Color(0xFF121214) : paper;
-            for (final text in texts) {
-              final color = switch (find.text(text).evaluate().first.widget) {
-                EditableText(:final style) => style.color!,
-                _ => tester.textStyleOf(text).color!,
-              };
-              for (final behind in _behind(style, page)) {
-                expect(
-                  contrast(Color.alphaBlend(color, behind), behind),
-                  greaterThanOrEqualTo(4.5),
-                  reason:
-                      '"$text" is hard to read on $fill, on a '
-                      '${isDark ? 'dark' : 'light'} page',
-                );
-              }
-            }
-            if (name == 'tooltip') await tester.pump(const Duration(days: 1));
-          }
-        }
-        await tester.pumpWidget(const SizedBox());
-      });
-    }
-
-    testWidgets('for a check mark, a dot and a thumb', (tester) async {
-      for (final MapEntry(key: fill, value: style) in _fills.entries) {
-        for (final isDark in [false, true]) {
-          await tester.pumpWidget(const SizedBox());
-          await tester.pumpWidget(
-            app(
-              isDark: isDark,
-              theme: StyledThemeData(
-                checkbox: Style(selected: style),
-                radio: Style(selected: style),
-                switchTrack: style,
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  components['checkbox']!(),
-                  components['radios']!(),
-                  components['switch without a label']!(),
-                ],
-              ),
-            ),
-          );
-          final page = isDark ? const Color(0xFF121214) : paper;
-          for (final (type, box, mark) in [
-            (StyledCheckbox, 0, 1),
-            (StyledRadio<int>, 0, 1),
-            (StyledSwitch, 0, 1),
-          ]) {
-            final looks = tester.looksIn(find.byType(type).first);
-            for (final behind in _behind(looks[box], page)) {
-              expect(
-                contrast(looks[mark].color!, behind),
-                greaterThanOrEqualTo(3),
-                reason: 'the mark of a $type on $fill',
-              );
-            }
-          }
-        }
-      }
-    });
-
     testWidgets('and a color for the texts is never changed', (tester) async {
       const theme = StyledThemeData(
         button: Style(
@@ -223,9 +35,9 @@ void main() {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              components['button']!(),
-              components['checkbox']!(),
-              components['switch without a label']!(),
+              componentNamed('button'),
+              componentNamed('checkbox'),
+              componentNamed('switch without a label'),
             ],
           ),
         ),
@@ -233,6 +45,285 @@ void main() {
       expect(tester.textStyleOf('Save').color, yellow);
       expect(tester.lookIn(find.byType(StyledCheckbox), 1).color, yellow);
       expect(tester.lookIn(find.byType(StyledSwitch), 1).color, yellow);
+    });
+  });
+
+  group('An accent color', () {
+    // The usual blue of iOS, Tailwind and Material, and some others. On most of
+    // them, black has a little more contrast.
+    const strong = [
+      Color(0xFF007AFF),
+      Color(0xFF3B82F6),
+      Color(0xFF2196F3),
+      Color(0xFF6366F1),
+      Color(0xFFEF4444),
+      Color(0xFFD9480F),
+    ];
+    const light = [yellow, Color(0xFF22C55E), Color(0xFFF59E0B)];
+
+    Widget controls() => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        StyledButton(onPressed: () {}, child: const Text('Save')),
+        StyledButton.plain(onPressed: () {}, child: const Text('Skip')),
+        StyledCheckbox(value: true, onChanged: (_) {}),
+        RadioGroup<int>(
+          groupValue: 1,
+          onChanged: (_) {},
+          child: const StyledRadio(value: 1),
+        ),
+        StyledSwitch(value: true, onChanged: (_) {}),
+      ],
+    );
+
+    /// The colors of everything on the accent color.
+    List<Color> onAccent(WidgetTester tester) => [
+      tester.textStyleOf('Save').color!,
+      for (final type in [StyledCheckbox, StyledRadio<int>, StyledSwitch])
+        tester.lookIn(find.byType(type), 1).color!,
+    ];
+
+    Future<void> show(
+      WidgetTester tester,
+      StyledThemeData theme, {
+      bool isDark = false,
+    }) => tester.pumpWidget(
+      app(key: UniqueKey(), isDark: isDark, theme: theme, controls()),
+    );
+
+    testWidgets('has white texts and marks if it is strong', (tester) async {
+      for (final isDark in [false, true]) {
+        for (final color in strong) {
+          await show(
+            tester,
+            StyledThemeData(accentColor: color),
+            isDark: isDark,
+          );
+          expect(onAccent(tester), everyElement(paper), reason: '$color');
+        }
+        for (final color in light) {
+          await show(
+            tester,
+            StyledThemeData(accentColor: color),
+            isDark: isDark,
+          );
+          for (final mark in onAccent(tester)) {
+            expect(contrast(mark, color), greaterThan(7), reason: '$color');
+          }
+        }
+      }
+    });
+
+    testWidgets('has whatever is easier to see for somebody who needs that', (
+      tester,
+    ) async {
+      tester.wantContrast();
+      for (final color in [...strong, ...light]) {
+        await show(tester, StyledThemeData(accentColor: color));
+        for (final mark in onAccent(tester)) {
+          expect(contrast(mark, color), greaterThan(4.5), reason: '$color');
+        }
+      }
+    });
+
+    testWidgets('keeps its hue in texts, and gets darker or lighter there', (
+      tester,
+    ) async {
+      double hueOf(Color color) => HSLColor.fromColor(color).hue;
+      double between(Color a, Color b) {
+        final way = (hueOf(a) - hueOf(b)).abs();
+        return way > 180 ? 360 - way : way;
+      }
+
+      for (final isDark in [false, true]) {
+        final page = isDark ? const Color(0xFF121214) : paper;
+        for (final color in [...strong, if (isDark) ...light]) {
+          await show(
+            tester,
+            StyledThemeData(accentColor: color),
+            isDark: isDark,
+          );
+          final shown = tester.textStyleOf('Skip').color!;
+          final reason = '$color, dark: $isDark';
+          expect(contrast(shown, page), greaterThan(4.5), reason: reason);
+          expect(between(shown, color), lessThan(9), reason: reason);
+          expect(
+            HSVColor.fromColor(shown).saturation,
+            greaterThan(0.25),
+            reason: reason,
+          );
+        }
+      }
+      // This would be brown.
+      await show(tester, const StyledThemeData(accentColor: yellow));
+      expect(tester.textStyleOf('Skip').color, ink);
+    });
+
+    testWidgets('can have a color for the texts on it', (tester) async {
+      const orange = Color(0xFFF97316);
+      const theme = StyledThemeData(accentColor: orange, onAccentColor: paper);
+      await show(tester, theme);
+      expect(onAccent(tester), everyElement(paper));
+      // Without that one, they are dark.
+      await show(tester, const StyledThemeData(accentColor: orange));
+      expect(onAccent(tester), everyElement(isNot(paper)));
+
+      // It doesn't belong to any other accent color.
+      const inside = StyledThemeData(accentColor: yellow);
+      await tester.pumpWidget(
+        app(
+          key: UniqueKey(),
+          theme: theme,
+          StyledTheme(data: inside, child: controls()),
+        ),
+      );
+      expect(onAccent(tester), everyElement(isNot(paper)));
+      await show(tester, theme.merge(inside));
+      expect(onAccent(tester), everyElement(isNot(paper)));
+      await show(tester, theme.merge(const StyledThemeData(cornerRadius: 3)));
+      expect(onAccent(tester), everyElement(paper));
+    });
+
+    for (final name in components.keys) {
+      testWidgets('has the same texts everywhere: $name', (tester) async {
+        // Nobody would choose this one without being asked.
+        const orange = Color(0xFFF97316), odd = Color(0xFF3F0D5C);
+        await showComponent(
+          tester,
+          name,
+          (page) => app(
+            theme: const StyledThemeData(
+              accentColor: orange,
+              onAccentColor: odd,
+            ),
+            page,
+          ),
+        );
+        for (final part in tester.widgetList<Part>(find.byType(Part))) {
+          if (part.look.color != orange) continue;
+          // Some hold the space for another text, and nobody sees them.
+          final text = part.look.textStyle?.color;
+          expect(text?.a == 0 ? null : text, anyOf(isNull, odd));
+        }
+        for (final text in find.byType(RichText).evaluate()) {
+          final box = text.findAncestorWidgetOfExactType<Part>();
+          if (box?.look.color != orange) continue;
+          final color =
+              (text.renderObject! as RenderParagraph).text.style!.color!;
+          if (color.a > 0) expect(color, odd, reason: '${text.widget}');
+        }
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
+  });
+
+  group('In a pale text', () {
+    testWidgets('a control has the usual colors', (tester) async {
+      for (final color in [null, const Color(0xFF6B7280)]) {
+        for (final accent in [null, blue]) {
+          await tester.pumpWidget(
+            app(
+              key: UniqueKey(),
+              theme: StyledThemeData(
+                accentColor: accent,
+                listTileSubtitle: Style(textStyle: TextStyle(color: color)),
+              ),
+              StyledListTile(
+                title: const Text('Volume'),
+                subtitle: Column(
+                  children: [
+                    const Text('Of the music'),
+                    StyledSlider(
+                      value: 0.5,
+                      onChanged: (_) {},
+                      semanticLabel: 'Volume',
+                    ),
+                    StyledButton(onPressed: () {}, child: const Text('Mute')),
+                  ],
+                ),
+              ),
+            ),
+          );
+          expect(tester.textStyleOf('Of the music').color, isNot(ink));
+          expect(
+            tester.lookIn(find.byType(StyledSlider), 1).color,
+            accent ?? ink,
+          );
+          expect(tester.lookIn(find.byType(StyledButton)).color, accent ?? ink);
+        }
+      }
+    });
+
+    testWidgets('of another hue, it has that color', (tester) async {
+      await tester.pumpWidget(
+        app(
+          theme: const StyledThemeData(
+            listTileSubtitle: Style(textStyle: TextStyle(color: green)),
+          ),
+          StyledListTile(
+            title: const Text('Volume'),
+            subtitle: StyledButton(onPressed: () {}, child: const Text('Mute')),
+          ),
+        ),
+      );
+      expect(tester.lookIn(find.byType(StyledButton)).color, green);
+    });
+
+    testWidgets('a badge still knows whether the page is dark', (tester) async {
+      for (final (page, text, shown) in const [
+        (Color(0xFF0F172A), Color(0xFFE2E8F0), _lightRed),
+        (Color(0xFF18181B), Color(0xFFD4D4D8), _lightRed),
+        // This gray alone could be on both.
+        (Color(0xFF18181B), Color(0xFFA1A1AA), _lightRed),
+        (Color(0xFFF8FAFC), Color(0xFF334155), _darkRed),
+        (Color(0xFFFFFFFF), Color(0xFF71717A), _darkRed),
+      ]) {
+        await tester.pumpWidget(
+          StyledApp(
+            key: UniqueKey(),
+            theme: StyledThemeData(
+              pageColor: page,
+              textStyle: TextStyle(color: text),
+            ),
+            home: StyledScaffold(
+              footer: StyledNavigationBar(
+                selectedIndex: 0,
+                onDestinationSelected: (_) {},
+                destinations: const [
+                  StyledDestination(
+                    icon: StyledBadge(
+                      count: 2,
+                      child: SizedBox.square(dimension: 24),
+                    ),
+                    label: 'Home',
+                  ),
+                  StyledDestination(
+                    icon: StyledBadge(
+                      count: 3,
+                      child: SizedBox.square(dimension: 24),
+                    ),
+                    label: 'More',
+                  ),
+                ],
+              ),
+              body: const SizedBox(),
+            ),
+          ),
+        );
+        for (final count in ['2', '3']) {
+          final box = tester.widget<MovingBox>(
+            find
+                .ancestor(
+                  of: find.text(count),
+                  matching: find.byType(MovingBox),
+                )
+                .first,
+          );
+          expect(box.style.color, shown, reason: '$count on $page');
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
     });
   });
 
@@ -358,6 +449,30 @@ void main() {
       expect(tester.textStyleOf('Error 0').color, red);
     });
 
+    testWidgets('the focus of a field, with any accent color', (tester) async {
+      for (final isDark in [false, true]) {
+        for (final accent in [blue, red, yellow, const Color(0xFFF97316)]) {
+          await tester.pumpWidget(
+            StyledApp(
+              key: UniqueKey(),
+              theme: StyledThemeData(accentColor: accent),
+              brightness: isDark ? Brightness.dark : Brightness.light,
+              home: const StyledTextField(autofocus: true),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final field = find.byType(StyledTextField);
+          final BorderSide(:color, :width) = tester
+              .looksIn(field)
+              .firstWhere((look) => look.side != null)
+              .side!;
+          final page = isDark ? const Color(0xFF121214) : paper;
+          expect(width, 2);
+          expect(contrast(color, page), greaterThanOrEqualTo(4.5));
+        }
+      }
+    });
+
     testWidgets('the focus of a field, with a thicker border', (tester) async {
       Future<BorderSide?> focused({
         Style? inTheme,
@@ -390,6 +505,13 @@ void main() {
         await focused(inTheme: line),
         const BorderSide(color: blue, width: 4),
       );
+      // Only the width shows the focus of one with the same color.
+      expect(
+        await focused(
+          inTheme: const Style(side: BorderSide(color: blue)),
+        ),
+        const BorderSide(color: blue, width: 3),
+      );
       expect(await focused(inTheme: greenFocus), green3);
       expect(await focused(inTheme: line.merge(greenFocus)), green3);
       // This border is for a green one. The own one is something else.
@@ -402,6 +524,83 @@ void main() {
         await focused(own: line, error: 'No.'),
         const BorderSide(color: red, width: 3),
       );
+    });
+
+    testWidgets('which card is chosen, with a thicker border', (tester) async {
+      Future<BorderSide?> chosen({Style? inTheme, Style? own}) async {
+        await tester.pumpWidget(
+          app(
+            theme: StyledThemeData(accentColor: blue, card: inTheme),
+            StyledCard(
+              selected: true,
+              style: own,
+              child: const Text('Every month'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester.lookIn(find.byType(StyledCard)).side;
+      }
+
+      // It can have the color that it has when it is chosen.
+      const line = Style(side: BorderSide(color: blue, width: 3));
+      const green1 = BorderSide(color: green);
+      expect(await chosen(), const BorderSide(color: blue, width: 2));
+      expect(
+        await chosen(inTheme: const Style(side: BorderSide.none)),
+        const BorderSide(color: blue, width: 2),
+      );
+      expect(
+        await chosen(inTheme: line),
+        const BorderSide(color: blue, width: 4),
+      );
+      expect(
+        await chosen(
+          inTheme: line,
+          own: const Style(
+            side: BorderSide(
+              color: ink,
+              width: 5,
+              strokeAlign: BorderSide.strokeAlignOutside,
+            ),
+          ),
+        ),
+        const BorderSide(
+          color: blue,
+          width: 6,
+          strokeAlign: BorderSide.strokeAlignOutside,
+        ),
+      );
+      // Whoever says what it looks like gets that.
+      const greenChosen = Style(selected: Style(side: green1));
+      expect(await chosen(inTheme: greenChosen), green1);
+      expect(await chosen(inTheme: greenChosen, own: line), green1);
+    });
+
+    testWidgets('that something without a border is chosen', (tester) async {
+      late Style look;
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) {
+              look = lookOf(
+                context,
+                base: BaseLook.of(context),
+                // Such as a step: it gets a color once it is done.
+                plain: const Style(
+                  side: BorderSide(color: ink),
+                  selected: Style(color: blue, side: BorderSide.none),
+                ),
+                part: (theme) => null,
+                own: const Style(side: BorderSide(color: red, width: 3)),
+                states: const {WidgetState.selected},
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(look.side, BorderSide.none);
     });
 
     testWidgets('the focus of a button, with any outline', (tester) async {
@@ -424,6 +623,11 @@ void main() {
       const other = BorderSide(color: green, width: 4);
       expect(await focused(null), ring);
       expect(await focused(const Style(outline: other)), ring);
+      // Otherwise, it would look the same without the focus.
+      expect(
+        await focused(const Style(outline: ring)),
+        ring.copyWith(width: 4),
+      );
       expect(await focused(const Style(focused: Style(outline: other))), other);
     });
   });
@@ -543,7 +747,7 @@ void main() {
               pressed: Style(color: green),
             ),
           ),
-          components['menu button']!(),
+          componentNamed('menu button'),
         ),
       );
       await tester.tap(find.text('More'));
@@ -656,12 +860,16 @@ void main() {
           ),
           StyledMenuButton(
             items: [
-              StyledMenuItem('Rename', onPressed: () {}),
-              StyledMenuItem('Delete', onPressed: () {}, isDestructive: true),
+              StyledMenuItem(label: 'Rename', onPressed: () {}),
               StyledMenuItem(
-                'Forget',
+                label: 'Delete',
                 onPressed: () {},
-                isDestructive: true,
+                isDestructiveAction: true,
+              ),
+              StyledMenuItem(
+                label: 'Forget',
+                onPressed: () {},
+                isDestructiveAction: true,
                 style: const Style(textStyle: TextStyle(color: green)),
               ),
             ],
@@ -705,48 +913,43 @@ void main() {
     }
   });
 
-  testWidgets('Several chosen segments look like one', (tester) async {
-    const indicator = Style(
-      color: green,
-      side: BorderSide(color: ink, width: 2),
-      shape: StadiumBorder(),
-    );
-    Future<(Style, Rect)> chosen(Widget button) async {
+  testWidgets('A toggle looks the same in a group', (tester) async {
+    Future<(Style, Size)> chosen(Widget button) async {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
-        app(theme: const StyledThemeData(segmentIndicator: indicator), button),
+        app(
+          theme: const StyledThemeData(
+            toggle: Style(
+              shape: StadiumBorder(),
+              selected: Style(color: green),
+            ),
+          ),
+          button,
+        ),
       );
       final box = find.byWidgetPredicate(
-        (widget) =>
-            widget is StyledContainer &&
-            !widget.hidden &&
-            widget.style.color == green,
+        (widget) => widget is StyledContainer && widget.style.color == green,
       );
-      return (tester.widget<StyledContainer>(box).style, tester.getRect(box));
+      return (tester.widget<StyledContainer>(box).style, tester.getSize(box));
     }
 
-    const options = {'day': Text('Day'), 'week': Text('Week')};
-    for (final own in [null, const Style(side: BorderSide(width: 3))]) {
-      final (one, place) = await chosen(
-        StyledSegmentedButton(
-          options: options,
-          value: 'day',
-          onChanged: _nothing,
-          indicatorStyle: own,
-        ),
-      );
-      final (several, places) = await chosen(
-        StyledSegmentedButton.multiple(
-          options: options,
-          values: const {'day'},
-          onChanged: _nothing,
-          indicatorStyle: own,
-        ),
-      );
-      expect(several, one);
-      expect(places, place);
-      expect(one.side, (own ?? indicator).side);
-    }
+    final alone = await chosen(
+      const StyledToggle(
+        selected: true,
+        onChanged: _nothing,
+        child: Text('Day'),
+      ),
+    );
+    final inGroup = await chosen(
+      const StyledToggleGroup(
+        options: {'day': Text('Day'), 'week': Text('Week')},
+        values: {'day'},
+        onChanged: _nothing,
+      ),
+    );
+    final (look, size) = alone;
+    // A finger needs that, and there is no space around it that it could tap.
+    expect(inGroup, (look.merge(const Style(minWidth: 40)), size));
   });
 }
 

@@ -147,6 +147,24 @@ void main() {
       expect(visible(), 0);
     });
 
+    testWidgets('has a hint that fades if it comes or goes', (tester) async {
+      final hint = ValueNotifier<String?>('Where to?');
+      addTearDown(hint.dispose);
+      await showFilmed(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: hint,
+          builder: (_, hint, _) => StyledTextField(hintText: hint),
+        ),
+      );
+      for (final next in [null, 'Where to?']) {
+        final change = await film(tester, () async => hint.value = next);
+        expectSmooth(change, '$next');
+        await tester.pumpAndSettle();
+        expect(find.text('Where to?'), findsExactly(next == null ? 0 : 1));
+      }
+    });
+
     testWidgets('is as high as others with a button in it', (tester) async {
       Widget field({Widget? trailing, Style? style, int? maxLines = 1}) => app(
         StyledTextField(
@@ -248,7 +266,7 @@ void main() {
           const StyledTextField(
             labelText: 'Email',
             helperText: 'Only for receipts.',
-            isRequired: true,
+            required: true,
           ),
         ),
       );
@@ -351,6 +369,28 @@ void main() {
       expect(tester.getSize(find.byType(StyledTextField)).width, size.width);
     });
 
+    testWidgets('does not move sideways when there is an error', (
+      tester,
+    ) async {
+      Future<double> left(String? error) async {
+        await tester.pumpWidget(
+          app(
+            StyledField(
+              labelText: 'Terms',
+              errorText: error,
+              child: StyledCheckbox(value: false, onChanged: (_) {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester.getRect(find.byType(StyledCheckbox)).left;
+      }
+
+      final before = await left(null);
+      expect(await left('You have to accept them.'), before);
+      expect(await left(null), before);
+    });
+
     testWidgets('lets an error fade away', (tester) async {
       Widget field(String? error) =>
           filmed(app(isCentered: false, StyledTextField(errorText: error)));
@@ -386,6 +426,74 @@ void main() {
       expect(two, greaterThan(one));
       expect(three, greaterThan(two));
       expect(height(), three);
+    });
+
+    testWidgets('tells the device what to write in it', (tester) async {
+      await tester.pumpWidget(
+        app(
+          StyledTextField(
+            autofocus: true,
+            maxLength: 5,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.send,
+            textCapitalization: TextCapitalization.words,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.email],
+            inputFormatters: [FilteringTextInputFormatter.deny(' ')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final input = tester.widget<EditableText>(find.byType(EditableText));
+      expect(input.focusNode.hasFocus, isTrue);
+      expect(input.keyboardType, TextInputType.emailAddress);
+      expect(input.textInputAction, TextInputAction.send);
+      expect(input.textCapitalization, TextCapitalization.words);
+      expect((input.autocorrect, input.enableSuggestions), (false, false));
+      expect(input.autofillHints, [AutofillHints.email]);
+      await tester.enterText(find.byType(EditableText), 'a b c d e f g');
+      expect(find.text('abcde'), findsOne);
+    });
+
+    testWidgets('has a style for each of its texts', (tester) async {
+      TextStyle sized(double size) => TextStyle(fontSize: size);
+      Future<void> show({String? errorText}) async {
+        await tester.pumpWidget(
+          app(
+            StyledTextField(
+              labelText: 'Weight',
+              hintText: 'About',
+              helperText: 'In the evening',
+              errorText: errorText,
+              suffixText: 'kg',
+              style: Style(textStyle: sized(21)),
+              labelStyle: Style(textStyle: sized(22)),
+              hintStyle: Style(textStyle: sized(23)),
+              helperStyle: Style(
+                textStyle: sized(24),
+                error: Style(textStyle: sized(25)),
+              ),
+              addOnStyle: Style(textStyle: sized(26)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show();
+      for (final (text, size) in [
+        ('Weight', 22.0),
+        ('About', 23.0),
+        ('In the evening', 24.0),
+        ('kg', 26.0),
+      ]) {
+        expect(tester.textStyleOf(text).fontSize, size, reason: text);
+      }
+      final input = tester.widget<EditableText>(find.byType(EditableText));
+      expect(input.style.fontSize, 21);
+      await show(errorText: 'Too heavy');
+      expect(tester.textStyleOf('Too heavy').fontSize, 25);
     });
 
     testWidgets('hides a password, and can be read-only', (tester) async {
@@ -780,7 +888,7 @@ void main() {
         value: null,
         onChanged: (_) {},
       ),
-      'radio': StyledRadioGroup<int>(
+      'radio': StyledRadioGroup<int>.custom(
         value: null,
         onChanged: (_) {},
         child: const StyledRadio(value: 1),

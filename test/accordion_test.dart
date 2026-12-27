@@ -7,29 +7,29 @@ import 'support/app.dart';
 
 void main() {
   const items = [
-    StyledAccordionItem('Cost', child: Text('It is free.')),
-    StyledAccordionItem('Authors', child: Text('We made it.')),
-    StyledAccordionItem('Secret', enabled: false, child: Text('Hidden.')),
+    StyledDisclosure(title: 'Cost', child: Text('It is free.')),
+    StyledDisclosure(title: 'Authors', child: Text('We made it.')),
+    StyledDisclosure(title: 'Secret', enabled: false, child: Text('Hidden.')),
   ];
 
   Widget faq({
     bool multiple = false,
-    Set<int> initiallyOpen = const {},
-    ValueChanged<Set<int>>? onChanged,
+    Set<Object> initiallyExpanded = const {},
+    ValueChanged<Set<Object>>? onChanged,
   }) => app(
     SizedBox(
       width: 400,
       child: StyledAccordion(
-        items: items,
         multiple: multiple,
-        initiallyOpen: initiallyOpen,
-        onChanged: onChanged,
+        initiallyExpanded: initiallyExpanded,
+        onExpansionChanged: onChanged,
+        children: items,
       ),
     ),
   );
 
   testWidgets('One item is open at a time', (tester) async {
-    final log = <Set<int>>[];
+    final log = <Set<Object>>[];
     await tester.pumpWidget(faq(onChanged: log.add));
     final closed = tester.getSize(find.byType(StyledAccordion)).height;
     expect(find.text('It is free.').hitTestable(), findsNothing);
@@ -48,17 +48,37 @@ void main() {
     expect(log, [
       {0},
       {1},
-      <int>{},
+      <Object>{},
     ]);
     await tester.tap(find.text('Secret'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(log, hasLength(3));
   });
 
+  testWidgets('A title can get the focus', (tester) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await tester.pumpWidget(
+      app(
+        StyledDisclosure(
+          title: 'Cost',
+          focusNode: node,
+          autofocus: true,
+          child: const Text('It is free.'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(node.hasPrimaryFocus, isTrue);
+    await tester.pressKey(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('It is free.').hitTestable(), findsOne);
+  });
+
   testWidgets('Two open items are a mistake, unless it is asked for', (
     tester,
   ) async {
-    await tester.pumpWidget(faq(initiallyOpen: {0, 1}));
+    await tester.pumpWidget(faq(initiallyExpanded: {0, 1}));
     expect(
       tester.takeException(),
       isA<AssertionError>().having(
@@ -70,7 +90,7 @@ void main() {
   });
 
   testWidgets('Several can be open', (tester) async {
-    await tester.pumpWidget(faq(multiple: true, initiallyOpen: {0}));
+    await tester.pumpWidget(faq(multiple: true, initiallyExpanded: {0}));
     expect(find.text('It is free.').hitTestable(), findsOne);
     await tester.tap(find.text('Authors'));
     await tester.pumpAndSettle();
@@ -129,13 +149,13 @@ void main() {
       app(
         SizedBox(
           width: 400,
-          child: Keeper(
+          child: Keeper<Set<Object>>(
             const {1},
             builder: (open, onChanged) => StyledAccordion(
-              items: items,
-              open: open,
+              expanded: open,
               // It always leaves the first one open.
-              onChanged: (open) => onChanged({0}),
+              onExpansionChanged: (open) => onChanged({0}),
+              children: items,
             ),
           ),
         ),
@@ -159,7 +179,7 @@ void main() {
         SizedBox(
           width: 400,
           child: StyledAccordion(
-            items: [StyledAccordionItem('More', child: _Counter(log))],
+            children: [StyledDisclosure(title: 'More', child: _Counter(log))],
           ),
         ),
       ),
@@ -178,11 +198,11 @@ void main() {
       SizedBox(
         width: 400,
         child: StyledAccordion(
-          items: [
+          children: [
             for (final name in names)
-              StyledAccordionItem(
+              StyledDisclosure(
                 key: ValueKey(name),
-                name,
+                title: name,
                 child: StyledTextField(hintText: 'About $name'),
               ),
           ],
@@ -216,9 +236,23 @@ void main() {
 
   testWidgets('It has a width where nothing gives it one', (tester) async {
     await tester.pumpWidget(
-      app(const Row(children: [StyledAccordion(items: items)])),
+      app(const Row(children: [StyledAccordion(children: items)])),
     );
     expect(tester.getSize(find.byType(StyledAccordion)).width, 240);
+  });
+
+  testWidgets('A disclosure has one, too', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const Row(
+          children: [
+            StyledDisclosure(title: 'More', child: Text('In it')),
+            Text('beside it'),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(StyledDisclosure)).width, 240);
   });
 
   testWidgets('What is in a closed item keeps its state', (tester) async {
@@ -227,10 +261,10 @@ void main() {
         const SizedBox(
           width: 400,
           child: StyledAccordion(
-            initiallyOpen: {0},
-            items: [
-              StyledAccordionItem('Name', child: StyledTextField()),
-              StyledAccordionItem('Other', child: Text('Nothing')),
+            initiallyExpanded: {0},
+            children: [
+              StyledDisclosure(title: 'Name', child: StyledTextField()),
+              StyledDisclosure(title: 'Other', child: Text('Nothing')),
             ],
           ),
         ),

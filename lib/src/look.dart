@@ -1,10 +1,14 @@
-import 'dart:math' show max, min;
+import 'dart:math' show max, min, sqrt;
+import 'dart:ui' show ColorSpace;
 
+import 'package:animated_styled_ui/src/chart_colors.dart';
+import 'package:animated_styled_ui/src/glyphs.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/theme.dart';
+import 'package:animated_styled_ui/src/tone.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
-import 'package:ui_core/ui_core.dart' show RawTapTargets;
+import 'package:ui_core/ui_core.dart' show RawDensity, RawGlyphs, RawTapTargets;
 
 /// What the built-in look of all components is made of.
 ///
@@ -19,55 +23,79 @@ class BaseLook {
     required this.onSurface,
     required this.accent,
     required this.onAccent,
-    required this.error,
     required this.radius,
+    required this.density,
     required this.target,
     required this.wantsContrast,
-    required this._motion,
+    required this._whiteFrom,
+    required this._themes,
   });
 
   /// Finds out what is around the [context].
   factory BaseLook.of(BuildContext context) {
     final themes = StyledTheme.allOf(context);
-    T? last<T extends Object>(T? Function(StyledThemeData theme) of) {
-      for (final theme in themes.reversed) {
-        if (of(theme) case final value?) return value;
-      }
-      return null;
-    }
-
-    // Texts without any color are white.
-    final text = _steady(DefaultTextStyle.of(context).style.color ?? white);
+    final text =
+        AllThemes.inkOf(context) ??
+        // Texts without any color are white.
+        _steady(DefaultTextStyle.of(context).style.color ?? white);
+    // The same gray can be on a light page and on a dark one. But somebody could
+    // have put another color in between, and then nobody could read it on this
+    // one.
+    final ground = AllThemes.groundOf(context);
+    final isDark = ground != null && _contrast(blend(text, ground), ground) >= 3
+        ? _isDarker(ground, text)
+        : _isLight(text);
     final surface =
-        last((theme) => theme.surfaceColor) ??
-        (_isLight(text) ? const Color(0xFF1B1B1F) : white);
+        _last(themes, (theme) => theme.surfaceColor) ??
+        (isDark ? darkSurface : white);
     // Many texts are a little translucent, but a button shouldn't be.
-    final ink = Color.alphaBlend(text, _isLight(text) ? black : white);
-    final accent = last((theme) => theme.accentColor) ?? ink;
+    final ink = blend(text, isDark ? black : white);
+    final page = [?ground, surface].firstWhere(
+      (color) =>
+          _isLight(color) != _isLight(ink) || _contrast(color, ink) >= 4.5,
+      orElse: () => isDark ? black : white,
+    );
+    final accent = _last(themes, (theme) => theme.accentColor) ?? ink;
+    Color? onAccent;
+    for (final theme in themes) {
+      if (theme.accentColor != null) onAccent = null;
+      onAccent = theme.onAccentColor ?? onAccent;
+    }
+    final wantsContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final whiteFrom = _enoughForWhite(ink, page, wantsContrast: wantsContrast);
     return BaseLook._(
       ink: ink,
-      // Nobody knows the color of the page, but light texts need a dark one.
-      page: _isLight(surface) != _isLight(ink)
-          ? surface
-          : _isLight(ink)
-          ? black
-          : white,
+      page: page,
       surface: surface,
-      onSurface: textOn(surface, ink),
+      onSurface: _textOn(surface, ink, whiteFrom),
       accent: accent,
-      onAccent: textOn(accent, surface),
-      error:
-          last((theme) => theme.errorColor) ??
-          (_isLight(ink) ? const Color(0xFFF87171) : const Color(0xFFDC2626)),
+      onAccent: onAccent ?? _textOn(accent, surface, whiteFrom),
       // Flutter draws sharp corners for an infinite one.
-      radius: min(last((theme) => theme.cornerRadius) ?? 8, 9999),
+      radius: min(_last(themes, (theme) => theme.cornerRadius) ?? 8, 9999),
+      density: _last(themes, (theme) => theme.density) ?? RawDensity.standard,
       target: RawTapTargets.of(context).sizeOn().height,
-      wantsContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
-      motion: last((theme) => theme.motion),
+      wantsContrast: wantsContrast,
+      whiteFrom: whiteFrom,
+      themes: themes,
     );
   }
 
-  /// The color of the texts around the component.
+  /// All themes around the component, from the outermost to the closest one.
+  final List<StyledThemeData> _themes;
+
+  /// What the closest theme has that has anything there.
+  static T? _last<T extends Object>(
+    List<StyledThemeData> themes,
+    T? Function(StyledThemeData theme) of,
+  ) {
+    for (final theme in themes.reversed) {
+      if (of(theme) case final value?) return value;
+    }
+    return null;
+  }
+
+  /// The color of the texts around the component. If they are paler than the
+  /// others on purpose, it is that of the others. See [AllThemes.ink].
   final Color ink;
 
   /// The color behind the component, as far as that is known.
@@ -79,11 +107,11 @@ class BaseLook {
   /// The color of what is filled or switched on, and of texts on it.
   final Color accent, onAccent;
 
-  /// The color of what is wrong.
-  final Color error;
-
   /// How round the corners of a button are.
   final double radius;
+
+  /// How much space the plain looks take. `lookOf` takes care of that.
+  final RawDensity density;
 
   /// How high everything has to be at least that somebody taps. An app can ask
   /// for more than usual.
@@ -92,7 +120,72 @@ class BaseLook {
   /// Whether somebody has asked their device for a high contrast.
   final bool wantsContrast;
 
-  final StyleMotion? _motion;
+  /// How much contrast white texts need on a strong color. With less, they are
+  /// black.
+  final double _whiteFrom;
+
+  /// Everybody expects white texts on a strong blue, red or green, although
+  /// black ones often have more contrast there. So they are white if that is
+  /// clear enough, as in Flutter's own `ThemeData.estimateBrightnessForColor`.
+  ///
+  /// They don't have to be if somebody wants more contrast, or has black texts
+  /// on such a color themselves.
+  static double _enoughForWhite(
+    Color ink,
+    Color page, {
+    required bool wantsContrast,
+  }) => wantsContrast || _isDarker(ink, page) && _contrast(white, page) >= 3
+      ? 4.5
+      : 3;
+
+  /// Whether white texts are clear enough on this. On a gray, nobody expects
+  /// them, so there they need as much contrast as all others.
+  static bool _canBeWhite(Color background, double whiteFrom) {
+    final Color(:r, :g, :b) = background;
+    final isGray = max(r, max(g, b)) - min(r, min(g, b)) < 0.2;
+    return _contrast(white, background) >= (isGray ? 4.5 : whiteFrom);
+  }
+
+  StyleMotion? get _motion => _last(_themes, (theme) => theme.motion);
+
+  /// The icons that components draw by themselves.
+  RawGlyphs get glyphs =>
+      _themes.fold(drawnGlyphs, (glyphs, theme) => glyphs.merge(theme.glyphs));
+
+  /// The color of what is wrong.
+  Color get error => toneColor(StyledTone.error);
+
+  /// Whether this is on a dark page.
+  bool get isDark => _isDarker(page, ink);
+
+  /// The color of what has this [tone].
+  Color toneColor(StyledTone tone) {
+    final isDark = this.isDark;
+    return switch (tone) {
+      StyledTone.neutral => ink,
+      StyledTone.accent => accent,
+      StyledTone.info =>
+        _last(_themes, (theme) => theme.infoColor) ??
+            (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
+      StyledTone.success =>
+        _last(_themes, (theme) => theme.successColor) ??
+            (isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D)),
+      StyledTone.warning =>
+        _last(_themes, (theme) => theme.warningColor) ??
+            (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309)),
+      StyledTone.error =>
+        _last(_themes, (theme) => theme.errorColor) ??
+            (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626)),
+    };
+  }
+
+  /// The color of the texts that have this [tone].
+  Color toneText(StyledTone tone) => readable(toneColor(tone));
+
+  /// The colors of the series of a chart.
+  List<Color> get chartColors =>
+      _last(_themes, (theme) => theme.chartColors) ??
+      chartColorsAfter(readable(accent, contrast: 3), isDark: isDark);
 
   /// How something answers to a finger or a mouse.
   StyleMotion get motion =>
@@ -120,7 +213,7 @@ class BaseLook {
   Color get groove {
     for (var opacity = 0.5; opacity < 1; opacity += 0.05) {
       final color = tint(opacity);
-      if (_contrast(Color.alphaBlend(color, page), surface) >= 3) return color;
+      if (_contrast(blend(color, page), surface) >= 3) return color;
     }
     return ink;
   }
@@ -134,7 +227,7 @@ class BaseLook {
     final enough = wantsContrast ? 3.5 : 1.5;
     final fills = _fillsOf(fill.color == null ? Style(color: accent) : fill);
     for (var opacity = 0.2; opacity < 1; opacity += 0.05) {
-      final color = tint(opacity), empty = Color.alphaBlend(color, page);
+      final color = tint(opacity), empty = blend(color, page);
       if (fills.every((fill) => _contrast(empty, fill) >= enough)) return color;
     }
     return ink;
@@ -146,51 +239,120 @@ class BaseLook {
         borderRadius: BorderRadius.circular(min(radius * times, most)),
       );
 
-  /// The [accent] for texts, if they are easy to read in it.
-  Color get accentText => _contrast(accent, page) >= 4.5 ? accent : ink;
+  /// The corners of a box around some rows. They are never so round that they
+  /// cut off what is in the corner of a row, or that a tap in a row misses it.
+  OutlinedBorder get cornersAroundRows {
+    const usual = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+    final EdgeInsets(:left, :top) = density.padding(usual, least: 4);
+    return corners(1.5, min(24, left + top + sqrt(2 * left * top)));
+  }
 
-  /// The [accent] for thin lines, if they are easy to see in it.
-  Color get accentLine => _contrast(accent, page) >= 3 ? accent : ink;
+  /// The [accent] for texts.
+  Color get accentText => _accentWith(4.5);
 
-  /// The [error] color for texts. If they aren't easy to read in it, it gets
-  /// more like the [ink].
-  Color get errorText {
+  /// The [accent] for thin lines.
+  Color get accentLine => _accentWith(3);
+
+  /// The [accent], or a stronger one with this [contrast]. A yellow would turn
+  /// into brown for that, so then it is the [ink].
+  Color _accentWith(double contrast) =>
+      _contrast(accent, page) >= 2 ? readable(accent, contrast: contrast) : ink;
+
+  /// The [error] color for texts.
+  Color get errorText => readable(error);
+
+  /// The color of a text that is less important than those around it.
+  Color get paleText => on(const Style(), tint(0.62));
+
+  /// A [color] for texts. If they aren't easy to read in it, it gets more like
+  /// the [ink].
+  Color readable(Color color, {double contrast = 4.5}) {
     for (var part = 0.0; part < 1; part += 0.1) {
-      final color = Color.lerp(error, ink, part)!;
-      if (_contrast(color, page) >= 4.5) return color;
+      final mixed = Color.lerp(color, ink, part)!;
+      if (_contrast(mixed, page) >= contrast) return mixed;
     }
     return ink;
   }
 
-  /// The style of a text for something that nobody can undo.
-  Style get destructiveText => Style(textStyle: TextStyle(color: errorText));
+  /// The style of a text for something that nobody can undo, in a box with this
+  /// [look].
+  Style destructiveTextOn(Style look) =>
+      Style(textStyle: TextStyle(color: inside(look).errorText));
 
   /// The color of something that lies in a gray box. If the texts in there are
   /// light, it is lighter than the box, too.
-  Color get raised =>
-      _isLight(ink) ? Color.alphaBlend(tint(0.14), page) : surface;
+  Color get raised => isDark ? blend(tint(0.14), page) : surface;
+
+  /// The color of texts on a [background]: the [preferred] one, if they are easy
+  /// to read with it. Otherwise, this is white or black.
+  Color textOn(Color background, Color preferred) =>
+      _textOn(background, preferred, _whiteFrom);
+
+  static Color _textOn(Color background, Color preferred, double whiteFrom) {
+    final contrast = _contrast(background, preferred);
+    final canBeWhite = _canBeWhite(background, whiteFrom);
+    if (_isDarker(background, preferred) &&
+        contrast >= (canBeWhite ? whiteFrom : 4.5)) {
+      return preferred;
+    }
+    if (canBeWhite) return white;
+    return contrast >= 4.5 ? preferred : black;
+  }
+
+  /// The [ink] for components between [texts] with this color. The [ground] is
+  /// the color behind them, if it isn't the [page].
+  Color inkBeside(Color texts, {Color? ground}) =>
+      ground != null && ground != page || !_isPaler(texts) ? texts : ink;
+
+  /// Whether a [color] is the [ink], only with less contrast.
+  bool _isPaler(Color color) {
+    final seen = blend(color, page);
+    List<double> way(Color to) => [to.r - page.r, to.g - page.g, to.b - page.b];
+    final whole = way(ink), way_ = way(seen);
+    double times(List<double> a, List<double> b) =>
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    final part = times(way_, whole) / times(whole, whole);
+    if (part <= 0 || part > 1) return false;
+    for (final (index, way) in way_.indexed) {
+      if ((way - whole[index] * part).abs() > 0.08) return false;
+    }
+    return true;
+  }
 
   /// The color of something that is on a box with this [look]: the [preferred]
   /// one, if there is enough [contrast] between both.
   Color on(Style look, Color preferred, {double contrast = 4.5}) {
     final fills = _fillsOf(look);
-    double worst(Color color) => [
-      for (final fill in fills) _contrast(Color.alphaBlend(color, fill), fill),
-    ].reduce(min);
+    // Somebody can say what is on the accent color.
+    if (preferred == onAccent && fills.every((fill) => fill == accent)) {
+      return preferred;
+    }
+    double worst(Color color) =>
+        [for (final fill in fills) _contrast(blend(color, fill), fill)]
+            .reduce(min);
     // Nothing has to be easier to read than the texts of the page.
     final enough = min(contrast, _contrast(ink, page));
+    // Texts are white on a strong color, and pale texts are a pale white.
+    final canBeWhite =
+        contrast >= 4.5 && fills.every((fill) => _canBeWhite(fill, _whiteFrom));
+    if (canBeWhite && fills.any((fill) => _isDarker(preferred, fill))) {
+      preferred = white.withValues(alpha: preferred.a);
+    }
     final colors = [
       preferred,
       // A pale text can be a little stronger.
       for (var opacity = preferred.a + 0.05; opacity < 1; opacity += 0.05)
         preferred.withValues(alpha: opacity),
+      if (canBeWhite) white,
       ink,
       surface,
       white,
       black,
     ];
     for (final color in colors) {
-      if (worst(color) >= enough) return color;
+      if (worst(color) >= (canBeWhite && color == white ? 0 : enough)) {
+        return color;
+      }
     }
     // Nothing fits a gradient from white to black.
     return colors.reduce((a, b) => worst(b) > worst(a) ? b : a);
@@ -199,8 +361,7 @@ class BaseLook {
   /// The same for something that is in a box with this [look].
   BaseLook inside(Style look) {
     final text = look.textStyle?.color, fills = _fillsOf(look);
-    Color inkOn(Color fill) =>
-        text == null ? on(look, ink) : Color.alphaBlend(text, fill);
+    Color inkOn(Color fill) => text == null ? on(look, ink) : blend(text, fill);
     // Where the texts are the hardest to read, everything else is, too.
     final fill = fills.reduce(
       (a, b) => _contrast(inkOn(b), b) < _contrast(inkOn(a), a) ? b : a,
@@ -212,11 +373,16 @@ class BaseLook {
       onSurface: onSurface,
       accent: accent,
       onAccent: onAccent,
-      error: error,
       radius: radius,
+      density: density,
       target: target,
       wantsContrast: wantsContrast,
-      motion: _motion,
+      whiteFrom: _enoughForWhite(
+        inkOn(fill),
+        fill,
+        wantsContrast: wantsContrast,
+      ),
+      themes: _themes,
     );
   }
 
@@ -225,11 +391,11 @@ class BaseLook {
   /// Those of an image are not known, so it should also have a color like them.
   List<Color> _fillsOf(Style look) {
     final Style(:color, :gradient) = look;
-    final below = color == null ? page : Color.alphaBlend(color, page);
+    final below = color == null ? page : blend(color, page);
     return [
       if (gradient == null) below,
       for (final color in gradient?.colors ?? const <Color>[])
-        Color.alphaBlend(color, below),
+        blend(color, below),
     ];
   }
 
@@ -238,7 +404,23 @@ class BaseLook {
   Style get focusRing => Style(outline: BorderSide(color: ink, width: 2));
 
   /// The same inside of something that is too close to others.
-  Style get focusLine => Style(side: BorderSide(color: ink, width: 2));
+  ///
+  /// With an [edge], it is at the edge of a box with that look. The border of
+  /// the box is in front of it, so the line has to be wider than that.
+  Style focusLine([Style? edge]) => Style(
+    side: BorderSide(color: ink, width: 2 + (edge == null ? 0 : coverOf(edge))),
+  );
+
+  /// How much the border of a box with this [look] covers at its edges.
+  static double coverOf(Style look) {
+    final border = switch (look) {
+      Style(:final side?) => side,
+      Style(shape: OutlinedBorder(:final side)) => side,
+      _ => BorderSide.none,
+    };
+    final isSeen = border.style != BorderStyle.none && border.color.a > 0.5;
+    return isSeen ? border.strokeInset : 0;
+  }
 
   /// How something looks that can't be used.
   static const disabled = Style(opacity: 0.4);
@@ -256,7 +438,14 @@ class BaseLook {
   /// The colors that are always there.
   static const white = Color(0xFFFFFFFF), black = Color(0xFF000000);
 
+  /// What is in front of a dark page.
+  static const darkSurface = Color(0xFF1B1B1F);
+
+  /// Whether dark texts can be read better on this [color] than light ones.
+  static bool isLight(Color color) => _isLight(color);
   static bool _isLight(Color color) => color.computeLuminance() > 0.4;
+  static bool _isDarker(Color color, Color other) =>
+      color.computeLuminance() < other.computeLuminance();
 
   /// This [color] in 255 steps, like most colors are written.
   ///
@@ -274,26 +463,32 @@ class BaseLook {
     );
   }
 
-  static double _contrast(Color a, Color b) {
-    final one = a.computeLuminance(), other = b.computeLuminance();
-    return (max(one, other) + 0.05) / (min(one, other) + 0.05);
+  /// What can be seen if the color [above] is on top of the one [below].
+  ///
+  /// An app can have colors of a larger color space, such as Display P3. They
+  /// can only be mixed with others after they are in the same one.
+  static Color blend(Color above, Color below) {
+    if (above.colorSpace == below.colorSpace) {
+      return Color.alphaBlend(above, below);
+    }
+    Color plain(Color color) => color.withValues(colorSpace: ColorSpace.sRGB);
+    return Color.alphaBlend(plain(above), plain(below));
   }
 
-  /// The color of texts on a [background]: the [preferred] one, if they are
-  /// easy to read with it. Otherwise, this is black or white.
-  static Color textOn(Color background, Color preferred) {
-    if (_contrast(background, preferred) >= 4.5) return preferred;
-    return _contrast(background, white) >= _contrast(background, black)
-        ? white
-        : black;
+  /// How well one of these can be seen on the other, with the steps that the
+  /// colors of a screen have.
+  static double _contrast(Color a, Color b) {
+    final one = _steady(a).computeLuminance();
+    final other = _steady(b).computeLuminance();
+    return (max(one, other) + 0.05) / (min(one, other) + 0.05);
   }
 
   /// Black or white, whichever can be seen better on this [color].
   static Color shadeOn(Color color) => _isLight(color) ? black : white;
 }
 
-/// Finds the style that a theme has for a part of a component, or for another
-/// one that it takes its form from.
+/// Finds the style that a theme has for a part of a component, for its kind, or
+/// for another part that it takes its form from.
 typedef PartOfTheme = Style? Function(StyledThemeData theme);
 
 /// Finds out what a part of a component looks like while it is in these
@@ -304,42 +499,46 @@ typedef PartOfTheme = Style? Function(StyledThemeData theme);
 /// missing in the styles that somebody gives to the component has to fit them,
 /// so that one color is enough. See [StyledThemeData] for the rules.
 ///
-/// If the component has a form like another one, but colors of its own, then
-/// [formOf] finds the style of the other one.
+/// In a theme, a [kind] finds the style of everything that is like this part,
+/// and [part] that of only this one. If it has a form like another part, but
+/// colors of its own, then [formOf] finds the style of the other one.
+///
+/// Without [followsDensity], the [plain] look always takes the same space.
 ///
 /// The result has no styles for states any more, except for [Style.hidden].
 Style lookOf(
   BuildContext context, {
   required BaseLook base,
   required Style plain,
+  PartOfTheme? kind,
   PartOfTheme? formOf,
   required PartOfTheme part,
   Style? own,
   Style? always,
+  bool followsDensity = true,
   Set<WidgetState> states = const {},
   Set<WidgetState> answersTo = const {},
 }) {
   final given = [
     for (final theme in StyledTheme.allOf(context)) ...[
+      ?kind?.call(theme),
       if (formOf?.call(theme) case final style?) withoutColors(style),
       ?part(theme),
     ],
     ?own,
   ];
-  final layers = [plain, ...given];
+  final layers = [if (followsDensity) _dense(plain, base) else plain, ...given];
   var (:look, :hasPlainText) = _stack(layers, states);
 
-  // Everybody has to see an error and where the focus is, with any border.
-  if (states.contains(WidgetState.focused)) {
-    if (plain.focused?.outline case final ring?
-        when !_isGiven(given, WidgetState.focused, (style) => style.outline)) {
-      look = look.merge(Style(outline: ring));
-    }
+  // Everybody has to see an error, what is chosen, and where the focus is, with
+  // any border.
+  final isFocused = states.contains(WidgetState.focused);
+  if (isFocused ||
+      states.contains(WidgetState.error) ||
+      states.contains(WidgetState.selected) && plain.selected?.side != null) {
+    look = look.merge(Style(side: _borderIn(states, plain, given, base)));
   }
-  if (states.contains(WidgetState.focused) ||
-      states.contains(WidgetState.error)) {
-    look = look.merge(Style(side: _borderIn(states, plain, given)));
-  }
+  if (isFocused) look = look.merge(_focusOn(look, states, plain, given, base));
 
   // A text without a color of its own can be read on any fill.
   if (hasPlainText) {
@@ -393,6 +592,37 @@ Style lookOf(
     Style(
       motion: motion == null ? null : motionIn(context, motion),
       hidden: hidden,
+    ),
+  );
+}
+
+/// The [plain] look with as much space as the theme wants. Nothing gets too low
+/// for a finger because of that.
+Style _dense(Style plain, BaseLook base) {
+  final BaseLook(:density, :target) = base;
+  if (density.horizontal == 0 && density.vertical == 0) return plain;
+  final Style(:minHeight, :padding) = plain;
+  return plain.merge(
+    Style(
+      minHeight: minHeight == null
+          ? null
+          : density.height(minHeight, least: min(minHeight, target)),
+      padding: switch (padding) {
+        final EdgeInsets padding => density.padding(padding, least: 4),
+        final EdgeInsetsDirectional padding => switch (density.padding(
+          EdgeInsets.fromLTRB(
+            padding.start,
+            padding.top,
+            padding.end,
+            padding.bottom,
+          ),
+          least: 4,
+        )) {
+          EdgeInsets(:final left, :final top, :final right, :final bottom) =>
+            EdgeInsetsDirectional.fromSTEB(left, top, right, bottom),
+        },
+        _ => padding,
+      },
     ),
   );
 }
@@ -499,12 +729,19 @@ bool _isGiven(
 
 /// The border in these [states].
 ///
-/// If nobody has said how it shows an error or the focus, it is like the one
-/// without that, only in another color. With the focus, it is also thicker.
-BorderSide? _borderIn(Set<WidgetState> states, Style plain, List<Style> given) {
-  for (final (state, more) in const [
-    (WidgetState.error, 0.0),
-    (WidgetState.focused, 1.0),
+/// If nobody has said how it shows an error, the focus or that something is
+/// chosen, it is like the one without that, only in another color. For the last
+/// two, it is also wider.
+BorderSide? _borderIn(
+  Set<WidgetState> states,
+  Style plain,
+  List<Style> given,
+  BaseLook base,
+) {
+  for (final state in const [
+    WidgetState.error,
+    WidgetState.focused,
+    WidgetState.selected,
   ]) {
     final line = _styleFor(state, plain)?.side;
     if (line == null ||
@@ -512,17 +749,71 @@ BorderSide? _borderIn(Set<WidgetState> states, Style plain, List<Style> given) {
         _isGiven(given, state, (style) => style.side)) {
       continue;
     }
-    final usual = _borderIn(states.difference({state}), plain, given);
-    return usual == null || usual.style == BorderStyle.none
-        ? line
-        : BorderSide(
-            color: line.color,
-            width: max(line.width, usual.width + more),
-            strokeAlign: usual.strokeAlign,
-          );
+    final usual = _borderIn(states.difference({state}), plain, given, base);
+    if (line.style == BorderStyle.none ||
+        usual == null ||
+        usual.style == BorderStyle.none) {
+      return line;
+    }
+    final more = switch (state) {
+      WidgetState.error => 0,
+      WidgetState.focused when _isLike(usual, line, base) => 2,
+      _ => 1,
+    };
+    return BorderSide(
+      color: line.color,
+      width: max(line.width, usual.width + more),
+      strokeAlign: usual.strokeAlign,
+    );
   }
   final Style(:side, :shape) = _stack([plain, ...given], states).look;
   return side ?? (shape is OutlinedBorder ? shape.side : null);
+}
+
+/// What else shows the focus in something with this [look], if nobody has said
+/// how that should be.
+Style _focusOn(
+  Style look,
+  Set<WidgetState> states,
+  Style plain,
+  List<Style> given,
+  BaseLook base,
+) {
+  const focused = WidgetState.focused;
+  final Style(:outline, :side) = plain.focused ?? const Style();
+  final usual = _stack([plain, ...given], states.difference({focused})).look;
+  if (outline != null && !_isGiven(given, focused, (style) => style.outline)) {
+    final before = usual.outline;
+    final isLike = before != null && _isLike(before, outline, base);
+    return Style(
+      outline: isLike
+          ? outline.copyWith(width: max(outline.width, before.width + 2))
+          : outline,
+    );
+  }
+  if (side != null &&
+      look.outline == usual.outline &&
+      !_isGiven(given, focused, (style) => style.side)) {
+    // On something of almost the same color, it needs another line beside it.
+    final line = look.side!, fill = base.inside(look).page;
+    if (BaseLook._contrast(line.color, fill) < 3) {
+      final inner = BoxShadow(
+        color: BaseLook.shadeOn(fill),
+        spreadRadius: line.strokeInset + 2,
+      );
+      return Style(insetShadows: [inner, ...?look.insetShadows]);
+    }
+  }
+  return const Style();
+}
+
+/// Whether the [line] for the focus has almost the color of the [usual] one. If
+/// it takes its place, only a greater width shows the focus then.
+bool _isLike(BorderSide usual, BorderSide line, BaseLook base) {
+  final before = BaseLook.blend(usual.color, base.page), now = line.color;
+  final changes = [now.r - before.r, now.g - before.g, now.b - before.b];
+  return usual.style != BorderStyle.none &&
+      changes.every((change) => change.abs() < 0.25);
 }
 
 /// How much space there is between the edges of something with this [look] and
@@ -534,44 +825,55 @@ EdgeInsets paddingOf(BuildContext context, Style look) =>
 /// space that there is.
 ///
 /// Both belong around everything that can be tapped. See `Place`, which can
-/// also take care of the width. Then the rest [isWide], so it fills that.
+/// also take care of the width. Then the rest [isWide], so it fills that. If
+/// it is only a part of something with that width, it has none ([hasWidth]).
 ///
 /// An alignment makes a box fill the space that it gets. If something else
-/// takes care of it, the box doesn't have to be [isAligned].
-Style lookInside(Style look, {bool isWide = false, bool isAligned = true}) =>
-    Style(
-      width: isWide ? double.infinity : look.width,
-      height: look.height,
-      minWidth: isWide ? null : look.minWidth,
-      maxWidth: isWide ? null : look.maxWidth,
-      minHeight: look.minHeight,
-      maxHeight: look.maxHeight,
-      padding: look.padding,
-      childAlignment: isAligned ? look.childAlignment : null,
-      color: look.color,
-      gradient: look.gradient,
-      image: look.image,
-      overlayColor: look.overlayColor,
-      shape: look.shape,
-      side: look.side,
-      shadows: look.shadows,
-      insetShadows: look.insetShadows,
-      outline: look.outline,
-      clipBehavior: look.clipBehavior,
-      opacity: look.opacity,
-      backdropBlur: look.backdropBlur,
-      offset: look.offset,
-      offsetFraction: look.offsetFraction,
-      scale: look.scale,
-      turns: look.turns,
-      transformAlignment: look.transformAlignment,
-      textStyle: look.textStyle,
-      textAlign: look.textAlign,
-      mouseCursor: look.mouseCursor,
-      motion: look.motion,
-      painter: look.painter,
-      hidden: look.hidden,
-    );
+/// takes care of it, the box doesn't have to be [isAligned]. And it only has a
+/// height of its own if it [hasHeight].
+Style lookInside(
+  Style look, {
+  bool isWide = false,
+  bool hasWidth = true,
+  bool hasHeight = true,
+  bool isAligned = true,
+}) => Style(
+  width: isWide
+      ? double.infinity
+      : hasWidth
+      ? look.width
+      : null,
+  height: hasHeight ? look.height : null,
+  minWidth: isWide || !hasWidth ? null : look.minWidth,
+  maxWidth: isWide || !hasWidth ? null : look.maxWidth,
+  minHeight: hasHeight ? look.minHeight : null,
+  maxHeight: hasHeight ? look.maxHeight : null,
+  padding: look.padding,
+  childAlignment: isAligned ? look.childAlignment : null,
+  color: look.color,
+  gradient: look.gradient,
+  image: look.image,
+  overlayColor: look.overlayColor,
+  shape: look.shape,
+  side: look.side,
+  shadows: look.shadows,
+  insetShadows: look.insetShadows,
+  outline: look.outline,
+  clipBehavior: look.clipBehavior,
+  opacity: look.opacity,
+  backdropBlur: look.backdropBlur,
+  offset: look.offset,
+  offsetFraction: look.offsetFraction,
+  scale: look.scale,
+  turns: look.turns,
+  transformAlignment: look.transformAlignment,
+  textStyle: look.textStyle,
+  textAlign: look.textAlign,
+  mouseCursor: look.mouseCursor,
+  motion: look.motion,
+  painter: look.painter,
+  hidden: look.hidden,
+);
 
 /// What is left of a [style] for something that has the same form, but other
 /// colors: its size, its shape, its font, and how it moves.

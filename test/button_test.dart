@@ -359,4 +359,145 @@ void main() {
       expect(tester.lookIn(find.byType(StyledToggle)).opacity, 0.4);
     });
   });
+
+  testWidgets('Icons beside a text grow with the letters', (tester) async {
+    const icon = Icon(IconData(0x2b));
+    void nothing() {}
+    // An icon alone, or one in a box that doesn't grow, stays as large as it is.
+    const alone = {'icon button', 'timeline', 'avatar'};
+    final all = {
+      'button': StyledButton(
+        onPressed: nothing,
+        icon: icon,
+        child: const Text('Add'),
+      ),
+      'icon button': StyledIconButton(
+        onPressed: nothing,
+        icon: icon,
+        semanticLabel: 'Add',
+      ),
+      'tag': const StyledTag(icon: icon, label: 'New'),
+      'chip': const StyledChip(icon: icon, label: 'New'),
+      'link': StyledLink(
+        onPressed: nothing,
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [Text('More'), icon],
+        ),
+      ),
+      'row': const StyledListTile(leading: icon, title: Text('Mail')),
+      'field': const StyledTextField(leading: icon),
+      'banner': const StyledBanner(icon: icon, message: 'Offline'),
+      'timeline': const StyledTimeline(
+        entries: [StyledTimelineEntry(icon: icon, title: Text('Sent'))],
+      ),
+      'avatar': const StyledAvatar(name: 'Ada', child: icon),
+    };
+    for (final MapEntry(key: name, value: component) in all.entries) {
+      final sizes = <double>[];
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(app(textScale: scale, component));
+        await tester.pumpAndSettle();
+        sizes.add(tester.getSize(find.byType(Icon)).width);
+      }
+      expect(
+        sizes.last,
+        sizes.first * (alone.contains(name) ? 1 : 2),
+        reason: name,
+      );
+    }
+  });
+
+  group('What is in a button', () {
+    /// How wide the button is in each frame, until everything is still. Nothing
+    /// may jump on the way.
+    Future<List<double>> widths(
+      WidgetTester tester, {
+      void Function()? inEachFrame,
+    }) async {
+      double width() => tester.getSize(find.byType(StyledButton)).width;
+      final all = [width()];
+      while (tester.binding.hasScheduledFrame) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect((width() - all.last).abs(), lessThan(30));
+        all.add(width());
+        inEachFrame?.call();
+      }
+      return all;
+    }
+
+    Widget button(String text, {Widget? icon}) =>
+        app(StyledButton(onPressed: () {}, icon: icon, child: Text(text)));
+
+    testWidgets('can turn into another text', (tester) async {
+      await tester.pumpWidget(button('Save'));
+      final before = tester.getSize(find.byType(StyledButton)).width;
+      await tester.pumpWidget(button('Saving everything'));
+      final all = await widths(tester);
+      expect(all.first, moreOrLessEquals(before, epsilon: 1));
+      expect(all.last, greaterThan(before + 100));
+      expect(find.text('Save'), findsNothing);
+    });
+
+    testWidgets('can have a number that just goes on', (tester) async {
+      await tester.pumpWidget(button('4 left'));
+      await tester.pumpWidget(button('3 left'));
+      expect(find.text('4 left'), findsNothing);
+      expect(find.text('3 left'), findsOne);
+    });
+
+    testWidgets('makes space for an icon', (tester) async {
+      const icon = SizedBox.square(key: Key('icon'), dimension: 18);
+      await tester.pumpWidget(button('Save'));
+      double left() =>
+          tester.getTopLeft(find.text('Save')).dx -
+          tester.getTopLeft(find.byType(StyledButton)).dx;
+      var before = left();
+      final start = before;
+      await tester.pumpWidget(button('Save', icon: icon));
+      await widths(
+        tester,
+        inEachFrame: () {
+          // It is always the same text, which only glides.
+          expect(find.text('Save'), findsOne);
+          expect(left() - before, inInclusiveRange(-0.5, 8));
+          before = left();
+        },
+      );
+      expect(before, start + 18 + 8);
+
+      await tester.pumpWidget(button('Save'));
+      await widths(tester);
+      expect(left(), start);
+      expect(find.byKey(const Key('icon')), findsNothing);
+    });
+
+    testWidgets('can unroll beside the icon of a floating one', (tester) async {
+      const icon = SizedBox.square(key: Key('icon'), dimension: 24);
+      Widget floating({required bool isWide}) => app(
+        StyledButton.floating(
+          onPressed: () {},
+          icon: icon,
+          semanticLabel: 'Write',
+          child: isWide ? const Text('Write') : null,
+        ),
+      );
+      double left() =>
+          tester.getTopLeft(find.byKey(const Key('icon'))).dx -
+          tester.getTopLeft(find.byType(StyledButton)).dx;
+      await tester.pumpWidget(floating(isWide: false));
+      expect(tester.getSize(find.byType(StyledButton)), const Size(56, 56));
+      for (final isWide in [true, false]) {
+        await tester.pumpWidget(floating(isWide: isWide));
+        final all = await widths(
+          tester,
+          // The icon stays where it is.
+          inEachFrame: () => expect(left(), moreOrLessEquals(16, epsilon: 0.5)),
+        );
+        expect(all.length, greaterThan(5));
+        expect(all.last, isWide ? greaterThan(100) : 56);
+      }
+    });
+  });
 }

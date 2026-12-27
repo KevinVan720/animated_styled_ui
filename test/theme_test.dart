@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/surface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,110 +13,120 @@ import 'support/app.dart';
 import 'support/components.dart';
 import 'support/pixels.dart';
 
-/// Every style that a theme has, and a component that uses it.
-final _parts = <String, (Style? Function(StyledThemeData theme), String)>{
-  'button': ((theme) => theme.button, 'button'),
-  'secondaryButton': ((theme) => theme.secondaryButton, 'secondary button'),
-  'plainButton': ((theme) => theme.plainButton, 'plain button'),
-  'destructiveButton': (
-    (theme) => theme.destructiveButton,
-    'destructive button',
-  ),
-  'toggle': ((theme) => theme.toggle, 'toggle'),
-  'checkbox': ((theme) => theme.checkbox, 'checkbox'),
-  'checkboxMark': ((theme) => theme.checkboxMark, 'checkbox'),
-  'checkboxLabel': ((theme) => theme.checkboxLabel, 'checkbox'),
-  'radio': ((theme) => theme.radio, 'radios'),
-  'radioMark': ((theme) => theme.radioMark, 'radios'),
-  'radioLabel': ((theme) => theme.radioLabel, 'radios'),
-  'switchTrack': ((theme) => theme.switchTrack, 'switch'),
-  'switchThumb': ((theme) => theme.switchThumb, 'switch'),
-  'switchLabel': ((theme) => theme.switchLabel, 'switch'),
-  'slider': ((theme) => theme.slider, 'slider'),
-  'sliderFill': ((theme) => theme.sliderFill, 'slider'),
-  'sliderThumb': ((theme) => theme.sliderThumb, 'slider'),
-  'segmentedButton': ((theme) => theme.segmentedButton, 'segmented button'),
-  'segment': ((theme) => theme.segment, 'segmented button'),
-  'segmentIndicator': ((theme) => theme.segmentIndicator, 'segmented button'),
-  'tabBar': ((theme) => theme.tabBar, 'tabs'),
-  'tab': ((theme) => theme.tab, 'tabs'),
-  'tabIndicator': ((theme) => theme.tabIndicator, 'tabs'),
-  'navigationBar': ((theme) => theme.navigationBar, 'navigation bar'),
-  'navigationItem': ((theme) => theme.navigationItem, 'navigation bar'),
-  'navigationIndicator': (
-    (theme) => theme.navigationIndicator,
-    'navigation bar',
-  ),
-  'textField': ((theme) => theme.textField, 'text field'),
-  'select': ((theme) => theme.select, 'select'),
-  'fieldLabel': ((theme) => theme.fieldLabel, 'text field'),
-  'fieldHint': ((theme) => theme.fieldHint, 'text field'),
-  'fieldHelper': ((theme) => theme.fieldHelper, 'text field'),
-  'menu': ((theme) => theme.menu, 'menu button'),
-  'menuItem': ((theme) => theme.menuItem, 'menu button'),
-  'popover': ((theme) => theme.popover, 'popover'),
-  'tooltip': ((theme) => theme.tooltip, 'tooltip'),
-  'dialog': ((theme) => theme.dialog, 'alert'),
-  'dialogTitle': ((theme) => theme.dialogTitle, 'alert'),
-  'sheet': ((theme) => theme.sheet, 'sheet'),
-  'sheetHandle': ((theme) => theme.sheetHandle, 'sheet'),
-  'toast': ((theme) => theme.toast, 'toast'),
-  'accordion': ((theme) => theme.accordion, 'accordion'),
-  'accordionItem': ((theme) => theme.accordionItem, 'accordion'),
-  'accordionTitle': ((theme) => theme.accordionTitle, 'accordion'),
-  'accordionBody': ((theme) => theme.accordionBody, 'accordion'),
-  'progressBar': ((theme) => theme.progressBar, 'progress bar'),
-  'progressFill': ((theme) => theme.progressFill, 'progress bar'),
-};
-
-/// Things that are only there after a tap.
-final Map<String, void Function(BuildContext context)> _opened = {
-  'alert': (context) => showStyledAlert<void>(
-    context: context,
-    title: 'Sure?',
-    actions: const [StyledAlertAction('Yes')],
-  ).ignore(),
-  'sheet': (context) => showStyledSheet<void>(
-    context: context,
-    builder: (context) => const Text('content'),
-  ).ignore(),
-  'toast': (context) =>
-      showStyledToast(context: context, message: 'Saved', duration: null),
-};
+final _dots = RawGlyphs.text(const {RawGlyph.more: '...'});
 
 void main() {
   test('A theme can be saved and loaded', () {
     // Each style is different, so none can take the place of another one.
+    final names = [...kinds.keys, ...parts.keys];
     final json = {
       'accentColor': '#1d4ed8',
+      'onAccentColor': '#facc15',
       'surfaceColor': '#ffffff',
       'errorColor': '#b91c1c',
       'cornerRadius': 12.0,
-      for (final (index, name) in _parts.keys.indexed)
+      for (final (index, name) in names.indexed)
         name: {'minHeight': index + 1.0},
     };
     final theme = StyledThemeData.fromJson(json);
     expect(theme.accentColor, blue);
+    expect(theme.onAccentColor, yellow);
     expect(theme.surfaceColor, paper);
     expect(theme.errorColor, red);
     expect(theme.cornerRadius, 12);
-    for (final (index, MapEntry(key: name, value: (style, _)))
-        in _parts.entries.indexed) {
-      expect(style(theme)?.minHeight, index + 1, reason: name);
+    // Every field is one of the properties that you see in the inspector.
+    final fields = {
+      for (final node in theme.toDiagnosticsNode().getProperties())
+        node.name!: (node as DiagnosticsProperty).value,
+    };
+    for (final (index, name) in names.indexed) {
+      expect((fields[name] as Style?)?.minHeight, index + 1, reason: name);
     }
     final saved = theme.toJson();
     expect(saved.keys.toSet(), json.keys.toSet());
     expect(StyledThemeData.fromJson(saved), theme);
     expect(StyledThemeData.fromJson(saved).hashCode, theme.hashCode);
-    // The names in the test are all that there are.
-    expect(
-      theme.toDiagnosticsNode().getProperties().map((node) => node.name),
-      containsAll(_parts.keys),
+  });
+
+  group('What a theme has for a whole app', () {
+    const theme = StyledThemeData(
+      pageColor: ink,
+      infoColor: blue,
+      successColor: green,
+      warningColor: yellow,
+      chartColors: [blue, red],
+      textStyle: TextStyle(fontSize: 15, color: paper),
+      density: RawDensity(horizontal: -2, vertical: 1),
     );
-    expect(
-      theme.toDiagnosticsNode().getProperties(),
-      hasLength(_parts.length + 5),
-    );
+
+    test('can be saved and loaded', () {
+      final saved = jsonDecode(jsonEncode(theme.toJson()));
+      final loaded = StyledThemeData.fromJson(saved as Map<String, dynamic>);
+      expect(loaded, theme);
+      expect(loaded.hashCode, theme.hashCode);
+      expect(loaded.density, const RawDensity(horizontal: -2, vertical: 1));
+      expect(loaded.chartColors, [blue, red]);
+    });
+
+    test('can lie on top of another theme', () {
+      expect(const StyledThemeData().merge(theme), theme);
+      expect(theme.merge(const StyledThemeData()), theme);
+      final both = theme.merge(
+        const StyledThemeData(
+          pageColor: paper,
+          chartColors: [green],
+          textStyle: TextStyle(fontSize: 18),
+          density: RawDensity.compact,
+        ),
+      );
+      expect(both.pageColor, paper);
+      expect(both.infoColor, blue);
+      expect(both.chartColors, [green]);
+      expect(both.textStyle, const TextStyle(fontSize: 18, color: paper));
+      expect(both.density, RawDensity.compact);
+    });
+
+    test('makes it another theme', () {
+      for (final other in [
+        const StyledThemeData(pageColor: paper),
+        const StyledThemeData(infoColor: red),
+        const StyledThemeData(successColor: red),
+        const StyledThemeData(warningColor: red),
+        const StyledThemeData(chartColors: [red]),
+        const StyledThemeData(textStyle: TextStyle(fontSize: 20)),
+        const StyledThemeData(density: RawDensity.comfortable),
+        StyledThemeData(glyphs: _dots),
+      ]) {
+        expect(theme.merge(other), isNot(theme));
+        expect(theme.merge(other), theme.merge(other));
+      }
+    });
+  });
+
+  test('Every style in a theme belongs to a component', skip: isOnlyOne, () {
+    final fields = {
+      for (final node
+          in const StyledThemeData().toDiagnosticsNode().getProperties())
+        node.name!,
+    };
+    expect(fields, containsAll(parts.keys));
+    expect(fields.difference(parts.keys.toSet()), {
+      'accentColor',
+      'onAccentColor',
+      'pageColor',
+      'surfaceColor',
+      'infoColor',
+      'successColor',
+      'warningColor',
+      'errorColor',
+      'chartColors',
+      'cornerRadius',
+      'textStyle',
+      'density',
+      'glyphs',
+      'motion',
+      ...kinds.keys,
+    });
   });
 
   test('A theme also saves its motion', () {
@@ -192,6 +204,7 @@ void main() {
     // Without one, there are still the colors of the components.
     await tester.pumpWidget(app(reader));
     expect(theme.accentColor, ink);
+    expect(theme.onAccentColor, paper);
     expect(theme.surfaceColor, paper);
     expect(theme.errorColor, isNotNull);
     expect(theme.cornerRadius, 8);
@@ -226,149 +239,104 @@ void main() {
     expect(theme.dialog, const Style(opacity: 0.9));
   });
 
-  for (final MapEntry(key: name, value: (_, component)) in _parts.entries) {
-    testWidgets('The $component uses the style "$name"', (tester) async {
-      const marker = Color(0xFF123456);
-      final theme = StyledThemeData.fromJson({
-        name: {'overlayColor': '#123456'},
-      });
-      final open = _opened[component];
-      await tester.pumpWidget(
-        app(
-          theme: theme,
-          open == null
-              ? components[component]!()
-              : Builder(
-                  builder: (context) => StyledButton(
-                    onPressed: () => open(context),
-                    child: const Text('More'),
-                  ),
-                ),
-        ),
+  for (final MapEntry(key: name, value: part) in parts.entries) {
+    testWidgets('The ${part.component} uses the style "$name"', (tester) async {
+      // One of them is enough. A line has no overlay, for example.
+      const marker = Style(overlayColor: Color(0xFF123456), opacity: 0.987);
+      await showComponent(
+        tester,
+        part.component,
+        (page) => app(theme: themeOf({name: marker}), page),
       );
-      if (open != null || component == 'menu button') {
-        await tester.tap(find.text('More'));
-      } else if (component == 'popover') {
-        await tester.tap(find.text('Filter'));
-      } else if (component == 'tooltip') {
-        await tester.longPress(find.byType(StyledButton));
-      }
-      await tester.pumpAndSettle();
       final looks = [
         for (final box in tester.widgetList<StyledContainer>(
           find.byType(StyledContainer),
         ))
           box.style,
       ];
-      expect(looks.where((look) => look.overlayColor == marker), isNotEmpty);
+      final marked = looks.where(
+        (look) =>
+            look.overlayColor == marker.overlayColor ||
+            look.opacity == marker.opacity,
+      );
+      expect(marked, isNotEmpty);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
   }
 
+  group('A style for a whole kind', () {
+    // Each kind has another opacity, so that it can be told apart.
+    double opacityOf(String kind) =>
+        0.9 + kinds.keys.toList().indexOf(kind) / 50;
+    for (final MapEntry(key: name, value: part) in parts.entries) {
+      final kind = {
+        for (final MapEntry(key: kind, value: names) in kinds.entries)
+          if (names.contains(name)) kind,
+      }.singleOrNull;
+      testWidgets('is ${kind ?? 'nothing'} for "$name"', (tester) async {
+        const marker = Style(overlayColor: Color(0xFF123456));
+        await showComponent(
+          tester,
+          part.component,
+          (page) => app(
+            theme: themeOf({
+              for (final kind in kinds.keys)
+                kind: Style(
+                  opacity: opacityOf(kind),
+                  overlayColor: const Color(0xFF654321),
+                ),
+              name: marker,
+            }),
+            page,
+          ),
+        );
+        final opacities = {
+          for (final box in tester.widgetList<StyledContainer>(
+            find.byType(StyledContainer),
+          ))
+            // The style of the part itself is on top.
+            if (box.style.overlayColor == marker.overlayColor)
+              box.style.opacity,
+        };
+        if (kind != null) {
+          expect(opacities, {opacityOf(kind)});
+        } else {
+          expect(
+            opacities.intersection({...kinds.keys.map(opacityOf)}),
+            isEmpty,
+          );
+        }
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      });
+    }
+  });
+
   // The docs of StyledThemeData name these sizes.
   group('Without a theme, the size is right for the', () {
-    EdgeInsets beside(double sides, double ends) =>
-        EdgeInsets.symmetric(horizontal: sides, vertical: ends);
-    TextStyle font(double size) => TextStyle(fontSize: size);
-    for (final (name, component, size) in [
-      ('button', 'button', Style(minHeight: 40, padding: beside(16, 8))),
-      ('toggle', 'toggle', Style(minHeight: 40, padding: beside(16, 8))),
-      ('checkbox', 'checkbox', const Style(width: 20, height: 20)),
-      ('checkboxMark', 'checkbox', const Style(width: 12, height: 12)),
-      ('radio', 'radios', const Style(width: 20, height: 20)),
-      ('radioMark', 'radios', const Style(width: 8, height: 8)),
-      (
-        'switchTrack',
-        'switch',
-        const Style(width: 44, height: 26, padding: EdgeInsets.all(3)),
-      ),
-      ('switchThumb', 'switch', const Style(width: 20, height: 20)),
-      ('slider', 'slider', const Style(height: 4)),
-      ('sliderThumb', 'slider', const Style(width: 20, height: 20)),
-      (
-        'segment',
-        'segmented button',
-        Style(minHeight: 34, padding: beside(14, 6)),
-      ),
-      ('tab', 'tabs', Style(minHeight: 44, padding: beside(14, 8))),
-      ('tabIndicator', 'tabs', const Style(height: 2.5)),
-      (
-        'navigationBar',
-        'navigation bar',
-        const Style(padding: EdgeInsets.all(6)),
-      ),
-      (
-        'navigationItem',
-        'navigation bar',
-        Style(minHeight: 52, padding: beside(2, 5)),
-      ),
-      // The 8 above and below the text scroll with it.
-      ('textField', 'text field', Style(minHeight: 40, padding: beside(12, 0))),
-      ('select', 'select', Style(minHeight: 40, padding: beside(12, 8))),
-      (
-        'fieldLabel',
-        'text field',
-        Style(textStyle: font(13), padding: const EdgeInsets.only(bottom: 6)),
-      ),
-      ('fieldHelper', 'text field', Style(textStyle: font(12.5))),
-      ('menu', 'menu', const Style(padding: EdgeInsets.all(4))),
-      ('menuItem', 'menu', Style(minHeight: 40, padding: beside(8, 6))),
-      ('popover', 'popover', const Style(padding: EdgeInsets.all(16))),
-      (
-        'tooltip',
-        'tooltip',
-        Style(maxWidth: 260, padding: beside(10, 6), textStyle: font(13)),
-      ),
-      (
-        'dialog',
-        'dialog',
-        const Style(minWidth: 280, maxWidth: 440, padding: EdgeInsets.all(24)),
-      ),
-      ('dialogTitle', 'alert', Style(textStyle: font(18))),
-      (
-        'sheet',
-        'sheet',
-        const Style(maxWidth: 640, padding: EdgeInsets.fromLTRB(24, 8, 24, 24)),
-      ),
-      ('sheetHandle', 'sheet', const Style(width: 36, height: 4)),
-      ('toast', 'toast', const Style(minHeight: 48, maxWidth: 480)),
-      (
-        'accordionTitle',
-        'accordion',
-        Style(minHeight: 48, padding: beside(12, 8)),
-      ),
-      (
-        'accordionBody',
-        'accordion',
-        const Style(padding: EdgeInsets.fromLTRB(12, 4, 12, 16)),
-      ),
-      ('progressBar', 'progress bar', const Style(height: 6)),
-    ]) {
+    for (final MapEntry(key: name, value: part) in parts.entries) {
+      final size = part.usual;
+      if (size == null) continue;
       testWidgets(name, (tester) async {
-        final onPage =
-            components[component == 'menu' ? 'menu button' : component];
-        await tester.pumpWidget(
-          app(onPage == null ? const SizedBox(key: behind) : onPage()),
-        );
-        await inFront[component]?.call(tester);
-        await tester.pumpAndSettle();
+        await showComponent(tester, part.component, (page) => app(page));
         final looks = [
           for (final widget in tester.allWidgets)
             ?switch (widget) {
-              Part(:final look) || Surface(:final look) => look,
+              Part(:final look) ||
+              Place(:final look) ||
+              Surface(:final look) => look,
               StyledContainer(:final style) => style,
               _ => null,
             },
         ];
         expect(looks, contains(predicate((Style it) => it.merge(size) == it)));
+        await tester.pump(const Duration(seconds: 5));
       });
     }
 
     testWidgets('menuItem on a computer', (tester) async {
-      await tester.pumpWidget(app(components['menu button']!()));
-      await inFront['menu']!(tester);
-      await tester.pumpAndSettle();
+      await showComponent(tester, 'menu', (page) => app(page));
       final item = find.ancestor(
         of: find.text('Rename'),
         matching: find.byWidgetPredicate(
@@ -380,14 +348,12 @@ void main() {
 
     testWidgets('margin of a dialog', (tester) async {
       tester.resize(const Size(300, 600));
-      await tester.pumpWidget(app(const SizedBox(key: behind)));
-      await inFront['dialog']!(tester);
-      await tester.pumpAndSettle();
+      await showComponent(tester, 'dialog', (page) => app(page));
       expect(tester.getRect(find.byType(Surface)).left, 24);
     });
 
     testWidgets('segmentedButton', (tester) async {
-      await tester.pumpWidget(app(components['segmented button']!()));
+      await tester.pumpWidget(app(componentNamed('segmented button')));
       final box = tester.getRect(find.byType(StyledSegmentedButton<String>));
       final segment = find.ancestor(
         of: find.text('Day'),
@@ -431,6 +397,38 @@ void main() {
       expect(look(tester).opacity, 0.9);
       // And something of the built-in look is left.
       expect(look(tester).padding, isNotNull);
+    });
+
+    testWidgets('can start afresh', (tester) async {
+      Widget button({required bool inherit}) => app(
+        theme: const StyledThemeData(
+          button: Style(color: blue, minHeight: 50),
+          cornerRadius: 0,
+        ),
+        StyledTheme(
+          data: const StyledThemeData(button: Style(opacity: 0.9)),
+          inherit: inherit,
+          child: StyledButton(onPressed: () {}, child: const Text('Save')),
+        ),
+      );
+      await tester.pumpWidget(button(inherit: true));
+      expect(look(tester).color, blue);
+      expect(look(tester).opacity, 0.9);
+      await tester.pumpWidget(button(inherit: false));
+      await tester.pumpAndSettle();
+      expect(look(tester).opacity, 0.9);
+      final fresh = look(tester);
+      // The same as without any other theme.
+      await tester.pumpWidget(
+        app(
+          theme: const StyledThemeData(button: Style(opacity: 0.9)),
+          StyledButton(onPressed: () {}, child: const Text('Save')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fresh.color, look(tester).color);
+      expect(fresh.minHeight, look(tester).minHeight);
+      expect(fresh.shape, look(tester).shape);
     });
 
     testWidgets('win with a color, also while something is hovered', (
@@ -522,6 +520,77 @@ void main() {
         );
       });
     }
+
+    group('that gets dark', () {
+      Widget page(Color color, Color texts, Widget child) => StyledApp(
+        theme: StyledThemeData(
+          pageColor: color,
+          textStyle: TextStyle(color: texts),
+        ),
+        home: Center(child: child),
+      );
+      final button = StyledButton(onPressed: () {}, child: const Text('Save'));
+      Color fill(WidgetTester tester) =>
+          tester.lookIn(find.byType(StyledButton)).color!;
+
+      testWidgets('says so at once, also in a table', (tester) async {
+        for (final child in [
+          button,
+          // Its cells have a text style of their own.
+          StyledTable(
+            columns: const [StyledTableColumn(label: 'Name')],
+            rows: [
+              [button],
+            ],
+          ),
+        ]) {
+          await tester.pumpWidget(page(paper, ink, child));
+          await tester.pumpAndSettle();
+          expect(fill(tester), ink);
+          await tester.pumpWidget(page(ink, paper, child));
+          expect(fill(tester), paper);
+          await tester.pumpAndSettle();
+        }
+      });
+
+      testWidgets('changes nothing in a box with other texts', (tester) async {
+        final child = ColoredBox(
+          color: paper,
+          child: DefaultTextStyle(
+            style: const TextStyle(color: ink),
+            child: button,
+          ),
+        );
+        await tester.pumpWidget(page(yellow, ink, child));
+        await tester.pumpAndSettle();
+        expect(fill(tester), ink);
+        await tester.pumpWidget(page(ink, paper, child));
+        for (var i = 0; i < 30; i++) {
+          expect(fill(tester), ink);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      });
+
+      testWidgets('takes along what is in front of it', (tester) async {
+        final child = Builder(
+          builder: (context) => StyledButton(
+            onPressed: () => showStyledDialog<void>(
+              context: context,
+              builder: (context) => const SizedBox.square(dimension: 100),
+            ),
+            child: const Text('Open'),
+          ),
+        );
+        await tester.pumpWidget(page(paper, ink, child));
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        Color? box() => tester.lookIn(find.byType(Surface)).color;
+        expect(box(), paper);
+        await tester.pumpWidget(page(ink, paper, child));
+        await tester.pump();
+        expect(box(), BaseLook.darkSurface);
+      });
+    });
 
     testWidgets('can have any accent color', (tester) async {
       for (final accent in [blue, green, red, yellow, paper, ink]) {
@@ -625,8 +694,11 @@ void main() {
       );
       await change(
         ({required isOn}) => StyledTabBar(
-          tabs: const [StyledTab('One'), StyledTab('Two')],
-          index: isOn ? 1 : 0,
+          tabs: const [
+            StyledTab(label: 'One'),
+            StyledTab(label: 'Two'),
+          ],
+          selectedIndex: isOn ? 1 : 0,
           onChanged: (_) {},
         ),
       );
@@ -639,8 +711,8 @@ void main() {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              components['menu button']!(),
-              components['accordion']!(),
+              componentNamed('menu button'),
+              componentNamed('accordion'),
               Builder(
                 builder: (context) => StyledButton(
                   onPressed: () => showStyledDialog<void>(

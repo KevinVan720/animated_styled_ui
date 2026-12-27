@@ -6,16 +6,18 @@ import 'package:flutter/widgets.dart';
 
 /// Lays out some segments that are all as large as the largest one, with an
 /// indicator behind one of them.
+///
+/// If they are beside each other and there is too little space for that, a
+/// segment with a long word gets more of it than the others.
 class SegmentStrip extends MultiChildRenderObjectWidget {
   /// Creates a strip.
   SegmentStrip({
     super.key,
     required this.place,
     required this.direction,
-    Widget? indicator,
+    required Widget indicator,
     required List<Widget> segments,
-  }) : hasIndicator = indicator != null,
-       super(children: [?indicator, ...segments]);
+  }) : super(children: [indicator, ...segments]);
 
   /// Where the indicator is, from 0 to the number of segments minus 1, and how
   /// much space there is around all of them.
@@ -24,15 +26,11 @@ class SegmentStrip extends MultiChildRenderObjectWidget {
   /// Whether the segments are beside or below each other.
   final Axis direction;
 
-  /// Whether the first child is the indicator.
-  final bool hasIndicator;
-
   @override
   RenderSegmentStrip createRenderObject(BuildContext context) =>
       RenderSegmentStrip(
         place: place,
         direction: direction,
-        hasIndicator: hasIndicator,
         textDirection: Directionality.of(context),
       );
 
@@ -43,7 +41,6 @@ class SegmentStrip extends MultiChildRenderObjectWidget {
   ) => renderObject
     ..place = place
     ..direction = direction
-    ..hasIndicator = hasIndicator
     ..textDirection = Directionality.of(context);
 }
 
@@ -59,7 +56,6 @@ class RenderSegmentStrip extends RenderBox
   RenderSegmentStrip({
     required this._place,
     required this._direction,
-    required this._hasIndicator,
     required this._textDirection,
   });
 
@@ -81,15 +77,6 @@ class RenderSegmentStrip extends RenderBox
   set direction(Axis value) {
     if (value == _direction) return;
     _direction = value;
-    markNeedsLayout();
-  }
-
-  /// See [SegmentStrip.hasIndicator].
-  bool get hasIndicator => _hasIndicator;
-  bool _hasIndicator;
-  set hasIndicator(bool value) {
-    if (value == _hasIndicator) return;
-    _hasIndicator = value;
     markNeedsLayout();
   }
 
@@ -121,8 +108,7 @@ class RenderSegmentStrip extends RenderBox
     super.detach();
   }
 
-  RenderBox? get _firstSegment =>
-      hasIndicator && firstChild != null ? childAfter(firstChild!) : firstChild;
+  RenderBox? get _firstSegment => childAfter(firstChild!);
 
   Iterable<RenderBox> get _segments sync* {
     for (
@@ -137,8 +123,44 @@ class RenderSegmentStrip extends RenderBox
   double _largest(double Function(RenderBox segment) length) =>
       _segments.fold(0.0, (largest, segment) => max(largest, length(segment)));
 
-  /// How large each segment is, and then the whole strip.
-  (Size, Size) _sizesFor(BoxConstraints constraints) {
+  /// The width of each segment if they have this much space together: the same
+  /// one for all of them, as long as no word in them needs more.
+  List<double> _sharesOf(double width) {
+    final least = [
+      for (final child in _segments)
+        child.getMinIntrinsicWidth(double.infinity),
+    ];
+    final sum = least.fold(0.0, (sum, length) => sum + length);
+    // Then all of them have to break their words.
+    if (sum >= width && sum > 0) {
+      return [for (final length in least) length * width / sum];
+    }
+    final wide = <int>{};
+    var rest = width;
+    while (true) {
+      final share = rest / (least.length - wide.length);
+      final more = [
+        for (final (index, length) in least.indexed)
+          if (length > share && !wide.contains(index)) index,
+      ];
+      if (more.isEmpty) {
+        return [
+          for (final (index, length) in least.indexed)
+            wide.contains(index) ? length : share,
+        ];
+      }
+      for (final index in more) {
+        wide.add(index);
+        rest -= least[index];
+      }
+    }
+  }
+
+  /// How wide each segment is, how high all of them are, and then the size of
+  /// the whole strip.
+  ({List<double> widths, double height, Size whole}) _sizesFor(
+    BoxConstraints constraints,
+  ) {
     final padding = place.padding, count = max(1, _segments.length);
     final inner = constraints.deflate(padding);
     final isRow = direction == Axis.horizontal;
@@ -151,34 +173,43 @@ class RenderSegmentStrip extends RenderBox
         _largest((child) => child.getMaxIntrinsicWidth(double.infinity)),
       ),
     );
+    final widths = isRow
+        ? _sharesOf(width * count)
+        : [for (final _ in _segments) width];
+    var highest = 0.0;
+    for (final (index, child) in _segments.indexed) {
+      highest = max(highest, child.getMaxIntrinsicHeight(widths[index]));
+    }
     final height = max(
       inner.minHeight / down,
-      min(
-        inner.maxHeight / down,
-        _largest((child) => child.getMaxIntrinsicHeight(width)),
-      ),
+      min(inner.maxHeight / down, highest),
     );
     return (
-      Size(width, height),
-      constraints.constrain(
+      widths: widths,
+      height: height,
+      whole: constraints.constrain(
         padding.inflateSize(Size(width * across, height * down)),
       ),
     );
   }
 
   @override
-  double computeMinIntrinsicWidth(double height) =>
-      place.padding.horizontal +
-      _largest((child) => child.getMinIntrinsicWidth(double.infinity)) *
-          (direction == Axis.horizontal ? _segments.length : 1);
+  double computeMinIntrinsicWidth(double height) {
+    double least(RenderBox child) =>
+        child.getMinIntrinsicWidth(double.infinity);
+    return place.padding.horizontal +
+        (direction == Axis.horizontal
+            ? _segments.fold(0.0, (sum, child) => sum + least(child))
+            : _largest(least));
+  }
 
   @override
   double computeMaxIntrinsicWidth(double height) =>
-      _sizesFor(const BoxConstraints()).$2.width;
+      _sizesFor(const BoxConstraints()).whole.width;
 
   @override
   double computeMinIntrinsicHeight(double width) =>
-      _sizesFor(BoxConstraints(maxWidth: width)).$2.height;
+      _sizesFor(BoxConstraints(maxWidth: width)).whole.height;
 
   @override
   double computeMaxIntrinsicHeight(double width) =>
@@ -186,7 +217,7 @@ class RenderSegmentStrip extends RenderBox
 
   @override
   Size computeDryLayout(BoxConstraints constraints) =>
-      _sizesFor(constraints).$2;
+      _sizesFor(constraints).whole;
 
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) =>
@@ -197,9 +228,9 @@ class RenderSegmentStrip extends RenderBox
     BoxConstraints constraints,
     TextBaseline baseline,
   ) {
-    final (segment, _) = _sizesFor(constraints);
+    final (:widths, :height, whole: _) = _sizesFor(constraints);
     final line = _firstSegment?.getDryBaseline(
-      BoxConstraints.tight(segment),
+      BoxConstraints.tight(Size(widths.first, height)),
       baseline,
     );
     return line == null ? null : line + place.padding.top;
@@ -207,28 +238,44 @@ class RenderSegmentStrip extends RenderBox
 
   @override
   void performLayout() {
-    final (segment, whole) = _sizesFor(constraints);
+    final (:widths, :height, :whole) = _sizesFor(constraints);
     size = whole;
     final padding = place.padding, isRow = direction == Axis.horizontal;
-    Offset at(double index) => Offset(
-      isRow
-          ? textDirection == TextDirection.ltr
-                ? padding.left + index * segment.width
-                : size.width - padding.right - (index + 1) * segment.width
-          : padding.left,
-      padding.top + (isRow ? 0 : index * segment.height),
-    );
-
-    for (final (index, child) in _segments.indexed) {
-      child.layout(BoxConstraints.tight(segment));
-      (child.parentData! as StripParentData).offset = at(index.toDouble());
-    }
-    if (hasIndicator) {
-      firstChild!.layout(BoxConstraints.tight(segment));
-      (firstChild!.parentData! as StripParentData).offset = at(
-        place.values.first,
+    void put(RenderBox child, {required Rect at}) {
+      child.layout(BoxConstraints.tight(at.size));
+      (child.parentData! as StripParentData).offset = Offset(
+        isRow && textDirection == TextDirection.rtl
+            ? size.width - padding.right - at.right
+            : padding.left + at.left,
+        padding.top + at.top,
       );
     }
+
+    final places = <Rect>[];
+    var start = 0.0;
+    for (final (index, child) in _segments.indexed) {
+      final here = isRow ? Offset(start, 0) : Offset(0, start);
+      places.add(here & Size(widths[index], height));
+      start += isRow ? widths[index] : height;
+      put(child, at: places.last);
+    }
+    // It is on its way from one to another, or a little further than that.
+    final last = places.length - 1, number = place.values.first;
+    if (last < 0) return put(firstChild!, at: Rect.zero);
+    final before = number.floor().clamp(0, max<int>(0, last - 1));
+    final from = places[before], to = places[min(before + 1, last)];
+    put(firstChild!, at: _between(from, to, number - before));
+  }
+
+  /// A place between two others, or behind one of them.
+  static Rect _between(Rect a, Rect b, double part) {
+    double at(double a, double b) => a + (b - a) * part;
+    return Rect.fromLTWH(
+      at(a.left, b.left),
+      at(a.top, b.top),
+      max(0, at(a.width, b.width)),
+      max(0, at(a.height, b.height)),
+    );
   }
 
   @override
