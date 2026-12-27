@@ -234,12 +234,18 @@ class HandDrawn extends StylePainter {
 
   @override
   void paintOver(Canvas canvas, StyledBox box) {
-    final Style(:side, :outline) = box.style;
-    if (side != null) {
+    final Style(:side, :shape, :outline) = box.style;
+    // While a box turns into another shape, its border can be a part of that.
+    final border = switch (shape) {
+      _ when side != null => side,
+      OutlinedBorder(:final side) => side,
+      _ => BorderSide.none,
+    };
+    if (border.style != BorderStyle.none) {
       // What has the focus gets a ring around it. If there is no space for one,
       // it gets a stronger line.
       final strength = outline == null ? 1 + box.focused : 1;
-      _draw(canvas, box.path, side.copyWith(width: side.width * strength));
+      _draw(canvas, box.path, border.copyWith(width: border.width * strength));
     }
     if (outline != null) _draw(canvas, box.path, outline, distance: 4);
   }

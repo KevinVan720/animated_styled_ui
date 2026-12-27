@@ -375,13 +375,11 @@ class _Phone extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => StyledContainer(
-    style: const Style(
+  Widget build(BuildContext context) => StyledCard(
+    style: Style(
       height: 280,
-      shape: RoundedSuperellipseBorder(
-        side: BorderSide(color: Color(0x33888888)),
-        borderRadius: BorderRadius.all(Radius.circular(20)),
-      ),
+      padding: EdgeInsets.zero,
+      color: StyledTheme.of(context).pageColor,
       clipBehavior: Clip.antiAlias,
     ),
     // The notch of a real phone isn't here.
