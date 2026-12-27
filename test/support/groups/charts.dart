@@ -161,7 +161,8 @@ final charts = Group(
       ({required isOther}) => StyledPieChart(
         semanticLabel: 'What the money is for',
         slices: isOther ? _costs.sublist(0, 2) : _costs,
-        centerText: isOther ? '1800 €' : '2000 €',
+        // The font of the tests has a $, but no €.
+        centerText: isOther ? r'$1800' : r'$2000',
         centerLabelText: 'each month',
         height: 120,
       ),
