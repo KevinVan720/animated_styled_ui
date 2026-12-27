@@ -1,5 +1,6 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui_example/looks/looks.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';

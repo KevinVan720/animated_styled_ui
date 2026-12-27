@@ -339,7 +339,11 @@ class _HalvesState extends State<_Halves> with SingleTickerProviderStateMixin {
           ).merge(const Style(outline: BorderSide.none)),
           states: states,
           child: Hug(
-            child: SaidAs(semanticLabel, child: IconsLikeText(child: child!)),
+            child: SaysIfOpen(
+              isOpen,
+              toggle: onPressed,
+              child: SaidAs(semanticLabel, child: IconsLikeText(child: child!)),
+            ),
           ),
         ),
         child: child,

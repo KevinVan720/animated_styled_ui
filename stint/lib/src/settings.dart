@@ -14,7 +14,9 @@ extension _Settings on _WorkspaceState {
           StyledListSection(
             children: [
               StyledListTile(
-                leading: StyledAvatar(name: name, size: 40),
+                leading: ExcludeSemantics(
+                  child: StyledAvatar(name: name, size: 40),
+                ),
                 title: Text(name),
                 subtitle: Text(words.teamName),
               ),

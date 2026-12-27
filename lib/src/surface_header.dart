@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
@@ -94,6 +95,7 @@ class SurfaceTitle extends StatelessWidget {
     final base = BaseLook.of(context);
     return Semantics(
       header: true,
+      headingLevel: usualHeadingLevel,
       namesRoute: true,
       child: Part(
         look: lookOf(

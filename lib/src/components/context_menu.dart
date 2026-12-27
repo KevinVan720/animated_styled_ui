@@ -4,9 +4,11 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/raw_menu.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/typing.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
@@ -38,6 +40,7 @@ class StyledContextMenu extends StatefulWidget {
     this.menuStyle,
     this.itemStyle,
     this.semanticLabel,
+    this.regionLabel,
     this.mergeSemantics = false,
     required this.child,
   });
@@ -57,8 +60,16 @@ class StyledContextMenu extends StatefulWidget {
   /// What each item looks like, on top of [StyledThemeData.menuItem].
   final Style? itemStyle;
 
-  /// What a screen reader calls the menu, and the place that it is for.
+  /// What a screen reader calls the menu.
   final String? semanticLabel;
+
+  /// What a screen reader calls the place that the menu is for, such as a row
+  /// with several buttons. It stops there first, and can open the menu.
+  ///
+  /// Without it, that is what the texts in the [child] say. If there are only
+  /// buttons in it, TalkBack goes to them right away and doesn't know about the
+  /// menu. An iPhone has to stop there, and says the [semanticLabel].
+  final String? regionLabel;
 
   /// Whether the [child] is only one thing for a screen reader, such as a row
   /// that somebody can tap. Then the menu belongs to that. If there are several
@@ -109,7 +120,8 @@ class _StyledContextMenuState extends State<StyledContextMenu> with KeepsMenus {
 
   @override
   Widget build(BuildContext context) {
-    final StyledContextMenu(:semanticLabel, :mergeSemantics) = widget;
+    final StyledContextMenu(:semanticLabel, :regionLabel, :mergeSemantics) =
+        widget;
     final base = BaseLook.of(context);
     final states = {
       if (_ring.value) WidgetState.focused,
@@ -139,7 +151,10 @@ class _StyledContextMenuState extends State<StyledContextMenu> with KeepsMenus {
           controller: _menu,
           menuChildren: entriesOf(kept.items),
           semanticLabel: semanticLabel,
-          regionLabel: semanticLabel,
+          // Only TalkBack skips a place without a name, and a browser finds a
+          // name in the child.
+          regionLabel:
+              regionLabel ?? (isOnAndroid || kIsWeb ? null : semanticLabel),
           mergeSemantics: mergeSemantics,
           motion: rawMotionOf(
             menuLookOf(context, null, widget.menuStyle).motion,

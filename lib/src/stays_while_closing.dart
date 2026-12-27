@@ -31,6 +31,7 @@ class _StaysWhileClosingState extends State<StaysWhileClosing> {
 /// ui_core doesn't tell this. But as soon as something closes, nothing in it can
 /// have the focus any more.
 bool isClosing(BuildContext context) =>
-    Focus.of(context, createDependency: false).ancestors
+    Focus.maybeOf(context, createDependency: false)?.ancestors
         .takeWhile((node) => node is! FocusScopeNode)
-        .any((node) => !node.descendantsAreFocusable);
+        .any((node) => !node.descendantsAreFocusable) ??
+    false;

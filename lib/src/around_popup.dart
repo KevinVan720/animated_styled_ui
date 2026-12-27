@@ -1,4 +1,5 @@
 import 'package:animated_styled_ui/src/in_front.dart';
+import 'package:animated_styled_ui/src/keeps_page.dart';
 import 'package:animated_styled_ui/src/popup_content.dart';
 import 'package:animated_styled_ui/src/press_once.dart';
 import 'package:animated_styled_ui/src/typing.dart';
@@ -187,10 +188,13 @@ class _InPopupState extends State<InPopup> {
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: _onPress,
-    child: PopupContent(child: widget.child),
-  );
+  Widget build(BuildContext context) {
+    final content = Listener(
+      onPointerDown: _onPress,
+      child: PopupContent(child: widget.child),
+    );
+    return widget.close == null ? content : KeepsPage(child: content);
+  }
 }
 
 /// Gives a key to this [node] and to what is around it, but to nothing before

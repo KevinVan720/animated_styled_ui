@@ -5,6 +5,7 @@ import 'package:animated_styled_ui/src/in_header.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -59,7 +60,7 @@ class StyledSectionHeader extends StatelessWidget {
     );
     final title = Semantics(
       header: true,
-      headingLevel: headingLevel,
+      headingLevel: headingLevel ?? usualHeadingLevel,
       child: ChangingText(this.title),
     );
     return Part(

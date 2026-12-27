@@ -1,3 +1,4 @@
+import 'dart:async' show scheduleMicrotask;
 import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/arrow.dart';
@@ -6,6 +7,7 @@ import 'package:animated_styled_ui/src/components/progress_ring.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
 import 'package:animated_styled_ui/src/in_front.dart';
 import 'package:animated_styled_ui/src/inner_button.dart';
+import 'package:animated_styled_ui/src/keeps_page.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
@@ -137,8 +139,11 @@ class FloatingListState extends State<FloatingList> {
   }
 
   /// The `surfaceBuilder` of the [RawCombobox] or the [RawTagInput].
-  Widget buildSurface(BuildContext context, Widget child) => PopupContent(
-    child: _Box(key: _box, list: this, child: child),
+  Widget buildSurface(BuildContext context, Widget child) => KeepsPage(
+    entry: _ClosesFirst(this),
+    child: PopupContent(
+      child: _Box(key: _box, list: this, child: child),
+    ),
   );
 
   void _onOpened() {
@@ -225,6 +230,34 @@ class FloatingListState extends State<FloatingList> {
       ),
     ],
   );
+}
+
+/// Closes a [FloatingList] when somebody goes back. ui_core does that itself, but
+/// not if the list only says that nothing was found.
+class _ClosesFirst extends PopEntry<Object?> implements ValueListenable<bool> {
+  _ClosesFirst(this._list);
+
+  final FloatingListState _list;
+
+  /// Whether the page can go. Flutter only takes a closed list away in the next
+  /// frame, but an app can leave the page as soon as somebody chooses something.
+  @override
+  bool get value => !_list.isOpen;
+
+  @override
+  ValueListenable<bool> get canPopNotifier => this;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+
+  // Not at once: the page is still telling others that somebody goes back.
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) scheduleMicrotask(_list.close);
+  }
 }
 
 /// The input of a field with a [FloatingList]. This has to be in the

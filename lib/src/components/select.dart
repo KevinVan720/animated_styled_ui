@@ -259,7 +259,14 @@ class _StyledSelectState<T extends Object> extends State<StyledSelect<T>> {
                     },
                   ),
                 );
-                return CursorComesBack(isOpen: field.isOpen, child: box);
+                return CursorComesBack(
+                  isOpen: field.isOpen,
+                  child: SaysIfOpen(
+                    field.isOpen,
+                    toggle: field.toggle,
+                    child: box,
+                  ),
+                );
               },
             ),
             presentation: RawSelectPresentation.popover(

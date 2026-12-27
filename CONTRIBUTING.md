@@ -126,6 +126,12 @@ it can have. Then all of this is tested:
 - `design_test`: contrast, size of the targets, overflow, cursors, and what a
   screen reader gets. In light and dark, right to left, with large texts, and
   with other colors. These are the checks of `ui_core_test`.
+- `told_test`: a screen reader knows what has changed. If your component moves
+  something to another place without a `StyledContainer`, use the mixin
+  `SortedForReader`.
+- `keeps_page_test`: on Android, going back only closes what is open. A swipe back
+  starts with a press, so what a press beside it closes has to be in a
+  `KeepsPage`. An `InPopup` and a `FloatingList` already are.
 - `focus_in_view_test`, `focus_shows_test`: the tab key scrolls to it and away
   from it, and everybody sees where the focus is.
 - `colors_test`: its texts are easy to read on every color that somebody gives

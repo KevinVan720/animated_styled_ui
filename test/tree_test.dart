@@ -707,19 +707,21 @@ void main() {
       ),
     );
     expect(find.semantics.byLabel('Folders'), findsOne);
+    // A browser has a role for a tree.
+    final (expand, collapse) = kIsWeb ? ('', '') : (' Expand,', ' Collapse,');
     expect(read(tester).where((text) => !text.startsWith('Folders')), [
-      'Files, level 1, 1 of 3, button, open',
-      'Notes, level 2, 1 of 2, button, closed',
+      'Files,$collapse level 1, 1 of 3, button, open',
+      'Notes,$expand level 2, 1 of 2, button, closed',
       'Maps, level 2, 2 of 2, button, selected',
-      'Shared, level 1, 2 of 3, button, closed',
+      'Shared,$expand level 1, 2 of 3, button, closed',
       'Trash, level 1, 3 of 3, button',
     ]);
     // It is a tap, and what is in the branch is gone at once.
-    tester.semantics.tap(find.semantics.byLabel('Files'));
+    tester.semantics.tap(find.semantics.byLabel(RegExp('^Files')));
     await tester.pump();
     expect(taps, ['Files']);
     expect(read(tester), hasLength(4));
-    expect(find.semantics.byLabel('Notes'), findsNothing);
+    expect(find.semantics.byLabel(RegExp('^Notes')), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Notes'), findsNothing);
     handle.dispose();

@@ -139,7 +139,8 @@ class _Drag<T> {
 // This isn't RawReorderableList: that is a scroll view of its own. So nothing
 // can measure it, such as an IntrinsicHeight, and the page around it doesn't
 // scroll along with a finger.
-class _StyledReorderableListState<T> extends State<StyledReorderableList<T>> {
+class _StyledReorderableListState<T> extends State<StyledReorderableList<T>>
+    with Announcer {
   /// The items as the app has them, and as it should have them by now.
   List<_Entry<T>> _given = const [], _entries = const [];
 
@@ -246,8 +247,7 @@ class _StyledReorderableListState<T> extends State<StyledReorderableList<T>> {
         ..insert(to, entry);
     });
     widget.onReorder!(from, to);
-    announce(
-      context,
+    say(
       RawWidgetsLocalizations.of(context)
           .reorderableListMovedMessage(entry.label, to + 1, _entries.length),
     );
@@ -387,21 +387,23 @@ class _StyledReorderableListState<T> extends State<StyledReorderableList<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => _cursor.around(
-    cursor: SystemMouseCursors.grabbing,
-    child: MovingRows(
-      motion: _motion,
-      front: _front,
-      children: [
-        for (final (index, entry) in _shown.indexed)
-          _Item(
-            key: entry.key,
-            list: this,
-            entry: entry,
-            isFirst: index == 0,
-            isLast: index == _entries.length - 1,
-          ),
-      ],
+  Widget build(BuildContext context) => heard(
+    component: _cursor.around(
+      cursor: SystemMouseCursors.grabbing,
+      child: MovingRows(
+        motion: _motion,
+        front: _front,
+        children: [
+          for (final (index, entry) in _shown.indexed)
+            _Item(
+              key: entry.key,
+              list: this,
+              entry: entry,
+              isFirst: index == 0,
+              isLast: index == _entries.length - 1,
+            ),
+        ],
+      ),
     ),
   );
 }

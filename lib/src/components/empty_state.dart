@@ -5,6 +5,7 @@ import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/rendering.dart';
@@ -171,6 +172,7 @@ class EmptyPlace extends StatelessWidget {
             states: states,
             child: Semantics(
               header: true,
+              headingLevel: usualHeadingLevel,
               child: ChangingText(title, alignment: Alignment.topCenter),
             ),
           ),

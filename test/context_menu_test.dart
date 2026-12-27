@@ -1,6 +1,7 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/surface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,7 @@ void main() {
     Style? menuStyle,
     Style? itemStyle,
     String? semanticLabel,
+    String? regionLabel,
     bool mergeSemantics = false,
     Widget child = const Text('Lake'),
   }) => app(
@@ -53,6 +55,7 @@ void main() {
           menuStyle: menuStyle,
           itemStyle: itemStyle,
           semanticLabel: semanticLabel,
+          regionLabel: regionLabel,
           mergeSemantics: mergeSemantics,
           child: SizedBox(width: 200, height: 100, child: Center(child: child)),
         ),
@@ -339,7 +342,9 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     final log = <String>[];
-    await tester.pumpWidget(photo(log, semanticLabel: 'Photo'));
+    await tester.pumpWidget(
+      photo(log, semanticLabel: 'Photo', regionLabel: 'Photo'),
+    );
     expect(
       tester.heard(RegExp('^Photo')),
       isSemantics(label: 'Photo\nLake', hasLongPressAction: true),
@@ -366,6 +371,39 @@ void main() {
     expect(log, ['rename']);
     semantics.dispose();
   });
+
+  testWidgets(
+    'TalkBack goes to the buttons of a row right away',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      Widget row({String? regionLabel}) => photo(
+        const [],
+        semanticLabel: 'Actions',
+        regionLabel: regionLabel,
+        child: StyledListTile(
+          title: const Text('Lake'),
+          trailing: StyledIconButton(
+            icon: const StyledGlyph(RawGlyph.more),
+            semanticLabel: 'More',
+            onPressed: () {},
+          ),
+          onPressed: () {},
+        ),
+      );
+      await tester.pumpWidget(row());
+      SemanticsNode place() =>
+          find.semantics.byAction(SemanticsAction.longPress).evaluate().single;
+      // It doesn't stop at something without a name if there are buttons in it.
+      // An iPhone does.
+      final isNamed = defaultTargetPlatform != TargetPlatform.android;
+      expect(place().label, isNamed ? 'Actions' : isEmpty);
+      await tester.pumpWidget(row(regionLabel: 'Picture'));
+      expect(place().label, 'Picture');
+      semantics.dispose();
+    },
+    variant: TargetPlatformVariant.all(),
+    skip: kIsWeb,
+  );
 
   testWidgets('A field that a command shows has the focus at once', (
     tester,

@@ -7,6 +7,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/measurable.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/steady_button.dart';
 import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -249,10 +250,16 @@ class StyledBreadcrumb extends StatelessWidget {
         semanticLabel: label,
         expanded: isOpen,
         onPressed: toggle,
-        builder: (context, states, _) => _box(context, base, {
-          ...states,
-          if (isOpen) WidgetState.hovered,
-        }, const StyledGlyph(RawGlyph.more, size: _dots)),
+        builder: (context, states, _) => _box(
+          context,
+          base,
+          {...states, if (isOpen) WidgetState.hovered},
+          SaysIfOpen(
+            isOpen,
+            toggle: toggle,
+            child: const StyledGlyph(RawGlyph.more, size: _dots),
+          ),
+        ),
       ),
     );
   }

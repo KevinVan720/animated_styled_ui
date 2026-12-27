@@ -1,6 +1,7 @@
 import 'dart:math' show max, min;
 
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -102,7 +103,8 @@ class _LineData extends ContainerBoxParentData<RenderBox> {
 class _RenderLines extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _LineData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _LineData> {
+        RenderBoxContainerDefaultsMixin<RenderBox, _LineData>,
+        SortedForReader {
   _RenderLines(this._lines, this._rest);
 
   _Lines _lines;
@@ -273,11 +275,16 @@ class _RenderLines extends RenderBox
         TextDirection.rtl => Offset(size.width - child.size.width - dx, dy),
       };
     }
+    sortAfter(_rest.isMoving ? Offset.zero & size : null);
   }
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) =>
+      visitForReader(getChildrenAsList(), visitor);
 
   @override
   void paint(PaintingContext context, Offset offset) =>

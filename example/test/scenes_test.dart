@@ -70,6 +70,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Cloudy'));
     await wait(tester, 1000);
     expect(find.textContaining('Cloudy. The mark'), findsOne);
+    // It covers the shape there, but a screen reader still knows what is chosen.
+    expect(find.bySemanticsLabel('Cloudy'), findsOne);
   });
 
   testWidgets('The flower that somebody taps opens up in the middle', (

@@ -15,6 +15,7 @@ import 'package:animated_styled_ui/src/moving_list.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/popup.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/text_menu.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/typing.dart';
@@ -542,7 +543,8 @@ class _GroupTitle extends StatelessWidget {
         part: (theme) => theme.commandGroup,
         own: style,
       ),
-      child: Text(title),
+      // ui_core says that it is a title, but not its level.
+      child: Semantics(headingLevel: usualHeadingLevel, child: Text(title)),
     );
   }
 }

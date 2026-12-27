@@ -541,11 +541,15 @@ class ButtonBox extends StatelessWidget {
             look: inside,
             states: states,
             child: Hug(
-              child: SaidAs(
-                semanticLabel,
-                child: IconsLikeText(
-                  canGrow: kind != ButtonKind.icon,
-                  child: child!,
+              child: SaysIfOpen(
+                isOpen,
+                toggle: onPressed,
+                child: SaidAs(
+                  semanticLabel,
+                  child: IconsLikeText(
+                    canGrow: kind != ButtonKind.icon,
+                    child: child!,
+                  ),
                 ),
               ),
             ),

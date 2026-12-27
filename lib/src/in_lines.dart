@@ -4,6 +4,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -236,7 +237,8 @@ typedef _Box = (Size, Rect);
 class _RenderLines extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _LineParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _LineParentData> {
+        RenderBoxContainerDefaultsMixin<RenderBox, _LineParentData>,
+        SortedForReader {
   _RenderLines(this._rest);
 
   final Glide _rest;
@@ -493,6 +495,7 @@ class _RenderLines extends RenderBox
         ),
       };
     }
+    sortAfter(_rest.isMoving ? Offset.zero & size : null);
   }
 
   @override
@@ -506,6 +509,10 @@ class _RenderLines extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) =>
+      visitForReader(getChildrenAsList(), visitor);
 
   @override
   void paint(PaintingContext context, Offset offset) =>
