@@ -158,18 +158,25 @@ class _WorkspaceState extends State<_Workspace> {
     );
   }
 
-  /// Opens the command palette. A phone has no keyboard for its shortcut.
+  /// Opens the command palette. A phone has no keyboard for its shortcut, so
+  /// only a computer shows that beside the name.
   Widget get commandButton {
     final isNarrow = MediaQuery.widthOf(context) < 600;
+    final isOnPhone = switch (defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
+    final button = StyledIconButton(
+      icon: Icon(isNarrow ? LucideIcons.search : LucideIcons.command),
+      semanticLabel: words.commands,
+      showTooltip: isOnPhone,
+      onPressed: showCommands,
+    );
+    if (isOnPhone) return button;
     final shortcut = stintShortcut(context, LogicalKeyboardKey.keyK);
     return StyledTooltip(
       message: '${words.commands}  $shortcut',
-      child: StyledIconButton(
-        icon: Icon(isNarrow ? LucideIcons.search : LucideIcons.command),
-        semanticLabel: words.commands,
-        showTooltip: false,
-        onPressed: showCommands,
-      ),
+      child: button,
     );
   }
 

@@ -76,7 +76,7 @@ class StyledRefreshIndicator extends StatefulWidget {
 
 /// Knows whether a [StyledRefreshIndicator] loads something.
 class StyledRefreshIndicatorState extends State<StyledRefreshIndicator>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, Announcer {
   /// How far a finger has to pull.
   static const _way = 100.0;
 
@@ -119,7 +119,7 @@ class StyledRefreshIndicatorState extends State<StyledRefreshIndicator>
       _isArmed = false;
     });
     _goTo(1);
-    announce(context, words.refreshingMessage);
+    say(words.refreshingMessage);
     try {
       await onRefresh();
     } finally {
@@ -127,7 +127,7 @@ class StyledRefreshIndicatorState extends State<StyledRefreshIndicator>
       if (mounted) {
         setState(() => _isDone = true);
         _goTo(0);
-        announce(context, words.refreshedMessage);
+        say(words.refreshedMessage);
       }
     }
   }
@@ -320,39 +320,41 @@ class StyledRefreshIndicatorState extends State<StyledRefreshIndicator>
         ): () =>
             unawaited(refresh()),
     };
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      customSemanticsActions: actions,
-      child: RawWebSemanticsActions(
-        actions: actions,
-        before: true,
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: [
-            NotificationListener<OverscrollIndicatorNotification>(
-              onNotification: _onOverscroll,
-              child: NotificationListener<ScrollNotification>(
-                onNotification: _onScroll,
-                child: ScrollConfiguration(
-                  behavior: canRefresh
-                      ? _behaviorIn(context)
-                      : ScrollConfiguration.of(context),
-                  child: widget.child,
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: AnimatedBuilder(
-                    animation: _place,
-                    builder: _buildRing,
+    return heard(
+      component: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        customSemanticsActions: actions,
+        child: RawWebSemanticsActions(
+          actions: actions,
+          before: true,
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              NotificationListener<OverscrollIndicatorNotification>(
+                onNotification: _onOverscroll,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: ScrollConfiguration(
+                    behavior: canRefresh
+                        ? _behaviorIn(context)
+                        : ScrollConfiguration.of(context),
+                    child: widget.child,
                   ),
                 ),
               ),
-            ),
-          ],
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: AnimatedBuilder(
+                      animation: _place,
+                      builder: _buildRing,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

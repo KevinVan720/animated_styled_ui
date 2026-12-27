@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animated_styled_ui/src/above.dart';
 import 'package:animated_styled_ui/src/beside.dart';
 import 'package:animated_styled_ui/src/changing.dart';
@@ -10,6 +12,7 @@ import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/page.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/popup.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/spotlight.dart';
 import 'package:animated_styled_ui/src/surface.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -143,6 +146,9 @@ class _StyledTourState extends State<StyledTour>
   List<StyledTourStep> _steps = const [];
   bool _isClosing = false;
 
+  /// Whether there was another step before, since the card is there.
+  bool _hasMoved = false;
+
   /// The styles of the page, and the look of the card.
   late PageStyles _page;
   late Style _look;
@@ -182,7 +188,8 @@ class _StyledTourState extends State<StyledTour>
         if (_isClosing) return;
         _isClosing = true;
         _move(0, _look.hidden?.motion).whenComplete(_end).ignore();
-      case (final step?, _?):
+      case (final step?, final last?):
+        if (step != last) _hasMoved = true;
         _shown = step;
         _steps = widget.steps;
         if (_isClosing) _move(1);
@@ -202,6 +209,7 @@ class _StyledTourState extends State<StyledTour>
     setState(() {
       _shown = step;
       _steps = widget.steps;
+      _hasMoved = false;
     });
     _move(1);
   }
@@ -276,6 +284,9 @@ class _StyledTourState extends State<StyledTour>
     final words = RawWidgetsLocalizations.of(context);
     final direction = Directionality.of(context);
     final media = MediaQuery.of(context);
+    // RawTour announces every step, but not on Android. There, a screen reader
+    // reads what changes in the card.
+    final isLive = _hasMoved && !media.supportsAnnounce;
     return Spotlight(
       step: (tour.step, target),
       target: target,
@@ -304,7 +315,12 @@ class _StyledTourState extends State<StyledTour>
             open: _open,
             isScrollable: false,
             isPrimary: true,
-            title: _Title(title, style: widget.titleStyle, motion: motion),
+            title: _Title(
+              title,
+              isLive: isLive,
+              style: widget.titleStyle,
+              motion: motion,
+            ),
             closeButton: StyledIconButton(
               onPressed: tour.skip,
               semanticLabel: words.tourSkipButtonLabel,
@@ -312,8 +328,11 @@ class _StyledTourState extends State<StyledTour>
             ),
             child: Above(
               // The space below it goes away with it.
-              texts: _Fading(message, spaceBelow: 12, motion: motion),
-              buttons: _Buttons(tour, motion: motion),
+              texts: Semantics(
+                liveRegion: isLive,
+                child: _Fading(message, spaceBelow: 12, motion: motion),
+              ),
+              buttons: _Buttons(tour, isLive: isLive, motion: motion),
             ),
           ),
         ),
@@ -348,38 +367,77 @@ class _Fading extends StatelessWidget {
   );
 }
 
-class _Title extends StatelessWidget {
-  const _Title(this.title, {required this.style, required this.motion});
+class _Title extends StatefulWidget {
+  const _Title(
+    this.title, {
+    required this.isLive,
+    required this.style,
+    required this.motion,
+  });
 
   final String title;
+
+  /// Whether a screen reader says it when it changes.
+  final bool isLive;
   final Style? style;
   final StyleMotion? motion;
 
   @override
+  State<_Title> createState() => _TitleState();
+}
+
+class _TitleState extends State<_Title> {
+  /// Half of a second after the card has come, TalkBack goes to what is first on
+  /// the page. If the tour is only around a part of the page, this isn't in the
+  /// card. So this takes it there after that.
+  Timer? _cursor;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!isOnAndroid) return;
+    _cursor = Timer(const Duration(milliseconds: 700), () {
+      bringCursorTo(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    _cursor?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Semantics(
     header: true,
+    headingLevel: usualHeadingLevel,
+    liveRegion: widget.isLive,
+    onDidGainAccessibilityFocus: _cursor?.cancel,
     child: Part(
       look: lookOf(
         context,
         base: BaseLook.of(context),
         plain: Style(
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          motion: motion,
+          motion: widget.motion,
         ),
         kind: (theme) => theme.titles,
         part: (theme) => theme.tourTitle,
-        own: style,
+        own: widget.style,
       ),
-      child: _Fading(title, motion: motion),
+      child: _Fading(widget.title, motion: widget.motion),
     ),
   );
 }
 
 /// How far the tour is, and what comes next.
 class _Buttons extends StatefulWidget {
-  const _Buttons(this.tour, {required this.motion});
+  const _Buttons(this.tour, {required this.isLive, required this.motion});
 
   final RawTourDetails tour;
+
+  /// Whether a screen reader says the number of the step when it changes.
+  final bool isLive;
   final StyleMotion? motion;
 
   @override
@@ -409,7 +467,7 @@ class _ButtonsState extends State<_Buttons> {
 
   @override
   Widget build(BuildContext context) {
-    final _Buttons(:tour, :motion) = widget;
+    final _Buttons(:tour, :isLive, :motion) = widget;
     final words = RawWidgetsLocalizations.of(context);
     return Beside(
       texts: tour.count == 1
@@ -419,11 +477,14 @@ class _ButtonsState extends State<_Buttons> {
               order: tour.step,
               alignment: AlignmentDirectional.centerStart,
               motion: motion,
-              child: Text(
-                tour.stepLabel,
-                style: TextStyle(
-                  color: BaseLook.of(context).paleText,
-                  fontSize: 12,
+              child: Semantics(
+                liveRegion: isLive,
+                child: Text(
+                  tour.stepLabel,
+                  style: TextStyle(
+                    color: BaseLook.of(context).paleText,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ),

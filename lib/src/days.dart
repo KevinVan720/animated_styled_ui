@@ -7,6 +7,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/turning.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
@@ -459,6 +460,7 @@ class Days extends StatelessWidget {
         monthsBuilder: (context, all) => Semantics(
           // In a browser, this would be the header of the whole page.
           header: !kIsWeb,
+          headingLevel: kIsWeb ? null : usualHeadingLevel,
           liveRegion: true,
           child: SizedBox(
             width: widthOf(context, months: months),

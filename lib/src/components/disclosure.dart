@@ -172,7 +172,8 @@ class _StyledDisclosureState extends State<StyledDisclosure> {
         onExpansionChanged: widget.onExpansionChanged,
         enabled: enabled,
         heading: true,
-        headingLevel: widget.headingLevel ?? around?.headingLevel,
+        headingLevel:
+            widget.headingLevel ?? around?.headingLevel ?? usualHeadingLevel,
         // Elsewhere, this would be read like a second title.
         regionLabel: kIsWeb ? title : null,
         maintainState: true,
@@ -295,6 +296,9 @@ class _Title extends StatelessWidget {
         );
       },
     );
+    if (isOnAndroid) {
+      return SaysIfOpen(isOpen, toggle: onPressed, child: button);
+    }
     if (!isOnIPhone || onPressed == null) return button;
     return Semantics(
       hint: isOpen ? words.expandedIconTapHint : words.collapsedIconTapHint,

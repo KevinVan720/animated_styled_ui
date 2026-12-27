@@ -1,6 +1,9 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+import 'dart:ui' show Tristate;
+
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -18,6 +21,7 @@ void main() {
     TargetPlatform.android,
     TargetPlatform.iOS,
   });
+  final android = TargetPlatformVariant.only(TargetPlatform.android);
   final iPhone = TargetPlatformVariant.only(TargetPlatform.iOS);
   final computers = TargetPlatformVariant.desktop();
 
@@ -211,6 +215,222 @@ void main() {
     expect(tester.heard('Code'), isSemantics(isTextField: true));
     expect(find.text('Search'), findsNothing);
     expect(find.text('Code'), findsNothing);
+    semantics.dispose();
+  });
+
+  group('TalkBack', () {
+    /// Everything on the page, also if the cursor doesn't stop there.
+    Iterable<SemanticsData> all(WidgetTester tester) => find.semantics
+        .byPredicate((_) => true)
+        .evaluate()
+        .map((node) => node.getSemanticsData());
+
+    /// What it reads as soon as that is there or changes.
+    List<String> live(WidgetTester tester) => [
+      for (final data in all(tester))
+        if (data.flagsCollection.isLiveRegion) data.label,
+    ];
+
+    /// An app can't announce anything on Android.
+    void beSilent(WidgetTester tester) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    for (final name in [...components.keys, ...inFront.keys]) {
+      testWidgets('knows the titles, and what is open: $name', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await showComponent(tester, name, app);
+        for (final data in all(tester)) {
+          final SemanticsData(flagsCollection: flags, :label) = data;
+          // A title without a level is a text like any other. That is fine for
+          // the names of columns.
+          if (flags.isHeader && label.isNotEmpty && !name.endsWith('table')) {
+            expect(data.headingLevel, isPositive, reason: label);
+          }
+          // It only says whether something is open if it can change that. The
+          // items of a tree say it in their name, and in a field, the list just
+          // opens. The buttons of a menu bar come from ui_core.
+          if (flags.isEnabled == Tristate.isFalse) continue;
+          if (flags.isTextField || name == 'menu bar') continue;
+          final (action, word) = switch (flags.isExpanded) {
+            Tristate.isTrue => (SemanticsAction.collapse, 'Collapse'),
+            Tristate.isFalse => (SemanticsAction.expand, 'Expand'),
+            Tristate.none => (null, ''),
+          };
+          expect(
+            action == null || data.hasAction(action) || label.contains(word),
+            true,
+            reason: '$label: $action',
+          );
+        }
+        semantics.dispose();
+      }, variant: android);
+    }
+
+    testWidgets('opens and closes something', variant: android, (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(const StyledDisclosure(title: 'Costs', child: Text('Nothing.'))),
+      );
+      await act(tester, 'Costs', SemanticsAction.expand);
+      expect(names(tester), ['Costs', 'Nothing.']);
+      await act(tester, 'Costs', SemanticsAction.collapse);
+      expect(names(tester), ['Costs']);
+      await tester.pumpWidget(app(componentNamed('menu button')));
+      await act(tester, 'More', SemanticsAction.expand);
+      expect(names(tester), contains('Rename'));
+      semantics.dispose();
+    });
+
+    testWidgets('says where an item is now', variant: android, (tester) async {
+      beSilent(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          Keeper(
+            const ['Ada', 'Ben', 'Cleo'],
+            builder: (names, onChanged) => StyledReorderableList<String>(
+              items: names,
+              labelOf: (name) => name,
+              onReorder: (from, to) => onChanged(
+                [...names]
+                  ..removeAt(from)
+                  ..insert(to, names[from]),
+              ),
+              itemBuilder: (context, name, grip) => Text(name),
+            ),
+          ),
+        ),
+      );
+      tester.semantics.customAction(
+        find.semantics.byLabel('Ada'),
+        const CustomSemanticsAction(label: 'Move down'),
+      );
+      await tester.pump();
+      const message = 'Moved Ada to position 2 of 3';
+      expect(live(tester), [message]);
+      // The cursor doesn't stop there, and it is gone after a moment.
+      expect(
+        all(tester)
+            .singleWhere((data) => data.label == message)
+            .flagsCollection
+            .isAccessibilityFocusBlocked,
+        true,
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(live(tester), isEmpty);
+      await tester.pumpAndSettle();
+      expect(names(tester), ['Ben', 'Ada', 'Cleo']);
+      semantics.dispose();
+    });
+
+    testWidgets('says that a list is new', variant: android, (tester) async {
+      beSilent(tester);
+      final semantics = tester.ensureSemantics();
+      final done = Completer<void>();
+      await tester.pumpWidget(
+        app(
+          StyledRefreshIndicator(
+            onRefresh: () => done.future,
+            child: ListView(children: const [Text('Milk')]),
+          ),
+        ),
+      );
+      const refresh = CustomSemanticsAction(label: 'Refresh');
+      final id = CustomSemanticsAction.getIdentifier(refresh);
+      tester.semantics.customAction(
+        find.semantics.byPredicate(
+          (node) =>
+              node.getSemanticsData().customSemanticsActionIds?.contains(id) ??
+              false,
+        ),
+        refresh,
+      );
+      await tester.pump();
+      expect(live(tester), ['Refreshing']);
+      await tester.pump(const Duration(milliseconds: 500));
+      done.complete();
+      await tester.pump();
+      expect(live(tester), ['Refreshed']);
+      await tester.pump(const Duration(seconds: 1));
+      expect(live(tester), isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('reads each step of a tour', variant: android, (tester) async {
+      beSilent(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(app(componentNamed('tour')));
+      final cursor = cursorOf(tester);
+      await act(tester, 'Show me');
+      // It hears the first step because the cursor goes there.
+      expect(live(tester), isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(cursor, ['Your first trip']);
+      await act(tester, 'Next');
+      expect(live(tester), unorderedEquals(['All set', 'Step 2 of 2']));
+      expect(cursor, ['Your first trip']);
+      semantics.dispose();
+    });
+  });
+
+  for (final (name, variant, hasFound) in [
+    ('TalkBack has found it', android, true),
+    ('it is VoiceOver', iPhone, false),
+  ]) {
+    testWidgets('A tour does not move the cursor if $name', variant: variant, (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(app(componentNamed('tour')));
+      final cursor = cursorOf(tester);
+      await tester.tap(find.text('Show me'));
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      if (hasFound) {
+        tester.binding.performSemanticsAction(
+          SemanticsActionEvent(
+            type: SemanticsAction.didGainAccessibilityFocus,
+            viewId: tester.view.viewId,
+            nodeId: tester.heard('Your first trip').id,
+          ),
+        );
+      }
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(cursor, isEmpty);
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('An app says something itself where it can', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(supportsAnnounce: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final semantics = tester.ensureSemantics();
+    final list = GlobalKey<StyledRefreshIndicatorState>();
+    await tester.pumpWidget(
+      app(
+        StyledRefreshIndicator(
+          key: list,
+          onRefresh: () async {},
+          child: ListView(children: const [Text('Milk')]),
+        ),
+      ),
+    );
+    await list.currentState!.refresh();
+    await tester.pump();
+    expect(
+      tester.takeAnnouncements().map((announcement) => announcement.message),
+      ['Refreshing', 'Refreshed'],
+    );
+    expect(find.semantics.byLabel(RegExp('^Refresh')), findsNothing);
+    await tester.pumpAndSettle();
     semantics.dispose();
   });
 

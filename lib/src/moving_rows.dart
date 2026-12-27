@@ -2,6 +2,7 @@ import 'dart:math' show max;
 import 'dart:ui' show clampDouble, lerpDouble;
 
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -217,7 +218,8 @@ class _RowData extends ContainerBoxParentData<RenderBox> {
 class _RenderRows extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _RowData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _RowData> {
+        RenderBoxContainerDefaultsMixin<RenderBox, _RowData>,
+        SortedForReader {
   _RenderRows(
     this._clock,
     this._changes,
@@ -301,6 +303,7 @@ class _RenderRows extends RenderBox
     }
     _moves.removeWhere(done.contains);
     _checkFades();
+    sortAfter(_wayOfRows);
     markNeedsPaint();
     if (_moves.isEmpty) markNeedsSemanticsUpdate();
   }
@@ -410,6 +413,7 @@ class _RenderRows extends RenderBox
       data.offset = Offset(0, data.placeAt(now));
     }
     _checkFades();
+    sortAfter(_wayOfRows);
   }
 
   /// Whether some of them are translucent, so they need a layer.
@@ -487,5 +491,19 @@ class _RenderRows extends RenderBox
 
   @override
   void visitChildrenForSemantics(RenderObjectVisitor visitor) =>
-      _rows.forEach(visitor);
+      visitForReader(_rows, visitor);
+
+  /// Where some rows still move, or null if none of them does.
+  Rect? get _wayOfRows {
+    Rect? all;
+    for (final child in _rows) {
+      final _RowData(:offset, :shifts, :goal) = _dataOf(child);
+      if (shifts.isEmpty) continue;
+      final way = (offset & child.size).expandToInclude(
+        Offset(0, goal!) & child.size,
+      );
+      all = all?.expandToInclude(way) ?? way;
+    }
+    return all;
+  }
 }

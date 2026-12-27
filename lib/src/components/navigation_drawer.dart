@@ -8,6 +8,7 @@ import 'package:animated_styled_ui/src/navigation_looks.dart';
 import 'package:animated_styled_ui/src/numbers.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -263,7 +264,12 @@ class _Title extends StatelessWidget {
         part: (theme) => theme.sectionHeader,
         own: style,
       ),
-      child: Semantics(container: true, header: true, child: Text(title!)),
+      child: Semantics(
+        container: true,
+        header: true,
+        headingLevel: usualHeadingLevel,
+        child: Text(title!),
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math' show max, min;
 import 'dart:ui' show clampDouble, lerpDouble;
 
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
@@ -451,7 +452,8 @@ class _StripData extends ContainerBoxParentData<RenderBox> {
 class _RenderSwipeStrip extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _StripData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _StripData> {
+        RenderBoxContainerDefaultsMixin<RenderBox, _StripData>,
+        SortedForReader {
   _RenderSwipeStrip(this._swipe, this._isLeft);
 
   final Swipe _swipe;
@@ -530,6 +532,7 @@ class _RenderSwipeStrip extends RenderBox
       data.offset = Offset(_isLeft ? edge : width - edge - space, 0);
       edge += space;
     }
+    sortAfter(_swipe.openness < 1 ? Offset.zero & size : null);
   }
 
   @override
@@ -540,4 +543,8 @@ class _RenderSwipeStrip extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) =>
+      visitForReader(getChildrenAsList(), visitor);
 }

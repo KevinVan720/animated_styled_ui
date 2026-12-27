@@ -1,3 +1,28 @@
+## [0.1.0-beta.3] - 12/27/2026
+
+Tested on an Android phone:
+
+- **Fixed:** a swipe back only closes the menu, the list or the popover that is open.
+  Before, it often closed the page along with it, or left the app.
+- **Fixed:** the back button, or a swipe back on an iPhone, also closes a list in which
+  nothing was found. Before, the page went.
+
+And with TalkBack, the screen reader of Android:
+
+- It says whether something is open, and can open and close it: an accordion, a
+  select, a menu button and the branches of a tree.
+- Titles are headings for it, so that somebody can go from one to the next one.
+- It says when a list has loaded again, where an item is after somebody has moved it,
+  and what is in the next step of a tour. If the tour is only around a part of the
+  page, the cursor still goes to its card.
+- A `StyledContextMenu` around a row with buttons is no longer a stop of its own. If
+  you want one, give it a `regionLabel`. Before, that was the `semanticLabel`, which
+  is only the name of the menu now.
+- **Fixed for every screen reader:** what has moved is read where it is now, such as
+  the rows of a table after it has been sorted. Before, they were read in the old
+  order. In a browser, that stays as it is if one of them has the focus, because it
+  would lose that otherwise.
+
 ## [0.1.0-beta.2] - 12/26/2026
 
 Everything that an app needs: 101 components instead of 22, and an app, pages and

@@ -9,6 +9,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -117,7 +118,11 @@ class StyledListSection extends StatelessWidget {
                 part: (theme) => theme.sectionHeader,
                 own: headerStyle,
               ),
-              child: Semantics(header: true, child: ChangingText(text)),
+              child: Semantics(
+                header: true,
+                headingLevel: usualHeadingLevel,
+                child: ChangingText(text),
+              ),
             ),
           Part(
             key: const PartKey('rows'),

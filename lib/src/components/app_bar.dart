@@ -8,6 +8,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/scrolled_under.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/title_row.dart';
@@ -187,6 +188,7 @@ class _Bar extends StatelessWidget {
               title: Semantics(
                 container: title != null,
                 header: title != null,
+                headingLevel: title != null ? usualHeadingLevel : null,
                 namesRoute: title != null && !_isApple ? true : null,
                 label: title,
                 excludeSemantics: true,

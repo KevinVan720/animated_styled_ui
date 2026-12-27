@@ -50,28 +50,23 @@ class _LookPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 14,
       children: [
-        Semantics(
-          container: true,
-          label: words.look,
-          explicitChildNodes: true,
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final look in Look.all)
-                StyledTheme(
-                  data: _themeOf(settings, isDark: isDark, look: look),
-                  inherit: false,
-                  child: StyledToggle(
-                    selected: look == current,
-                    onChanged: (_) => settings.update(
-                      () => settings.preset = look.name.toLowerCase(),
-                    ),
-                    child: Text(words.lookName(look)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final look in Look.all)
+              StyledTheme(
+                data: _themeOf(settings, isDark: isDark, look: look),
+                inherit: false,
+                child: StyledToggle(
+                  selected: look == current,
+                  onChanged: (_) => settings.update(
+                    () => settings.preset = look.name.toLowerCase(),
                   ),
+                  child: Text(words.lookName(look)),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
         StyledRadioGroup.custom(
           value: settings.palette?.id,

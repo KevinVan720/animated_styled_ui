@@ -409,11 +409,11 @@ class _StyledTreeState<T extends Object> extends State<StyledTree<T>>
           semanticLabel: widget.semanticLabel,
           labelOf: (line) => [
             widget.labelOf(line.item),
-            // On a computer, Flutter leaves out the hint, and VoiceOver on an
-            // iPhone doesn't know what is open.
+            // On a computer, Flutter leaves out the hint. VoiceOver on an
+            // iPhone doesn't know what is open, and TalkBack doesn't say it.
             if (isComputerApp)
               words.treeLevelHint(line.depth + 1, line.index + 1, line.count),
-            if (isOnIPhone && line.isBranch)
+            if ((isOnIPhone || isOnAndroid) && line.isBranch)
               line.inside == null
                   ? words.collapsedIconTapHint
                   : words.expandedIconTapHint,

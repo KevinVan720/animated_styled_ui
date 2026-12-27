@@ -52,20 +52,22 @@ class _MoodSceneState extends State<MoodScene> {
     child: StyledSegmentedButton(
       options: {
         for (final mood in _Mood.values)
-          mood: SizedBox(
-            height: 48,
-            child: Center(
-              child: StyledContainer(
-                style: Style(
-                  width: mood.size.width * 22,
-                  height: mood.size.height * 22,
-                  shape: mood.shape,
-                  color: DefaultTextStyle.of(context).style.color!
-                      .withValues(alpha: 0.35),
-                  // The mark is on top of it then.
-                  opacity: mood == _mood ? 0 : 1,
+          mood: Semantics(
+            label: mood.label,
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                child: StyledContainer(
+                  style: Style(
+                    width: mood.size.width * 22,
+                    height: mood.size.height * 22,
+                    shape: mood.shape,
+                    color: DefaultTextStyle.of(context).style.color!
+                        .withValues(alpha: 0.35),
+                    // The mark is on top of it then.
+                    opacity: mood == _mood ? 0 : 1,
+                  ),
                 ),
-                child: Semantics(label: mood.label),
               ),
             ),
           ),

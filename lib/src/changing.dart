@@ -380,6 +380,12 @@ class _RenderPlace extends RenderBox
     );
   }
 
+  /// For a screen reader, it would cover what is around it, too, and come
+  /// before or after that in the wrong order.
+  @override
+  Rect? describeApproximatePaintClip(RenderObject child) =>
+      _rest.isMoving ? Offset.zero & size : null;
+
   @override
   void dispose() {
     _clip.layer = null;
