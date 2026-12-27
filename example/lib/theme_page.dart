@@ -144,16 +144,11 @@ class ThemePage extends StatelessWidget {
               'That is all',
               children: [
                 const Text('The whole app looks like this now:'),
-                StyledContainer(
-                  style: Style(
+                StyledCard(
+                  style: const Style(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    color: DefaultTextStyle.of(context).style.color!
-                        .withValues(alpha: 0.06),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(theme.cornerRadius!),
-                    ),
-                    textStyle: const TextStyle(
+                    padding: EdgeInsets.all(16),
+                    textStyle: TextStyle(
                       fontFamily: 'monospace',
                       fontFamilyFallback: ['Menlo', 'Courier'],
                       fontSize: 13,

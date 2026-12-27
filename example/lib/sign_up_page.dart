@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import 'section.dart';
+import 'submit_button.dart';
 
 /// A form that shows what is missing.
 class SignUpPage extends StatefulWidget {
@@ -17,7 +18,10 @@ class _SignUpPageState extends State<SignUpPage> {
   final _form = GlobalKey<RawFormState>();
   // With these, the form can go to something that isn't a text field.
   final _country = FocusNode(), _terms = FocusNode();
-  bool _isHidden = true, _isSending = false;
+  bool _isHidden = true;
+  Sending _sending = Sending.not;
+
+  bool get _isSending => _sending != Sending.not;
 
   @override
   void dispose() {
@@ -27,10 +31,13 @@ class _SignUpPageState extends State<SignUpPage> {
   }
 
   Future<void> _send() async {
-    setState(() => _isSending = true);
+    setState(() => _sending = Sending.underWay);
     await Future<void>.delayed(const Duration(seconds: 2));
     if (!mounted) return;
-    setState(() => _isSending = false);
+    setState(() => _sending = Sending.done);
+    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    if (!mounted) return;
+    setState(() => _sending = Sending.not);
     _form.currentState!.reset();
     showStyledToast(
       context: context,
@@ -126,22 +133,10 @@ class _SignUpPageState extends State<SignUpPage> {
                   ),
                 ),
               ),
-              Builder(
-                builder: (context) => StyledButton(
-                  onPressed: _isSending
-                      ? null
-                      : () => _form.currentState!.submit(),
-                  child: Text(_isSending ? 'One moment …' : 'Sign up'),
-                ),
-              ),
-              // It is always there, so that nothing moves when it appears.
-              StyledContainer(
-                hidden: !_isSending,
-                style: const Style(hidden: Style(opacity: 0)),
-                child: const StyledProgressBar(
-                  value: null,
-                  semanticLabel: 'Sending',
-                ),
+              SubmitButton(
+                text: 'Sign up',
+                sending: _sending,
+                onPressed: () => _form.currentState!.submit(),
               ),
             ],
           ),

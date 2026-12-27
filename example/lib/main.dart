@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'components_page.dart';
 import 'looks/looks.dart';
 import 'player_page.dart';
+import 'shapes.dart';
+import 'shapes_page.dart';
 import 'sign_up_page.dart';
 import 'theme_page.dart';
 
@@ -19,7 +21,7 @@ class ExampleApp extends StatefulWidget {
 }
 
 class _ExampleAppState extends State<ExampleApp> {
-  String _look = 'Round';
+  String _look = 'Bloom';
 
   /// Null means that it is like the rest of the device.
   Brightness? _brightness;
@@ -91,6 +93,10 @@ class _HomePageState extends State<HomePage> {
     final isDark = StyledTheme.of(context).pageColor!.computeLuminance() < 0.3;
     final pages = {
       const StyledDestination(
+        label: 'Shapes',
+        icon: Icon(Icons.interests_outlined),
+      ): const ShapesPage(),
+      const StyledDestination(
         label: 'Components',
         icon: Icon(Icons.widgets_outlined),
       ): const ComponentsPage(),
@@ -135,7 +141,14 @@ class _HomePageState extends State<HomePage> {
               destinations: pages.keys.toList(),
               selectedIndex: _page,
               onDestinationSelected: (page) => setState(() => _page = page),
-              body: IndexedStack(index: _page, children: pages.values.toList()),
+              body: IndexedStack(
+                index: _page,
+                children: [
+                  for (final (index, page) in pages.values.indexed)
+                    // What nobody sees doesn't have to move.
+                    TickerMode(enabled: index == _page, child: page),
+                ],
+              ),
             ),
           ),
         ),
@@ -190,6 +203,10 @@ class _LookBar extends StatelessWidget {
           value: isDark,
           onChanged: onDarkChanged,
           semanticLabel: 'Dark',
+          thumbStyle: Style(
+            shape: sun(22),
+            selected: Style(shape: moon),
+          ),
         ),
       ),
     ],

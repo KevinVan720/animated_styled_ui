@@ -12,8 +12,10 @@ topics:
 screenshots:
   - description: Stint, a team planner, on a computer and on a phone. All of it moves from one look to the next.
     path: screenshots/demo.webp
-  - description: A music player in six looks that only differ in their theme.
+  - description: A music player in seven looks that only differ in their theme.
     path: screenshots/looks.webp
+  - description: Any shape can turn into any other one. All of this is in the example app.
+    path: screenshots/shapes.webp
 
 environment:
   sdk: ">=3.13.0 <4.0.0"

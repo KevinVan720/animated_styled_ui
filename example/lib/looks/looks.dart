@@ -1,6 +1,7 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'bloom.dart';
 import 'cut.dart';
 import 'print.dart';
 import 'shades.dart';
@@ -46,6 +47,12 @@ class Look {
       color: Color(0xFF4F46E5),
       darkColor: Color(0xFF818CF8),
       themeOf: _round,
+    ),
+    Look(
+      'Bloom',
+      color: Color(0xFFBE185D),
+      darkColor: Color(0xFFF9A8D4),
+      themeOf: bloom,
     ),
     Look(
       'Soft',

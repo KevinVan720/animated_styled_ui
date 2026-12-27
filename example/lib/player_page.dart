@@ -2,11 +2,13 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import 'cover.dart';
+import 'heart_icon.dart';
+import 'play_pause.dart';
 import 'section.dart';
+import 'shapes.dart';
 
-typedef _Song = ({String title, String artist, int seconds, Style cover});
-
-/// Plays songs that nobody can hear.
+/// Plays songs that nobody can hear, but everybody can see.
 class PlayerPage extends StatefulWidget {
   const PlayerPage({super.key});
 
@@ -16,55 +18,6 @@ class PlayerPage extends StatefulWidget {
 
 class _PlayerPageState extends State<PlayerPage>
     with SingleTickerProviderStateMixin {
-  static const _songs = <_Song>[
-    (
-      title: 'Morning Tide',
-      artist: 'The Paper Boats',
-      seconds: 194,
-      cover: Style(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFDE68A), Color(0xFFFB7185), Color(0xFF4338CA)],
-        ),
-        shape: CircleBorder(),
-      ),
-    ),
-    (
-      title: 'Glass Garden',
-      artist: 'Mina Vale',
-      seconds: 221,
-      cover: Style(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF6EE7B7), Color(0xFF0E7490)],
-        ),
-        shape: StarShapeBorder(
-          corners: 6,
-          insetFraction: 0.3,
-          cornerRadius: 40,
-          insetRadius: 40,
-        ),
-      ),
-    ),
-    (
-      title: 'Night Train',
-      artist: 'Copper & Co.',
-      seconds: 176,
-      cover: Style(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color(0xFF312E81), Color(0xFFBE185D), Color(0xFFF59E0B)],
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(36)),
-        ),
-      ),
-    ),
-  ];
-
   late final _position = AnimationController(vsync: this, value: 0.35)
     ..addStatusListener((status) {
       if (status.isCompleted) _isRepeating ? _goTo(_index) : _goTo(_index + 1);
@@ -74,7 +27,7 @@ class _PlayerPageState extends State<PlayerPage>
   final _favorites = {1};
   double _volume = 0.7;
 
-  _Song get _song => _songs[_index];
+  Song get _song => songs[_index];
 
   @override
   void dispose() {
@@ -89,9 +42,24 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   void _goTo(int index) {
-    setState(() => _index = index % _songs.length);
+    setState(() => _index = index % songs.length);
     _position.value = 0;
     _play(_isPlaying);
+  }
+
+  /// The line of the position is as thick as all sliders in this look. It has
+  /// waves that run along while a song plays, and gets straight when it stops.
+  Style get _wave {
+    final line = StyledTheme.of(context).slider?.height ?? 4;
+    return Style(
+      height: line + 10,
+      shape: Wave(
+        line: line,
+        length: 16 + 3 * line,
+        swing: _isPlaying ? 1 : 0,
+        shift: _position.value * _song.seconds * 0.6,
+      ),
+    );
   }
 
   static String _time(double seconds) =>
@@ -107,19 +75,7 @@ class _PlayerPageState extends State<PlayerPage>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 20,
           children: [
-            // The next cover grows out of this one.
-            Center(
-              child: StyledContainer(
-                style: const Style(
-                  width: 220,
-                  height: 220,
-                  motion: StyleMotion.spring(
-                    duration: Duration(milliseconds: 600),
-                    bounce: 0.25,
-                  ),
-                ).merge(_song.cover).merge(Style(scale: _isPlaying ? 1 : 0.86)),
-              ),
-            ),
+            Cover(song: _song, isPlaying: _isPlaying),
             Row(
               children: [
                 Expanded(
@@ -139,7 +95,11 @@ class _PlayerPageState extends State<PlayerPage>
                         : _favorites.remove(_index);
                   }),
                   semanticLabel: 'Favorite',
-                  child: const Icon(Icons.favorite_border),
+                  child: HeartIcon(
+                    // The heart of the next song has been full before.
+                    key: ValueKey(_index),
+                    isFull: _favorites.contains(_index),
+                  ),
                 ),
               ],
             ),
@@ -155,6 +115,8 @@ class _PlayerPageState extends State<PlayerPage>
                     semanticLabel: 'Position',
                     semanticFormatterCallback: (value) =>
                         _time(value * _song.seconds),
+                    style: _wave,
+                    fillStyle: _wave,
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -187,10 +149,7 @@ class _PlayerPageState extends State<PlayerPage>
                   onPressed: () => _play(!_isPlaying),
                   semanticLabel: _isPlaying ? 'Pause' : 'Play',
                   style: const Style(minHeight: 60, minWidth: 76),
-                  child: Icon(
-                    _isPlaying ? Icons.pause : Icons.play_arrow,
-                    size: 30,
-                  ),
+                  child: PlayPause(isPlaying: _isPlaying, size: 32),
                 ),
                 StyledButton.secondary(
                   onPressed: () => _goTo(_index + 1),
@@ -240,15 +199,16 @@ class _PlayerPageState extends State<PlayerPage>
         spacing: 10,
         children: [
           const Heading('All songs'),
-          for (final (index, song) in _songs.indexed)
+          for (final (index, song) in songs.indexed)
             StyledToggle(
               selected: index == _index,
               onChanged: (_) => Navigator.pop(context, index),
               child: Row(
                 spacing: 12,
                 children: [
-                  StyledContainer(
-                    style: const Style(width: 40, height: 40).merge(song.cover),
+                  SmallCover(
+                    song: song,
+                    isPlaying: _isPlaying && index == _index,
                   ),
                   Expanded(
                     child: Text(

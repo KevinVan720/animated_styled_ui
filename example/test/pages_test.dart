@@ -23,7 +23,7 @@ void main() {
 
   /// Opens a page with the bar of a phone, or at the side of a window.
   Future<void> goTo(WidgetTester tester, String page) async {
-    await tester.tap(find.bySemanticsLabel(RegExp('^$page\\nTab . of 4\$')));
+    await tester.tap(find.bySemanticsLabel(RegExp('^$page\\nTab . of 5\$')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
@@ -36,13 +36,20 @@ void main() {
     testWidgets('Every page works in every look, $size', (tester) async {
       await open(tester, size, textScale: textScale);
       final names = [for (final look in Look.all) look.name, 'Yours'];
+      await goTo(tester, 'Components');
       for (final group in gallery.keys) {
         await tester.ensureVisible(find.text(group));
         await tester.tap(find.text(group));
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull, reason: group);
       }
-      for (final page in ['Components', 'Sign up', 'Player', 'Theme']) {
+      for (final page in [
+        'Components',
+        'Sign up',
+        'Player',
+        'Theme',
+        'Shapes',
+      ]) {
         await goTo(tester, page);
         for (final name in names) {
           await tester.ensureVisible(find.text(name));
@@ -83,10 +90,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(send);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('One moment …'), findsOne);
-    await tester.pump(const Duration(seconds: 2));
+    expect(find.bySemanticsLabel('Sending'), findsOne);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel('Sent'), findsOne);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Welcome!'), findsOne);
+    expect(send, findsOne);
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Welcome!'), findsNothing);

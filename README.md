@@ -5,7 +5,7 @@ lists, tables, dialogs, charts and everything else that an app needs. All of it 
 once, and only waits for your styles. One color is enough, and whatever you change, it
 moves there smoothly.
 
-<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/demo.webp" width="840" alt="Stint, a planner for a team, on a computer and on a phone. Every few seconds, everything on both turns into another look: from plain black and white to indigo, violet gradients, thick black lines, green paper, and lines drawn by hand.">
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/demo.webp" width="840" alt="Stint, a planner for a team, on a computer and on a phone. Every few seconds, everything on both turns into another look: from plain black and white to pink, violet gradients, thick black lines, lines drawn by hand, and green paper.">
 
 [Example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example) ·
 [Stint, a whole app](https://github.com/KevinVan720/animated_styled_ui/tree/main/stint) ·
@@ -147,13 +147,14 @@ yours.
 
 ### A look to start from
 
-Here is one page in six looks. Nothing else about it is different:
+Here is one page in seven looks, and the third one again in the dark. Only the theme is
+different:
 
-<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/looks.webp" width="760" alt="A music player in six looks: plain black and white, indigo, soft with violet gradients, printed with thick black lines, cut out of green paper, and drawn by hand.">
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/looks.webp" width="840" alt="A music player in seven looks: plain black and white, indigo, pink with round buttons, soft with violet gradients, printed with thick black lines, cut out of green paper, and drawn by hand. The covers of its songs are a flower, a square, a moon and a heart.">
 
 They are in the [example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example/lib/looks),
-as code to copy: Plain, Round, Soft, Print, Cut and Sketch. Each of them works in any
-color, in the light and in the dark. A theme can also be saved, with `toJson` and
+as code to copy: Plain, Round, Bloom, Soft, Print, Cut and Sketch. Each of them works in
+any color, in the light and in the dark. A theme can also be saved, with `toJson` and
 `StyledThemeData.fromJson`.
 
 ### What you don't have to think about
@@ -213,6 +214,34 @@ showStyledDialog(
 
 If somebody has asked their device for less motion, all of this only fades, thumbs are
 at their new place at once, and nothing bounces.
+
+### Shapes
+
+Any shape can turn into any other one, even if it is still on the way to a third one:
+
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/shapes.webp" width="840" alt="A page of small scenes in motion. A sun turns into a cloud, a raindrop, a bolt and a moon. A button opens into a menu, three dots become a message, and flowers unfold into cards. A box that shows that something loads goes through one shape after another.">
+
+All of this is in the [example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example/lib/scenes),
+as code to copy. The shapes come from [morphable_shape](https://pub.dev/packages/morphable_shape),
+and you can also make your own. In a `StyledContainer`, keyframes go through several of
+them: over time, while somebody scrolls, or when something happens.
+
+```dart
+const StyledContainer(
+  style: Style(width: 48, height: 48, color: Color(0xFFBE185D)),
+  animations: [
+    Keyframes(
+      [
+        Style(shape: CircleBorder()),
+        Style(shape: StarShapeBorder(corners: 8, insetFraction: 0.25)),
+        Style(shape: PolygonShapeBorder(sides: 6), turns: 0.5),
+        Style(shape: CircleBorder(), turns: 1),
+      ],
+      timeline: StyleTimeline.repeat(Duration(seconds: 4)),
+    ),
+  ],
+)
+```
 
 ### Your own drawings
 

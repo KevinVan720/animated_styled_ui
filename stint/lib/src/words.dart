@@ -16,6 +16,7 @@ extension _Words on StintWords {
   String lookName(Look look) => switch (look.name) {
     'Plain' => _of('Plain', 'بسيط', '朴素', 'Sencillo'),
     'Round' => _of('Round', 'مستدير', '圆润', 'Redondo'),
+    'Bloom' => _of('Bloom', 'مزهر', '绽放', 'Florido'),
     'Soft' => _of('Soft', 'ناعم', '柔和', 'Suave'),
     'Print' => _of('Print', 'مطبوع', '印刷', 'Impreso'),
     'Cut' => _of('Cut', 'مقصوص', '剪裁', 'Recortado'),
