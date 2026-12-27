@@ -11,50 +11,81 @@ on:
 permissions:
   contents: read
 
+# Another commit in a pull request stops the checks of the one before.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: Flutter ${{ matrix.name }}
+  package:
+    name: Package, example and Stint
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Keep this in sync with the environment in pubspec.yaml.
-          - name: oldest
-            channel: stable
-            version: 3.47.0
-          - name: stable
-            channel: stable
-            version: any
-          - name: beta
-            channel: beta
-            version: any
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          channel: ${{ matrix.channel }}
-          flutter-version: ${{ matrix.version }}
+          channel: stable
       - run: flutter pub get
-      # The formatter changes between versions of Dart.
+      - run: flutter pub get
+        working-directory: stint
       - name: Check the format
-        if: matrix.name == 'stable'
         run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
       - run: flutter test
+        working-directory: example
+      - run: flutter test
+        working-directory: stint
+      - name: Check that it can be published
+        run: dart pub publish --dry-run --ignore-warnings
+
+  test:
+    name: Flutter ${{ matrix.flutter }}, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: [oldest, stable, beta]
+        part: [1, 2, 3]
+        include:
+          # Keep this in sync with the environment in pubspec.yaml.
+          - flutter: oldest
+            version: 3.47.0
+          - flutter: beta
+            channel: beta
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ matrix.channel || 'stable' }}
+          flutter-version: ${{ matrix.version || 'any' }}
+      - run: flutter pub get
+      - run: flutter analyze lib test
+        if: matrix.part == 1
+      - run: flutter test --total-shards 3 --shard-index $((${{ matrix.part }} - 1))
       - name: Keep the pictures that are different
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: pictures-${{ matrix.name }}
+          name: pictures-${{ matrix.flutter }}-${{ matrix.part }}
           path: test/failures
           if-no-files-found: ignore
-      - run: flutter test
-        working-directory: example
-      # Those tests that need files are left out.
-      - name: Test in a browser
-        if: matrix.name == 'stable'
-        run: flutter test --platform chrome $(grep -L "TestOn('vm')" test/*_test.dart)
-      - name: Check that it can be published
-        if: matrix.name == 'stable'
-        run: dart pub publish --dry-run --ignore-warnings
+
+  browser:
+    name: Browser, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      # Those tests that need files are left out. Each part has its own ones,
+      # because a browser needs most of the time to load them.
+      - run: >
+          flutter test --platform chrome
+          $(grep -L "TestOn('vm')" test/*_test.dart
+          | awk 'NR % 3 == ${{ matrix.part }} - 1')

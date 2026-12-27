@@ -1,0 +1,33 @@
+name: stint_styled
+description: The Stint team planner, built with animated_styled_ui.
+publish_to: none
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  animated_styled_ui:
+    path: ../
+  # Only for its looks.
+  animated_styled_ui_example:
+    path: ../example
+  lucide_icons_flutter: ">=3.1.25 <5.0.0"
+  # For a list with something open beside it.
+  ui_core: ^3.14.0
+  # The team, its tasks and all words. Every Stint app has the same.
+  stint_core:
+    git:
+      url: https://github.com/wenkaifan0720/flutter_design_systems.git
+      path: site/study/stint_core
+      ref: cf6dc9ee89a721891efb3b533d1fccaf907faa42
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
