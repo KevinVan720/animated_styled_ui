@@ -547,15 +547,11 @@ class ButtonBox extends StatelessWidget {
             states = states.difference(const {WidgetState.pressed});
           }
           final inside = lookInside(look(states));
-          Widget content = SaysIfOpen(
-            isOpen,
-            toggle: onPressed,
-            child: SaidAs(
-              semanticLabel,
-              child: IconsLikeText(
-                canGrow: kind != ButtonKind.icon,
-                child: child!,
-              ),
+          Widget content = SaidAs(
+            semanticLabel,
+            child: IconsLikeText(
+              canGrow: kind != ButtonKind.icon,
+              child: child!,
             ),
           );
           if (growth case final growth?) {

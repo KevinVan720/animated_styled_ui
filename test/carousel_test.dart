@@ -391,6 +391,22 @@ void main() {
     });
   }
 
+  testWidgets('In a loop, the page stays if others come or go', (tester) async {
+    final controller = RawCarouselController(initialPage: 1);
+    addTearDown(controller.dispose);
+    for (final itemCount in [5, 3, 4, 2, 5]) {
+      await tester.pumpWidget(
+        show(itemCount: itemCount, loop: true, controller: controller),
+      );
+      // Also in the first frame, and in the one after that.
+      for (var i = 0; i < 3; i++) {
+        expectRoom('Studio');
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+    }
+  });
+
   group('While a finger moves the pages,', () {
     late RawCarouselController controller;
     setUp(() => controller = RawCarouselController());

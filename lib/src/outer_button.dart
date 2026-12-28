@@ -1,4 +1,3 @@
-import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/row_actions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -82,11 +81,7 @@ class _OuterButtonState extends State<OuterButton> {
     builder: (context, states, _) => _Target(
       // This is called before the button knows that somebody presses it.
       onDown: ({required isOnControl}) => _isElsewhere = isOnControl,
-      child: SaysIfOpen(
-        widget.isOpen,
-        toggle: widget.onPressed,
-        child: RowActionsHere(child: widget.builder(context, _seen(states))),
-      ),
+      child: RowActionsHere(child: widget.builder(context, _seen(states))),
     ),
   );
 }

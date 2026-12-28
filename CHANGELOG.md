@@ -26,6 +26,9 @@
     again.
   - If an app only takes days from long ago, a typed year of two digits is one of those,
     too. So 27 can be 1727.
+  - If an app changes the commands of a palette that is open, the enter key still does
+    the same one. Before, it was the first one again.
+  - A carousel that loops stays at its page if other pages come or go.
 - This works with ui_core 3.18, which has many fixes of its own.
 
 ## [1.0.0] - 12/27/2026

@@ -246,14 +246,7 @@ class StyledCommandPalette extends StatefulWidget {
 typedef _Row = ({StyledCommand command, GlobalKey key});
 
 class _StyledCommandPaletteState extends State<StyledCommandPalette> {
-  /// What somebody types, and what ui_core looks for. These are only different
-  /// for a moment in [_startAgain].
   final _text = TextEditingController();
-  final _search = TextEditingController();
-
-  /// The command that the enter key does.
-  GlobalKey? _active;
-
   final _list = GlobalKey<MovingListState>();
   final _empty = GlobalKey();
 
@@ -280,44 +273,18 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
     if (!listEquals(before, _rows.keys.toList())) {
       _list.currentState?.remember();
     }
-    _checkActive();
   }
 
   @override
   void dispose() {
     _text.dispose();
-    _search.dispose();
     super.dispose();
-  }
-
-  /// If there are other commands now, the enter key could do another one than
-  /// before, or none at all: ui_core only knows the number of the active one.
-  void _checkActive() {
-    final before = _active;
-    // If somebody has scrolled it away, nobody can know.
-    if (before != null && before.currentContext == null) return;
-    _active = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final now = _active;
-      if (mounted && (now == null || before != null && now != before)) {
-        _startAgain();
-      }
-    });
-  }
-
-  /// Makes the first command the active one, as a new text does.
-  void _startAgain() {
-    _list.currentState?.remember(toTop: true);
-    _search
-      ..text = '$_query '
-      ..text = _query;
   }
 
   void _onText() {
     if (_text.text == _query) return;
     _query = _text.text;
     _list.currentState?.remember(toTop: true);
-    _search.text = _query;
   }
 
   List<RawCommand> _toRaw() {
@@ -364,7 +331,7 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
     child: OwnPlaces(
       child: RawCommandPalette(
         commands: _commands,
-        controller: _search,
+        controller: _text,
         autofocus: widget.autofocus,
         maxHeight: double.infinity,
         semanticLabel: widget.semanticLabel,
@@ -385,9 +352,6 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
         ),
         itemBuilder: (context, raw, states) {
           final (:command, :key) = raw.data! as _Row;
-          if (raw.enabled && states.contains(WidgetState.focused)) {
-            _active = key;
-          }
           return MovingListRow(
             key: key,
             child: _CommandRow(

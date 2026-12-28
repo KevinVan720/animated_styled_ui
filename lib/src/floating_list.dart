@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/around_popup.dart';
 import 'package:animated_styled_ui/src/arrow.dart';
 import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/components/progress_ring.dart';
@@ -155,6 +156,30 @@ class FloatingListState extends State<FloatingList> {
     child: _Box(key: _box, list: this, child: child),
   );
 
+  /// Ends that this hears of the presses in a popup around the field.
+  VoidCallback? _stopListening;
+
+  @override
+  void initState() {
+    super.initState();
+    _stopListening = InPopup.listen(context, _onPressInPopup);
+  }
+
+  /// With a press beside it in there, ui_core closes the list of mentions, but
+  /// it would come back with the next build.
+  void _onPressInPopup(PointerDownEvent press) {
+    if (_box.currentState?._atWord == null) return;
+    final hits = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(hits, press.position, press.viewId);
+    final isOnField = hits.path.any(
+      (hit) => switch (hit.target) {
+        RenderTapRegion(:final groupId) => groupId == EditableText,
+        _ => false,
+      },
+    );
+    if (!isOnField) close();
+  }
+
   void _onOpened() {
     if (!mounted) return;
     if (!_portal.isShowing) _portal.show();
@@ -184,6 +209,7 @@ class FloatingListState extends State<FloatingList> {
 
   @override
   void dispose() {
+    _stopListening?.call();
     _isShown.dispose();
     super.dispose();
   }

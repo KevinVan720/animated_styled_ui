@@ -711,13 +711,14 @@ void main() {
       ];
       for (final (before, last, after, active_) in [
         // There are fewer.
-        ([a, b, c, d], 'Delta', [a, b], 'Alpha'),
-        ([a, b, c, d], 'Beta', [a, c, d], 'Alpha'),
+        ([a, b, c, d], 'Delta', [a, b], 'Beta'),
+        ([a, b, c, d], 'Beta', [a, c, d], 'Gamma'),
         ([a, b, c, d], 'Delta', [off, d], 'Delta'),
         // It is still there, but not at the same place.
-        ([a, b, c], 'Beta', [c, a, b], 'Gamma'),
+        ([a, b, c], 'Beta', [c, a, b], 'Beta'),
         // It can't be used any more.
-        ([a, b, c], 'Beta', [a, off, c], 'Alpha'),
+        ([a, b, c], 'Beta', [a, off, c], 'Gamma'),
+        ([a, b], 'Beta', [a, off], 'Alpha'),
         // It is the same one.
         ([a, b, c], 'Beta', [a, b, c, d], 'Beta'),
         ([a, b, c], 'Beta', [a, b], 'Beta'),
@@ -739,23 +740,48 @@ void main() {
       }
     });
 
-    testWidgets('it goes to the first one smoothly', (tester) async {
-      List<StyledCommand> rows(int count) => [
-        for (var i = 0; i < count; i++) command('Row $i'),
+    testWidgets('the list goes along with it, and nothing jumps', (
+      tester,
+    ) async {
+      List<StyledCommand> rows(int first, int last) => [
+        for (var i = first; i <= last; i++) command('Row $i'),
       ];
-      await show(tester, rows(60));
-      await tester.pressKey(LogicalKeyboardKey.arrowUp);
-      expect(active(tester), 'Row 59');
-      expect(find.text('Row 0'), findsNothing);
-      final places = <double>{};
-      await watch(
-        tester,
-        during: () => tester.pumpWidget(build(rows(58))),
-        () => places.add(top(tester, 'Row 0')),
-      );
-      // It fades in at its place.
-      expect(places, hasLength(1));
-      expect(active(tester), 'Row 0');
+      final row = find.textContaining('Row ');
+      final before = rows(0, 59);
+      for (final (last, after, active_, stays) in [
+        // There are fewer after it, or before it.
+        (59, rows(0, 57), 57, false),
+        (9, rows(4, 59), 9, false),
+        // Others come before it. The list scrolls by as much.
+        (6, [...rows(100, 103), ...before], 6, true),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await show(tester, before);
+        if (last == 59) await tester.pressKey(LogicalKeyboardKey.arrowUp);
+        while (active(tester) != 'Row $last') {
+          await tester.pressKey(LogicalKeyboardKey.arrowDown);
+        }
+        final list = tester.getRect(find.byType(ListView));
+        Map<String, double> places() => {
+          for (final text in tester.widgetList<Text>(row))
+            if (tester.getRect(find.byWidget(text)) case final rect
+                when list.overlaps(rect))
+              text.data!: rect.top,
+        };
+        var now = places();
+        final atFirst = now;
+        await watch(tester, during: () => tester.pumpWidget(build(after)), () {
+          final next = places();
+          for (final MapEntry(key: row, value: top) in next.entries) {
+            expect(top, closeTo(now[row] ?? top, 20), reason: row);
+          }
+          now = next;
+        });
+        expect(active(tester), 'Row $active_');
+        final its = tester.getRect(find.text('Row $active_'));
+        expect(list.expandToInclude(its), list);
+        expect(mapEquals(now, atFirst), stays);
+      }
     });
 
     testWidgets('the list stays where somebody has scrolled it', (

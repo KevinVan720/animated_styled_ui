@@ -60,10 +60,15 @@ class MovingListState extends State<MovingList>
     for (final row in _rows) {
       row.remember();
     }
-    if (toTop && _rows.isNotEmpty) {
+    if (_rows.isNotEmpty) {
       final list = RenderAbstractViewport.maybeOf(_rows.first);
-      if (list is RenderViewportBase) list.offset.jumpTo(0);
+      if (list is RenderViewportBase) _listenTo(list.offset);
+      if (toTop) _scroll?.jumpTo(0);
     }
+    _start();
+  }
+
+  void _start() {
     (context.findRenderObject() as _RenderRows?)?.remember();
     _rest
       ..moveTo(const [1], EdgeInsets.zero, StyleMotion.none)
@@ -72,8 +77,30 @@ class MovingListState extends State<MovingList>
     WidgetsBinding.instance.addPostFrameCallback((_) => _isChanging = false);
   }
 
+  ViewportOffset? _scroll;
+
+  void _listenTo(ViewportOffset? scroll) {
+    if (scroll == _scroll) return;
+    _scroll?.removeListener(_onScroll);
+    _scroll = scroll?..addListener(_onScroll);
+  }
+
+  /// ui_core can go to a row just after a change. Those that are on their way
+  /// then go on from where they are.
+  void _onScroll() {
+    if (!_rest.isMoving ||
+        _scroll?.userScrollDirection != ScrollDirection.idle) {
+      return;
+    }
+    for (final row in _rows) {
+      row.goOn();
+    }
+    _start();
+  }
+
   @override
   void dispose() {
+    _listenTo(null);
     _rest.dispose();
     super.dispose();
   }
@@ -258,6 +285,12 @@ class _RenderRow extends RenderProxyBox {
 
   void remember() {
     if (hasSize) _before = _place + _rest;
+  }
+
+  /// If it got out of view with the last change, nobody has seen it anywhere
+  /// else since then.
+  void goOn() {
+    if (_before == null) remember();
   }
 
   @override

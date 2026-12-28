@@ -156,17 +156,13 @@ class InnerButton extends StatelessWidget {
         autofocus: autofocus,
         builder: (context, states, child) => CursorComesBack(
           isOpen: isOpen ?? false,
-          child: SaysIfOpen(
-            isOpen,
-            toggle: onPressed,
-            child: ExcludeSemantics(
-              child: InnerButtonBox(
-                icon: child!,
-                states: states,
-                canGrow: canGrow,
-                scale: scale,
-                style: style,
-              ),
+          child: ExcludeSemantics(
+            child: InnerButtonBox(
+              icon: child!,
+              states: states,
+              canGrow: canGrow,
+              scale: scale,
+              style: style,
             ),
           ),
         ),
