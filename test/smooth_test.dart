@@ -90,6 +90,8 @@ void main() {
     for (final MapEntry(key: name, value: opening) in inFront.entries) {
       // Its box grows and not its texts, see grown_test.dart.
       if (name.endsWith('that was a button')) continue;
+      // Its look is only what is behind the picture and the bars.
+      if (name == 'image viewer') continue;
       testWidgets('the $name grows a little too large first', (tester) async {
         for (final bounce in [0.0, 0.5]) {
           await showFilmed(

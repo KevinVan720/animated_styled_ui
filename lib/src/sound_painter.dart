@@ -130,7 +130,7 @@ class SoundPainter extends StylePainter {
           if (_lookOf(bar, (until - bar.at) / share + 0.5) case final look)
             (look, _placeOf(bar, look, size, direction), bar.there),
     ];
-    for (final part in MarkPart.values) {
+    for (final part in MarkPart.besideOthers) {
       for (final (look, rect, there) in marks) {
         canvas.save();
         _move(canvas, look, rect, direction);

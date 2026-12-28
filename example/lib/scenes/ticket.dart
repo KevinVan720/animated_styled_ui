@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -5,8 +7,9 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import '../shapes.dart';
 import 'scene.dart';
 
-/// A ticket whose end can be torn off. The edge gets its teeth while a finger
-/// pulls.
+/// Somebody buys a ticket: the track closes around its thumb, and that grows
+/// into the ticket. Then its end can be torn off. The edge gets its teeth while
+/// a finger pulls.
 class TicketScene extends StatefulWidget {
   const TicketScene({super.key});
 
@@ -15,10 +18,37 @@ class TicketScene extends StatefulWidget {
 }
 
 class _TicketSceneState extends State<TicketScene> {
-  bool _isTorn = false;
+  /// Whether somebody has paid, and whether the stub has come out from behind
+  /// the ticket.
+  bool _isBought = false, _hasStub = false;
+
+  /// Whether the stub is off, and whether the ticket makes room for a new one.
+  bool _isTorn = false, _isLeaving = false;
 
   /// How far a finger has pulled, from 0 to 1. Then the paper gives in.
   double? _pull;
+
+  Timer? _next;
+
+  /// Changes something after a while, or at once for somebody who wants less
+  /// motion.
+  void _after(int milliseconds, VoidCallback change) {
+    final isStill = MediaQuery.disableAnimationsOf(context);
+    _next = Timer(
+      Duration(milliseconds: isStill ? 0 : milliseconds),
+      () => setState(change),
+    );
+  }
+
+  Future<void> _buy() async {
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    // First, the track closes around the check mark.
+    _after(650, () {
+      _isBought = true;
+      _after(440, () => _hasStub = true);
+    });
+  }
 
   void _onPull(DragUpdateDetails details) {
     if (_isTorn) return;
@@ -34,86 +64,192 @@ class _TicketSceneState extends State<TicketScene> {
     _pull = null;
   }
 
+  void _startAgain() {
+    _isLeaving = true;
+    _after(460, () => _isBought = _hasStub = _isTorn = _isLeaving = false);
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final pull = _isTorn ? 1.0 : _pull ?? 0;
-    final color = context.accent;
-    // The paper follows the finger at once, and springs back without it.
-    final motion = _pull == null
-        ? const StyleMotion.spring(
-            duration: Duration(milliseconds: 520),
-            bounce: 0.3,
-          )
-        : const StyleMotion.spring(duration: Duration(milliseconds: 80));
-    return Scene(
-      title: 'Night train',
-      about: _isTorn
-          ? 'Have a good trip! Tap the stub to put it back.'
-          : 'Pull at the stub, or tap it, to tear it off.',
-      child: IconTheme.merge(
-        data: IconThemeData(color: context.onAccent),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 34),
-          child: SizedBox(
-            height: 128,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  void dispose() {
+    _next?.cancel();
+    super.dispose();
+  }
+
+  static const _stubWidth = 84.0;
+
+  @override
+  Widget build(BuildContext context) => Scene(
+    title: 'Night train',
+    about: !_isBought
+        ? 'Vienna to Venice, tonight at 22:14.'
+        : _isTorn
+        ? 'Have a good trip! Tap the stub for another ticket.'
+        : 'Pull at the stub, or tap it, to tear it off.',
+    child: Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 34),
+      child: SizedBox(
+        height: 128,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth - _stubWidth;
+            return Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
-                  child: StyledContainer(
-                    style: Style(
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                      color: color,
-                      shape: Torn(depth: 7 * pull),
-                      textStyle: TextStyle(color: context.onAccent),
-                      motion: motion,
-                    ),
-                    child: _Trip(isStamped: _isTorn),
-                  ),
-                ),
-                GestureDetector(
-                  onHorizontalDragUpdate: _onPull,
-                  onHorizontalDragEnd: (_) => setState(() => _pull = null),
-                  child: StyledContainer(
-                    style: Style(
-                      width: 84,
-                      transformAlignment: Alignment.bottomLeft,
-                      offset: _isTorn
-                          ? const Offset(4, 26)
-                          // There is no gap in between.
-                          : Offset(16 * pull - 0.5, 0),
-                      turns: _isTorn ? 0.03 : 0.012 * pull,
-                      motion: motion,
-                    ),
-                    child: StyledButton(
-                      onPressed: () =>
-                          setState(() => _isTorn ? _isTorn = false : _tear()),
-                      semanticLabel: _isTorn
-                          ? 'Put the stub back'
-                          : 'Tear off the stub',
+                // This is where the ticket will be.
+                for (final isStub in const [false, true])
+                  Positioned.fill(
+                    left: isStub ? width : 0,
+                    right: isStub ? 0 : _stubWidth,
+                    child: StyledContainer(
                       style: Style(
-                        height: 128,
-                        minWidth: 0,
-                        padding: EdgeInsets.zero,
-                        color: color,
-                        side: BorderSide.none,
-                        shadows: const [],
-                        offset: Offset.zero,
-                        textStyle: TextStyle(color: context.onAccent),
-                        shape: Torn(isStub: true, depth: 7 * pull),
-                        motion: motion,
+                        color: context.accent.withValues(alpha: 0.09),
+                        shape: Torn(isStub: isStub),
                       ),
-                      child: _Stub(isTorn: _isTorn || pull > 0),
                     ),
                   ),
-                ),
+                if (_isBought) ...[
+                  if (_hasStub) Positioned(right: 0, child: _stub(context)),
+                  _trip(context, width),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _track(context),
+                  ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _track(BuildContext context) => StyledSlideToConfirm(
+    label: 'Slide to pay €49',
+    doneLabel: 'Paid',
+    onConfirm: _buy,
+    style: const Style(
+      shape: StadiumBorder(),
+      selected: Style(width: 52),
+      motion: StyleMotion.spring(duration: Duration(milliseconds: 380)),
+      // It opens where the last ticket was.
+      hidden: Style(width: 52, height: 52),
+    ),
+    fillStyle: const Style(shape: StadiumBorder()),
+    thumbStyle: Style(
+      width: 44,
+      color: context.accent,
+      side: BorderSide.none,
+      shadows: const [],
+      shape: const CircleBorder(),
+      textStyle: TextStyle(color: context.onAccent),
+    ),
+  );
+
+  Widget _trip(BuildContext context, double width) => StyledContainer(
+    hidden: _isLeaving,
+    style: Style(
+      width: width,
+      height: 128,
+      margin: const EdgeInsets.only(right: _stubWidth),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      color: context.accent,
+      shape: Torn(depth: 7 * _depth),
+      clipBehavior: Clip.antiAlias,
+      textStyle: TextStyle(color: context.onAccent),
+      motion: _motion,
+      // This is the thumb of the track, so it grows out of that.
+      hidden: const Style(
+        width: 44,
+        height: 44,
+        margin: EdgeInsets.zero,
+        padding: EdgeInsets.zero,
+        shape: CircleBorder(),
+      ),
+    ),
+    child: IconTheme.merge(
+      data: IconThemeData(color: context.onAccent),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Center(
+            child: StyledContainer(
+              style: Style(opacity: 0),
+              animations: [
+                Keyframes([Style(opacity: 1), Style(opacity: 0)]),
+              ],
+              child: StyledGlyph(RawGlyph.check, size: 16),
+            ),
+          ),
+          StyledContainer(
+            hidden: _isLeaving,
+            startsHidden: false,
+            style: const Style(hidden: Style(opacity: 0)),
+            animations: const [
+              Keyframes(
+                [Style(opacity: 0), Style()],
+                timeline: StyleTimeline.time(
+                  Duration(milliseconds: 240),
+                  delay: Duration(milliseconds: 160),
+                ),
+              ),
+            ],
+            child: _Trip(isStamped: _isTorn),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  double get _depth => _isTorn ? 1 : _pull ?? 0;
+
+  /// The paper follows a finger at once, and swings when it is off.
+  StyleMotion get _motion => _pull != null
+      ? const StyleMotion.spring(duration: Duration(milliseconds: 80))
+      : _isTorn && !_isLeaving
+      ? const StyleMotion.spring(
+          duration: Duration(milliseconds: 520),
+          bounce: 0.3,
+        )
+      : const StyleMotion.spring(duration: Duration(milliseconds: 420));
+
+  Widget _stub(BuildContext context) => GestureDetector(
+    onHorizontalDragUpdate: _onPull,
+    onHorizontalDragEnd: (_) => setState(() => _pull = null),
+    child: StyledContainer(
+      hidden: _isLeaving,
+      style: Style(
+        width: _stubWidth,
+        transformAlignment: Alignment.bottomLeft,
+        offset: _isTorn
+            ? const Offset(0, 28)
+            // There is no gap in between.
+            : Offset(16 * _depth - 0.5, 0),
+        turns: _isTorn ? 0.024 : 0.012 * _depth,
+        motion: _motion,
+        // It comes out from behind the ticket, and falls down in the end.
+        hidden: _isLeaving
+            ? const Style(offset: Offset(18, 90), turns: 0.1, opacity: 0)
+            : const Style(offset: Offset(-_stubWidth, 0)),
+      ),
+      child: StyledButton(
+        onPressed: () => setState(_isTorn ? _startAgain : _tear),
+        semanticLabel: _isTorn ? 'Buy another ticket' : 'Tear off the stub',
+        style: Style(
+          height: 128,
+          minWidth: 0,
+          padding: EdgeInsets.zero,
+          color: context.accent,
+          side: BorderSide.none,
+          shadows: const [],
+          offset: Offset.zero,
+          textStyle: TextStyle(color: context.onAccent),
+          shape: Torn(isStub: true, depth: 7 * _depth),
+          motion: _motion,
+        ),
+        child: _Stub(isTorn: _depth > 0),
+      ),
+    ),
+  );
 }
 
 /// What it says on the ticket.

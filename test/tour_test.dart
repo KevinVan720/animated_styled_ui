@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 
 import 'support/app.dart';
+import 'support/seen.dart';
 
 void main() {
   final log = <Object?>[];
@@ -812,6 +813,9 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
       tester.state<KeeperState<int?>>(find.byType(Keeper<int?>)).set(null);
       await tester.pump();
+      await tester.pump();
+      expect(tester.visibilityOf(find.text('A new note')), 0);
+      expect(light(tester).$1, 0);
       await tester.pump();
       expect(card, findsNothing);
     });

@@ -381,6 +381,14 @@ final drop = _drawn(const Size(80, 110), const [
   (Offset(0, 70), Offset(0, 92), Offset(0, 48)),
 ]);
 
+final balloon = _drawn(const Size(100, 104), const [
+  (Offset(50, 0), Offset(22, 0), Offset(78, 0)),
+  (Offset(100, 46), Offset(100, 20), Offset(100, 68)),
+  (Offset(64, 101), Offset(72, 88), Offset(62, 104)),
+  (Offset(36, 101), Offset(38, 104), Offset(28, 88)),
+  (Offset(0, 46), Offset(0, 68), Offset(0, 20)),
+]);
+
 final moon = _drawn(const Size(100, 100), const [
   (Offset(98.5, 62.1), Offset(87.4, 70.7), Offset(92.3, 86.9)),
   (Offset(43, 99.5), Offset(68.4, 103.1), Offset(17.7, 96)),

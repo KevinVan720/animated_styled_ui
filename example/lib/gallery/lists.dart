@@ -21,6 +21,12 @@ const _plants = <_Plant>[
   (name: 'Peace lily', days: 6, room: 'Hall'),
 ];
 
+const _notes = {
+  'Monstera': 'It wants light, but no sun. Wipe the dust off its leaves.',
+  'Snake plant': 'It can wait for a long time. Too much water is worse.',
+  'Fern': 'It likes the steam of the shower.',
+};
+
 const _messages = {
   'Ana Costa': 'The tickets for Friday are here.',
   'Ben Okafor': 'Do you have the keys?',
@@ -85,6 +91,26 @@ final listDemos = [
     ),
   ),
   Demo(
+    'Data table with more in its rows',
+    'A row opens, and shows what has no column of its own.',
+    (context) => StyledDataTable<_Plant>(
+      semanticLabel: 'Plants with notes',
+      rows: _plants.sublist(0, 4),
+      rowId: (plant) => plant.name,
+      detailBuilder: (context, plant) =>
+          _notes[plant.name] == null ? null : Text(_notes[plant.name]!),
+      columns: [
+        StyledDataColumn(label: 'Plant', textOf: (plant) => plant.name),
+        StyledDataColumn(label: 'Room', textOf: (plant) => plant.room),
+      ],
+    ),
+  ),
+  Demo(
+    'Board',
+    'Cards in columns. A finger holds one of them to move it.',
+    (context) => const SizedBox(height: 300, child: _Board()),
+  ),
+  Demo(
     'Scroll area',
     'A small place for something long, with a scrollbar.',
     (context) => const SizedBox(
@@ -140,6 +166,8 @@ final listDemos = [
         semanticLabel: 'Days',
         itemCount: 3,
         itemBuilder: (context, day) => StyledCard(
+          // In a sketch, the lines aren't quite straight.
+          style: const Style(margin: EdgeInsets.all(2)),
           child: Center(
             child: Text(
               const [
@@ -259,3 +287,36 @@ final listDemos = [
     ),
   ),
 ];
+
+/// What has to be done before a trip.
+class _Board extends StatefulWidget {
+  const _Board();
+
+  @override
+  State<_Board> createState() => _BoardState();
+}
+
+class _BoardState extends State<_Board> {
+  final _tasks = {
+    'To do': ['Book a hut', 'Buy a map', 'Mend the tent'],
+    'Doing': ['Find the stove'],
+    'Done': ['Ask Grace'],
+  };
+
+  @override
+  Widget build(BuildContext context) => StyledBoard<String>(
+    semanticLabel: 'Tasks for the trip',
+    columnWidth: 150,
+    columns: [
+      for (final MapEntry(key: name, value: tasks) in _tasks.entries)
+        RawBoardColumn(id: name, label: name, items: tasks),
+    ],
+    labelOf: (task) => task,
+    itemBuilder: (context, task) => Text(task),
+    onActivate: (task) => say(context, '$task: nobody has done it yet.'),
+    onMove: (move) => setState(() {
+      _tasks[move.from.column]!.removeAt(move.from.index);
+      _tasks[move.to.column]!.insert(move.to.index, move.item);
+    }),
+  );
+}

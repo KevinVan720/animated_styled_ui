@@ -2,8 +2,10 @@ import 'package:animated_styled_ui/src/add_ons.dart';
 import 'package:animated_styled_ui/src/components/field.dart';
 import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/look.dart';
+import 'package:animated_styled_ui/src/mentions_around.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
+import 'package:animated_styled_ui/src/suggesting.dart';
 import 'package:animated_styled_ui/src/text_menu.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/scheduler.dart';
@@ -43,6 +45,7 @@ class FieldInput extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     this.hintText,
+    this.suggestion,
     this.prefixText,
     this.suffixText,
     this.hintStyle,
@@ -85,7 +88,7 @@ class FieldInput extends StatelessWidget {
   final FocusNode focusNode;
 
   /// The other texts, as in a `StyledTextField`.
-  final String? hintText, prefixText, suffixText;
+  final String? hintText, suggestion, prefixText, suffixText;
 
   /// What they look like.
   final Style? hintStyle, addOnStyle;
@@ -131,76 +134,94 @@ class FieldInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The tab key would never leave the field if it could only take a part of
+    // the words.
+    final canTake = switch ((suggestion?.characters.length, maxLength)) {
+      (final length?, final most?) when most > 0 => length <= most,
+      _ => true,
+    };
     final base = BaseLook.of(context), inBox = base.inside(look);
+    MentionsAround.tell(context, controller, inBox);
     // In a password or a command, an iPhone also can't turn "--" into a long
     // dash.
     final isLiteral = autocorrect == false;
+    final hintLook = lookOf(
+      context,
+      base: inBox,
+      plain: plainHint(inBox).merge(const Style(hidden: Style(opacity: 0))),
+      part: (theme) => theme.fieldHint,
+      own: hintStyle,
+      states: states,
+    );
     // The text doesn't take its style from the box that it is in, so this is
     // around it.
     return LazyContainer(
       style: Style(textStyle: look.textStyle, motion: look.motion),
       child: OwnPlaces(
-        child: RawTextField(
-          controller: controller,
+        child: Suggesting(
+          look: hintLook,
           focusNode: focusNode,
-          statesController: statesController,
-          hintText: hintText,
-          enabled: enabled,
-          readOnly: readOnly,
-          obscureText: obscureText,
-          autofocus: autofocus,
-          minLines: minLines,
-          maxLines: maxLines,
-          maxLength: maxLength,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          textCapitalization: textCapitalization,
-          autocorrect: autocorrect,
-          smartDashesType: isLiteral ? SmartDashesType.disabled : null,
-          smartQuotesType: isLiteral ? SmartQuotesType.disabled : null,
-          enableSuggestions: enableSuggestions,
-          autofillHints: autofillHints,
-          inputFormatters: inputFormatters,
-          onChanged: onChanged,
-          onEditingComplete: onEditingComplete,
-          onSubmitted: onSubmitted,
-          onTap: onTap,
-          onTapOutside: onTapOutside,
-          contextMenuBuilder: TextMenu.on(context),
-          textAlign: look.textAlign ?? TextAlign.start,
-          cursorColor: inBox.accentLine,
-          cursorErrorColor: base.error,
-          selectionColor: inBox.accentLine.withValues(alpha: 0.3),
-          builder: (context, field) => builder(
-            AddOns(
-              prefix: _TextBeside(
-                prefixText,
-                look: _addOnLook(context, inBox, isFirst: true),
-                states: states,
-              ),
-              suffix: _TextBeside(
-                suffixText,
-                look: _addOnLook(context, inBox, isFirst: false),
-                states: states,
-              ),
-              child: RawTextFieldHint(
-                field: field,
-                hint: _TextBeside(
-                  hintText,
-                  look: lookOf(
-                    context,
-                    base: inBox,
-                    plain: plainHint(inBox)
-                        .merge(const Style(hidden: Style(opacity: 0))),
-                    part: (theme) => theme.fieldHint,
-                    own: hintStyle,
+          isOneLine: maxLines == 1,
+          builder: (words) => RawTextField(
+            controller: controller,
+            focusNode: focusNode,
+            statesController: statesController,
+            hintText: hintText,
+            enabled: enabled,
+            readOnly: readOnly,
+            obscureText: obscureText,
+            autofocus: autofocus,
+            minLines: minLines,
+            maxLines: maxLines,
+            maxLength: maxLength,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            textCapitalization: textCapitalization,
+            autocorrect: autocorrect,
+            smartDashesType: isLiteral ? SmartDashesType.disabled : null,
+            smartQuotesType: isLiteral ? SmartQuotesType.disabled : null,
+            enableSuggestions: enableSuggestions,
+            autofillHints: autofillHints,
+            inputFormatters: inputFormatters,
+            onChanged: onChanged,
+            onEditingComplete: onEditingComplete,
+            onSubmitted: onSubmitted,
+            onTap: onTap,
+            onTapOutside: onTapOutside,
+            suggestion: canTake ? suggestion : null,
+            suggestionStyle: words.style,
+            suggestionButtonBuilder: words.buildKey,
+            contextMenuBuilder: TextMenu.on(context),
+            textAlign: look.textAlign ?? TextAlign.start,
+            cursorColor: inBox.accentLine,
+            cursorErrorColor: base.error,
+            selectionColor: inBox.accentLine.withValues(alpha: 0.3),
+            builder: (context, field) {
+              words.show(field.suggested);
+              return builder(
+                AddOns(
+                  prefix: _TextBeside(
+                    prefixText,
+                    look: _addOnLook(context, inBox, isFirst: true),
                     states: states,
                   ),
-                  states: states,
-                  isHint: true,
+                  suffix: _TextBeside(
+                    suffixText,
+                    look: _addOnLook(context, inBox, isFirst: false),
+                    states: states,
+                  ),
+                  child: RawTextFieldHint(
+                    field: field,
+                    hint: _TextBeside(
+                      hintText,
+                      look: hintLook,
+                      states: states,
+                      isHint: true,
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

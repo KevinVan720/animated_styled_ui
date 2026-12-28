@@ -32,8 +32,8 @@ class _ComposerState extends State<Composer> {
   static const _size = 48.0;
   static const _each = Duration(milliseconds: 100);
 
-  final _text = TextEditingController();
-  final _button = FocusNode();
+  final _text = RawMentionsController();
+  final _field = FocusNode(), _button = FocusNode();
   Timer? _clock;
   var _levels = <double>[];
 
@@ -45,6 +45,7 @@ class _ComposerState extends State<Composer> {
   void dispose() {
     _clock?.cancel();
     _text.dispose();
+    _field.dispose();
     _button.dispose();
     super.dispose();
   }
@@ -53,11 +54,55 @@ class _ComposerState extends State<Composer> {
   Color get _onBar =>
       StyledTheme.of(context).button?.textStyle?.color ?? context.onAccent;
 
+  /// Everything that Daisy knows, for somebody who doesn't know that. The shapes
+  /// look like what comes then, also if a color is already in the text.
+  List<RawMentionTrigger> get _triggers => [
+    RawMentionTrigger(
+      '/',
+      label: 'Shapes',
+      options: [
+        for (final kind in Kind.values)
+          RawMentionOption(
+            kind.name,
+            title: kind.title,
+            leading: switch (widget.daisy.preview(
+              '${colorIn(_text.text) ?? ''} ${kind.name}',
+            )) {
+              final drawing? => SmallDrawing(drawing),
+              null => null,
+            },
+          ),
+      ],
+    ),
+    RawMentionTrigger(
+      '#',
+      label: 'Colors',
+      options: [
+        for (final MapEntry(key: name, value: color) in colors.entries)
+          RawMentionOption(
+            name,
+            title: '${name[0].toUpperCase()}${name.substring(1)}',
+            leading: StyledContainer(
+              style: Style(
+                width: 18,
+                height: 18,
+                color: color,
+                shape: const CircleBorder(),
+              ),
+            ),
+          ),
+      ],
+    ),
+  ];
+
   void _send([String? _]) {
     final text = _text.text.trim();
     if (text.isEmpty) return;
     _text.clear();
     widget.daisy.read(text);
+    // Somebody can go on writing. But a keyboard on the screen would cover what
+    // Daisy says.
+    if (MediaQuery.viewInsetsOf(context).bottom == 0) _field.requestFocus();
   }
 
   void _record() {
@@ -137,37 +182,34 @@ class _ComposerState extends State<Composer> {
         ),
         style: const Style(minWidth: _size, minHeight: _size),
         items: [
-          for (final (kind, color) in const [
-            (Kind.star, 'yellow'),
-            (Kind.flower, 'pink'),
-            (Kind.heart, 'red'),
-            (Kind.cloud, 'blue'),
-            (Kind.moon, 'purple'),
-            (Kind.drop, 'green'),
-            (Kind.bolt, 'orange'),
-          ])
+          for (final kind in Kind.values)
             StyledMenuItem(
-              label: '${kind.name[0].toUpperCase()}${kind.name.substring(1)}',
+              label: kind.title,
               icon: SmallDrawing(
-                Drawing(kind, color: color, points: kind.points),
+                Drawing(kind, color: kind.color, points: kind.points),
               ),
-              onPressed: () =>
-                  widget.daisy.read('A $color ${kind.name}, please'),
+              onPressed: () => widget.daisy.read(wishFor(kind, kind.color)),
             ),
         ],
       ),
       Expanded(
-        child: StyledTextField(
-          controller: _text,
-          hintText: 'Ask for a shape',
-          semanticLabel: 'Message',
-          minLines: 1,
-          maxLines: 4,
-          keyboardType: TextInputType.text,
-          textInputAction: TextInputAction.send,
-          textCapitalization: TextCapitalization.sentences,
-          onSubmitted: _send,
-          style: const Style(minHeight: _size),
+        child: StyledMentions(
+          triggers: _triggers,
+          colorOf: (mention) => colors[mention.text] ?? context.accent,
+          child: StyledTextField(
+            controller: _text,
+            focusNode: _field,
+            hintText: 'Ask for a shape, or type /',
+            suggestion: widget.daisy.endingOf(_text.text),
+            semanticLabel: 'Message',
+            minLines: 1,
+            maxLines: 4,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.send,
+            textCapitalization: TextCapitalization.sentences,
+            onSubmitted: _send,
+            style: const Style(minHeight: _size),
+          ),
         ),
       ),
       const SizedBox(width: _size),

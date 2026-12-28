@@ -11,6 +11,9 @@ export 'package:animated_styled_widget/animated_styled_widget.dart'
 export 'package:ui_core/ui_core.dart'
     show
         DefaultRawWidgetsLocalizations,
+        RawBoardColumn,
+        RawBoardMove,
+        RawBoardPlace,
         RawBranchBackBehavior,
         RawCarouselController,
         RawChartValueFormat,
@@ -18,6 +21,8 @@ export 'package:ui_core/ui_core.dart'
         RawChatRunPosition,
         RawChatStatus,
         RawCodeLine,
+        RawConfirmCallback,
+        RawConfirmErrorCallback,
         RawDateRange,
         RawDensity,
         RawForm,
@@ -26,6 +31,11 @@ export 'package:ui_core/ui_core.dart'
         RawGlyph,
         RawGlyphs,
         RawLineChange,
+        RawMention,
+        RawMentionOption,
+        RawMentionTrigger,
+        RawMentionsController,
+        RawMeterPart,
         RawMotionMode,
         RawMotionScope,
         RawPopoverAlign,
@@ -36,6 +46,7 @@ export 'package:ui_core/ui_core.dart'
         RawTapTargets,
         RawTimeOfDay,
         RawToastClosedReason,
+        RawViewerImage,
         RawWidgetsLocalizations,
         RawWorkState;
 
@@ -44,6 +55,7 @@ export 'src/components/app.dart' show StyledApp;
 export 'src/components/app_bar.dart' show StyledAppBar;
 export 'src/components/app_shell.dart' show StyledAppShell, StyledShellAction;
 export 'src/components/host.dart' show StyledHost;
+export 'src/components/image_viewer.dart' show showStyledImageViewer;
 export 'src/components/page_route.dart' show StyledPage, StyledPageRoute;
 export 'src/components/scaffold.dart' show StyledScaffold;
 export 'src/glyphs.dart' show StyledGlyph;
@@ -54,10 +66,13 @@ export 'src/tone.dart' show StyledTone;
 export 'src/components/button.dart' show StyledButton, StyledToggle;
 export 'src/components/button_group.dart'
     show StyledButtonGroup, StyledButtonGroupItem;
+export 'src/components/hold_to_confirm.dart' show StyledHoldToConfirm;
 export 'src/components/icon_button.dart' show StyledIconButton;
 export 'src/components/kbd.dart' show StyledKbd;
 export 'src/components/link.dart' show StyledLink;
+export 'src/components/slide_to_confirm.dart' show StyledSlideToConfirm;
 export 'src/components/split_button.dart' show StyledSplitButton;
+export 'src/components/thumbnail.dart' show StyledThumbnail;
 export 'src/components/toggle_group.dart' show StyledToggleGroup;
 export 'src/components/toolbar.dart' show StyledToolbar;
 
@@ -94,6 +109,7 @@ export 'src/dashed_border.dart' show DashedBorder;
 export 'src/marks.dart' show CheckShape;
 
 // Navigation
+export 'src/components/board.dart' show StyledBoard;
 export 'src/components/breadcrumb.dart' show StyledBreadcrumb, StyledCrumb;
 export 'src/components/command_palette.dart'
     show
@@ -101,6 +117,7 @@ export 'src/components/command_palette.dart'
         StyledCommandPalette,
         StyledCommandShortcut,
         showStyledCommandPalette;
+export 'src/components/mentions.dart' show StyledMentions;
 export 'src/components/menu_bar.dart' show StyledMenu, StyledMenuBar;
 export 'src/components/navigation_bar.dart'
     show StyledDestination, StyledNavigationBar, StyledNavigationRail;

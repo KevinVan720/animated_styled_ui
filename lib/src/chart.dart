@@ -221,21 +221,8 @@ class ChartLooks {
 
   /// The mark in a legend for a box with this [look]. It is as large as the
   /// letters beside it.
-  Style legendBox(Style look) {
-    final size = (sizeOf('0').height * 0.7).roundToDouble();
-    return Style(
-      width: size,
-      height: size,
-      color: look.gradient == null ? look.color : null,
-      gradient: look.gradient,
-      overlayColor: look.overlayColor,
-      shape: base.corners(0.3, size * 0.3),
-      side: thinBorderOf(look),
-      opacity: look.opacity,
-      painter: look.painter,
-      motion: base.motion,
-    );
-  }
+  Style legendBox(Style look) =>
+      legendMark(base, look, (sizeOf('0').height * 0.7).roundToDouble());
 
   /// A short [line] as a mark. There is more space for the numbers beside that
   /// than beside a box.
@@ -274,6 +261,21 @@ class ChartLooks {
     ),
   );
 }
+
+/// A small box in this [size] that stands for something with this [look], such
+/// as beside its name in a legend.
+Style legendMark(BaseLook base, Style look, double size) => Style(
+  width: size,
+  height: size,
+  color: look.gradient == null ? look.color : null,
+  gradient: look.gradient,
+  overlayColor: look.overlayColor,
+  shape: base.corners(0.3, size * 0.3),
+  side: thinBorderOf(look),
+  opacity: look.opacity,
+  painter: look.painter,
+  motion: base.motion,
+);
 
 /// The border of a mark with this [look] that is only about 10 wide, such as
 /// those in a legend. A thick one would leave nothing of its color.

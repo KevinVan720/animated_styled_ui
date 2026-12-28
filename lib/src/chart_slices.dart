@@ -102,7 +102,7 @@ class SlicesPainter extends MarksPainter<SlicesPainter> {
       );
     }
 
-    for (final part in MarkPart.values) {
+    for (final part in MarkPart.besideOthers) {
       var start = 0.0;
       for (final slice in slices) {
         final (:share, :picked) = slice.marks.single;

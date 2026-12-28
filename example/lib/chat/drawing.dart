@@ -5,22 +5,28 @@ import '../shapes.dart';
 
 /// What Daisy can cut out.
 enum Kind {
-  star(Size(112, 112), points: 5),
-  flower(Size(112, 112), points: 7),
-  heart(Size(112, 103)),
-  cloud(Size(132, 86)),
-  moon(Size(100, 100)),
-  drop(Size(80, 110)),
-  bolt(Size(77, 110));
+  star(Size(112, 112), 'yellow', points: 5),
+  flower(Size(112, 112), 'pink', points: 7),
+  heart(Size(112, 103), 'red'),
+  cloud(Size(132, 86), 'blue'),
+  moon(Size(100, 100), 'purple'),
+  drop(Size(80, 110), 'green'),
+  bolt(Size(77, 110), 'orange');
 
-  const Kind(this.size, {this.points = 0});
+  const Kind(this.size, this.color, {this.points = 0});
 
   final Size size;
+
+  /// The one of the [colors] that it has if nobody asks for another one.
+  final String color;
 
   /// How many corners it has, or petals. 0 means that nobody can change it.
   final int points;
 
   String get nameOfPoints => this == flower ? 'petals' : 'corners';
+
+  /// The same with a large letter.
+  String get title => '${name[0].toUpperCase()}${name.substring(1)}';
 }
 
 /// The colors that she can mix.
@@ -147,17 +153,24 @@ class SmallDrawing extends StatelessWidget {
 /// What Daisy does for somebody.
 typedef Order = ({List<String> steps, String answer, Drawing drawing});
 
+Set<String> _wordsIn(String text) =>
+    text.toLowerCase().split(RegExp('[^a-z0-9]+')).toSet();
+
+/// The color that is in a text, if there is one.
+String? colorIn(String text) =>
+    colors.keys.where(_wordsIn(text).contains).firstOrNull;
+
 /// Looks for all [words] that Daisy knows. If there is none, this is null.
 ///
 /// She isn't an AI, so it is not hard to find something that she can't do.
 Order? orderFrom(String words, {Drawing? now}) {
-  final all = words.toLowerCase().split(RegExp('[^a-z0-9]+')).toSet();
+  final all = _wordsIn(words);
   bool has(Set<String> some) => all.any(some.contains);
 
   final kind = Kind.values
       .where((kind) => has({kind.name, '${kind.name}s'}))
       .firstOrNull;
-  final color = colors.keys.where(all.contains).firstOrNull;
+  final color = colorIn(words);
   final number = all.map(int.tryParse).nonNulls.firstOrNull;
   final (rounder, sharper) = (
     has({'round', 'rounder', 'soft', 'softer'}),
@@ -185,7 +198,7 @@ Order? orderFrom(String words, {Drawing? now}) {
       : false;
   final drawing = Drawing(
     what,
-    color: color ?? now?.color ?? 'yellow',
+    color: color ?? now?.color ?? what.color,
     points: points,
     isRound: isRound,
     turns: isNew ? 0 : now!.turns + (tilt ? 0.06 : 0),
@@ -220,6 +233,22 @@ Order? orderFrom(String words, {Drawing? now}) {
     ].join(' '),
     drawing: drawing,
   );
+}
+
+/// How somebody asks for a shape.
+String wishFor(Kind kind, String color) =>
+    '${color == 'orange' ? 'An' : 'A'} $color ${kind.name}, please';
+
+/// How a text could go on that starts with these [words].
+String? endingOf(String words, {Drawing? now}) {
+  final start = words.toLowerCase();
+  if (start.trim().isEmpty) return null;
+  final wish = [
+    ...ideasFor(now),
+    for (final kind in Kind.values)
+      for (final color in colors.keys) wishFor(kind, color),
+  ].where((wish) => wish.toLowerCase().startsWith(start)).firstOrNull;
+  return wish == null ? null : words + wish.substring(words.length);
 }
 
 /// What somebody could ask for next.

@@ -31,6 +31,34 @@ final feedback = Group(
       optimum: 1,
       semanticLabel: 'Battery',
     ),
+    'meter with parts': () => Keeper(
+      false,
+      builder: (isLess, onChanged) => Column(
+        spacing: 12,
+        children: [
+          StyledMeter.parts(
+            [
+              RawMeterPart('Photos', isLess ? 20 : 120),
+              const RawMeterPart('Videos', 60),
+              const RawMeterPart('Music', 20),
+            ],
+            total: 256,
+            freeLabel: 'Free',
+            labelText: 'Storage',
+            valueFormat: const RawChartValueFormat(suffix: ' GB'),
+          ),
+          StyledButton.secondary(
+            onPressed: () => onChanged(!isLess),
+            child: const Text('Clean up'),
+          ),
+        ],
+      ),
+    ),
+    'meter with parts, without a legend': () => const StyledMeter.parts(
+      [RawMeterPart('Mine', 3), RawMeterPart('Yours', 5)],
+      legend: false,
+      semanticLabel: 'Votes',
+    ),
     'banner': () => StyledBanner(
       tone: StyledTone.warning,
       title: 'Offline',
@@ -101,6 +129,9 @@ final feedback = Group(
     'bannerTitle': ThemePart('banner', kind: PartKind.text, texts: ['Offline']),
     'skeleton': ThemePart('skeleton', kind: PartKind.fill),
   },
-  moves: {'status view': (tapOn('Try again'), tapOn('Load again'))},
+  moves: {
+    'status view': (tapOn('Try again'), tapOn('Load again')),
+    'meter with parts': (tapOn('Clean up'), tapOn('Clean up')),
+  },
   size: const Size(300, 260),
 );

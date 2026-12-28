@@ -137,6 +137,14 @@ final containers = Group(
       semanticLabel: 'A hill',
       caption: const Text('On our last day'),
     ),
+    'thumbnail': () => StyledThumbnail(images: hills, index: 0),
+    'thumbnails': () => Wrap(
+      spacing: 8,
+      children: [
+        for (final (index, _) in hills.indexed)
+          StyledThumbnail(images: hills, index: index),
+      ],
+    ),
     'missing media': () => const SizedBox(
       width: 120,
       child: StyledMedia(image: null, aspectRatio: 1),
@@ -300,6 +308,12 @@ final containers = Group(
       usual: Style(height: 1),
     ),
     'media': ThemePart('media', kind: PartKind.color),
+    'thumbnail': ThemePart(
+      'thumbnail',
+      kind: PartKind.mark,
+      usual: Style(width: 96, height: 96),
+      hasMargin: true,
+    ),
     'mediaCaption': ThemePart(
       'media',
       usual: Style(

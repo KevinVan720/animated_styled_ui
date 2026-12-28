@@ -13,6 +13,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/moving_list.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
+import 'package:animated_styled_ui/src/option_list.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/popup.dart';
 import 'package:animated_styled_ui/src/reader.dart';
@@ -376,7 +377,11 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
         ),
         groupBuilder: (context, group) => MovingListRow(
           key: _rows[(group, null, 0)]!,
-          child: _GroupTitle(group, style: widget.groupStyle),
+          // ui_core says that it is a title, but not its level.
+          child: Semantics(
+            headingLevel: usualHeadingLevel,
+            child: OptionsTitle(group, style: widget.groupStyle),
+          ),
         ),
         itemBuilder: (context, raw, states) {
           final (:command, :key) = raw.data! as _Row;
@@ -518,33 +523,6 @@ class _FieldState extends State<_Field> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle(this.title, {required this.style});
-
-  final String title;
-  final Style? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = BaseLook.of(context);
-    return Part(
-      look: lookOf(
-        context,
-        base: base,
-        plain: Style(
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
-          textStyle: TextStyle(color: base.paleText, fontSize: 12),
-          motion: base.motion,
-        ),
-        part: (theme) => theme.commandGroup,
-        own: style,
-      ),
-      // ui_core says that it is a title, but not its level.
-      child: Semantics(headingLevel: usualHeadingLevel, child: Text(title)),
     );
   }
 }

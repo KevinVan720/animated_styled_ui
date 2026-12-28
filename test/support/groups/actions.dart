@@ -219,6 +219,26 @@ final actions = Group(
         child: Text(isOn ? 'Send it now' : 'Ready'),
       ),
     ),
+    'slide to confirm': () =>
+        StyledSlideToConfirm(label: 'Slide to pay', onConfirm: () {}),
+    'disabled slide to confirm': () =>
+        const StyledSlideToConfirm(label: 'Slide to pay', onConfirm: null),
+    'slide to confirm that nobody can undo': () => StyledSlideToConfirm(
+      label: 'Slide to erase everything',
+      onConfirm: () {},
+      icon: const StyledGlyph(RawGlyph.close),
+      isDestructiveAction: true,
+    ),
+    'hold to confirm': () =>
+        StyledHoldToConfirm(label: 'Hold to publish', onConfirm: () {}),
+    'disabled hold to confirm': () =>
+        const StyledHoldToConfirm(label: 'Hold to publish', onConfirm: null),
+    'hold to confirm that nobody can undo': () => StyledHoldToConfirm(
+      label: 'Hold to delete',
+      onConfirm: () {},
+      icon: const StyledGlyph(RawGlyph.close),
+      isDestructiveAction: true,
+    ),
     'link': () => StyledLink(onPressed: () {}, child: const Text('Terms')),
     'disabled link': () =>
         const StyledLink(onPressed: null, child: Text('Terms')),
@@ -324,6 +344,29 @@ final actions = Group(
       },
       hasMargin: true,
     ),
+    'slideToConfirm': ThemePart(
+      'slide to confirm',
+      usual: Style(minHeight: 52, padding: EdgeInsets.all(4)),
+      texts: ['Slide to pay'],
+      hasMargin: true,
+    ),
+    'slideToConfirmFill': ThemePart('slide to confirm', kind: PartKind.color),
+    'slideToConfirmThumb': ThemePart(
+      'slide to confirm',
+      kind: PartKind.mark,
+      usual: Style(width: 44),
+      least: Size(28, 28),
+    ),
+    'holdToConfirm': ThemePart(
+      'hold to confirm',
+      usual: Style(
+        minHeight: 40,
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      ),
+      texts: ['Hold to publish'],
+      hasMargin: true,
+    ),
+    'holdToConfirmFill': ThemePart('hold to confirm', kind: PartKind.color),
     'link': ThemePart(
       'link',
       texts: ['Terms'],
@@ -341,5 +384,7 @@ final actions = Group(
     'button group that changes': (tapOn('Edit'), tapOn('Done')),
     'split button that changes': (tapOn('Ready'), tapOn('Send it now')),
     'toolbar that changes': (tapOn('Select'), tapOn('Select')),
+    // This shows a place at the end of the track, and hides it again.
+    'slide to confirm': (tapAt(90, 210), tapAt(90, 210)),
   },
 );

@@ -1033,6 +1033,45 @@ void main() {
       expect(row, findsNothing);
     });
 
+    testWidgets('gets shorter in one go, also while it still opens', (
+      tester,
+    ) async {
+      onComputer();
+      const swing = StyleMotion.spring(
+        duration: Duration(milliseconds: 420),
+        bounce: 0.5,
+      );
+      for (final alignment in [Alignment.topCenter, Alignment.bottomCenter]) {
+        for (final wait in [100, 400, 1000]) {
+          await tester.pumpWidget(
+            combobox(
+              alignment: alignment,
+              theme: const StyledThemeData(motion: swing),
+            ),
+          );
+          await tester.tap(input);
+          for (var time = 0; time < wait; time += 20) {
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+          await tester.enterText(input, 'os');
+          final heights = <double>[];
+          for (var time = 0; time < 700; time += 20) {
+            await tester.pump(const Duration(milliseconds: 20));
+            heights.add(_boxAround(tester).height);
+          }
+          await tester.pumpAndSettle();
+          final low = _boxAround(tester).height;
+          expect(heights.first, greaterThan(low + 60), reason: '$wait');
+          for (var i = 1; i < heights.length; i++) {
+            expect(heights[i], lessThan(heights[i - 1] + 0.01), reason: '$i');
+          }
+          // It is never too low for its options, and it gets there in time.
+          expect(heights.last, moreOrLessEquals(low, epsilon: 1));
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    });
+
     testWidgets('can open again while it closes', (tester) async {
       onComputer();
       await tester.pumpWidget(combobox());

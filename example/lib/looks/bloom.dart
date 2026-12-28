@@ -59,6 +59,11 @@ StyledThemeData bloom(Shades shades) {
         textStyle: onTint,
       ),
     ),
+    slideToConfirmThumb: const Style(
+      shape: Petals(depth: 0, count: 8),
+      hovered: Style(shape: Petals(depth: 3, count: 8)),
+      pressed: Style(shape: Petals(depth: 5, count: 8)),
+    ),
     buttonGroup: Style(color: tint, shape: _pill),
     buttonGroupItem: Style(textStyle: onTint),
     toolbar: Style(color: surface, shape: _pill),
@@ -216,7 +221,9 @@ StyledThemeData bloom(Shades shades) {
       shape: Petals(depth: 0, count: 8),
       selected: Style(shape: Petals(depth: 2.2, count: 8)),
     ),
+    boardItem: Style(shape: _box(16)),
     media: Style(shape: _box(24)),
+    imageViewerItem: Style(shape: _box(12)),
     avatar: Style(color: tint, textStyle: onTint),
     progressBar: Style(height: 10, color: tint, shape: _pill),
     progressRing: Style(

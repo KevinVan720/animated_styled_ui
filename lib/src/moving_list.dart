@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/about_as_large.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
@@ -129,21 +130,14 @@ class _Rows extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderRows).aboutSize = aboutSize;
+      (renderObject as _RenderRows).about = aboutSize;
 }
 
-class _RenderRows extends RenderProxyBox {
-  _RenderRows(this._list, this._aboutSize);
+class _RenderRows extends RenderAboutAsLarge {
+  _RenderRows(this._list, super.about);
 
   final MovingListState _list;
   Glide get _rest => _list._rest;
-
-  Size _aboutSize;
-  set aboutSize(Size value) {
-    if (value == _aboutSize) return;
-    _aboutSize = value;
-    markNeedsLayout();
-  }
 
   /// How high it was before the last change, and how much higher than now.
   double? _before;
@@ -182,36 +176,6 @@ class _RenderRows extends RenderProxyBox {
       child.layout(BoxConstraints.tight(size), parentUsesSize: true);
     }
   }
-
-  @override
-  double computeMinIntrinsicWidth(double height) => _aboutSize.width;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => _aboutSize.width;
-
-  @override
-  double computeMinIntrinsicHeight(double width) => _aboutSize.height;
-
-  @override
-  double computeMaxIntrinsicHeight(double width) => _aboutSize.height;
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    assert(
-      !RenderObject.debugCheckingIntrinsics ||
-          debugCannotComputeDryLayout(reason: 'This is only about right.'),
-    );
-    return constraints.constrain(_aboutSize);
-  }
-
-  @override
-  double? computeDryBaseline(
-    BoxConstraints constraints,
-    TextBaseline baseline,
-  ) => null;
-
-  @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) => null;
 
   /// On the way, a finger gets the row that is below it, and not the one that
   /// will be there.

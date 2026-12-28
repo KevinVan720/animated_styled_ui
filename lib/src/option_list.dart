@@ -40,7 +40,9 @@ class OptionRow extends StatelessWidget {
     super.key,
     required this.states,
     this.leading,
+    this.trailing,
     this.isMarked,
+    this.subtitle,
     this.style,
     required this.child,
   });
@@ -48,12 +50,15 @@ class OptionRow extends StatelessWidget {
   /// The states of the option. The one that a key would take has the focus.
   final Set<WidgetState> states;
 
-  /// What is at its start.
-  final Widget? leading;
+  /// What is at its start and at its end.
+  final Widget? leading, trailing;
 
   /// Whether it has a check mark at its end, if somebody can choose several
   /// options. With null, there is no space for one.
   final bool? isMarked;
+
+  /// A second text, below what it is called.
+  final String? subtitle;
 
   /// What it looks like, on top of [StyledThemeData.menuItem].
   final Style? style;
@@ -64,16 +69,17 @@ class OptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = BaseLook.of(context);
+    final look = lookOf(
+      context,
+      base: base,
+      plain: plainItem(base),
+      part: (theme) => theme.menuItem,
+      own: style,
+      states: states,
+      answersTo: answersToAll,
+    );
     return Part(
-      look: lookOf(
-        context,
-        base: base,
-        plain: plainItem(base),
-        part: (theme) => theme.menuItem,
-        own: style,
-        states: states,
-        answersTo: answersToAll,
-      ),
+      look: look,
       states: states,
       child: ItemRow(
         leading: leading,
@@ -90,9 +96,35 @@ class OptionRow extends StatelessWidget {
             ),
             child: const StyledGlyph(RawGlyph.check),
           ),
-          null => null,
+          null => trailing,
         },
-        child: child,
+        child: switch (subtitle) {
+          final subtitle? => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              child,
+              Part(
+                look: lookOf(
+                  context,
+                  base: base.inside(look),
+                  plain: Style(
+                    textStyle: TextStyle(
+                      color: base.inside(look).paleText,
+                      fontSize: 12.5,
+                    ),
+                    motion: base.motion,
+                  ),
+                  part: (theme) => theme.listTileSubtitle,
+                  states: states,
+                ),
+                states: states,
+                child: Text(subtitle),
+              ),
+            ],
+          ),
+          null => child,
+        },
       ),
     );
   }
@@ -104,6 +136,7 @@ class OptionsNote extends StatelessWidget {
   const OptionsNote(
     this.text, {
     super.key,
+    this.leading,
     this.isWrong = false,
     this.itemStyle,
     this.style,
@@ -111,6 +144,9 @@ class OptionsNote extends StatelessWidget {
 
   /// The text.
   final String text;
+
+  /// What is at its start.
+  final Widget? leading;
 
   /// Whether it is an error. Otherwise, it is as pale as a hint.
   final bool isWrong;
@@ -145,11 +181,45 @@ class OptionsNote extends StatelessWidget {
         own: itemStyle == null ? null : withoutColors(itemStyle!),
         always: Style(textStyle: letters),
       ),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        heightFactor: 1,
-        child: Text(text),
+      child: switch (leading) {
+        final leading? => ItemRow(leading: leading, child: Text(text)),
+        null => Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: Text(text),
+        ),
+      },
+    );
+  }
+}
+
+/// The title of some options.
+class OptionsTitle extends StatelessWidget {
+  /// Creates a title.
+  const OptionsTitle(this.title, {super.key, this.style});
+
+  /// What the options are.
+  final String title;
+
+  /// What it looks like, on top of [StyledThemeData.commandGroup].
+  final Style? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = BaseLook.of(context);
+    return Part(
+      look: lookOf(
+        context,
+        base: base,
+        plain: Style(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+          textStyle: TextStyle(color: base.paleText, fontSize: 12),
+          motion: base.motion,
+        ),
+        part: (theme) => theme.commandGroup,
+        own: style,
       ),
+      child: Text(title),
     );
   }
 }

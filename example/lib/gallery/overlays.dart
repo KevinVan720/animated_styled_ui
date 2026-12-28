@@ -2,8 +2,19 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import '../landscapes.dart';
 import '../section.dart';
 import 'demo.dart';
+
+const _photos = [
+  RawViewerImage(Landscape(farm), title: 'The farm', caption: 'Friday'),
+  RawViewerImage(Landscape(dunes), title: 'Dunes', caption: 'Saturday'),
+  RawViewerImage(
+    Landscape(lights),
+    title: 'Northern lights',
+    caption: 'Sunday',
+  ),
+];
 
 final overlayDemos = [
   Demo(
@@ -134,6 +145,14 @@ final overlayDemos = [
         ],
         child: const Text('Language'),
       ),
+    ]),
+  ),
+  Demo(
+    'Image viewer',
+    'Small pictures that open in front of the whole app.',
+    (context) => Items([
+      for (var index = 0; index < _photos.length; index++)
+        StyledThumbnail(images: _photos, index: index),
     ]),
   ),
   Demo(

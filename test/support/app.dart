@@ -140,7 +140,10 @@ extension Reading on WidgetTester {
   /// The style that a text really has at its first letter.
   TextStyle textStyleOf(String text) {
     final paragraph = renderObject<RenderParagraph>(
-      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      find.descendant(
+        of: find.text(text).first,
+        matching: find.byType(RichText),
+      ),
     );
     InlineSpan span = paragraph.text;
     var style = span.style!;

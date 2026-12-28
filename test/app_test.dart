@@ -180,6 +180,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ada'), findsOne);
     });
+
+    for (final direction in TextDirection.values) {
+      testWidgets('leaves its pages where they are when it changes, '
+          '${direction.name}', (tester) async {
+        Widget app(StyledThemeData theme, [Brightness? brightness]) =>
+            StyledApp(
+              theme: theme,
+              brightness: brightness ?? Brightness.light,
+              localizationsDelegates: [
+                _Texts(direction),
+                DefaultRawWidgetsLocalizations.delegate,
+              ],
+              home: const StyledScaffold(body: Center(child: Text('Home'))),
+            );
+        const plain = StyledThemeData();
+        await tester.pumpWidget(app(plain));
+        await tester.pumpAndSettle();
+        final home = find.text('Home');
+        expect(Directionality.of(tester.element(home)), direction);
+        final place = tester.getCenter(home);
+        for (final next in [
+          app(plain, Brightness.dark),
+          app(const StyledThemeData(textStyle: TextStyle(fontSize: 18))),
+          app(
+            const StyledThemeData(
+              page: Style(color: yellow, textStyle: TextStyle(fontSize: 18)),
+            ),
+          ),
+          app(plain),
+        ]) {
+          await tester.pumpWidget(next);
+          for (var frame = 0; frame < 30; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(
+              tester.getCenter(home),
+              offsetMoreOrLessEquals(place, epsilon: 1),
+            );
+          }
+          await tester.pumpAndSettle();
+        }
+      });
+    }
   });
 
   testWidgets('A StyledHost is enough in any other app', (tester) async {
@@ -342,4 +384,28 @@ class _Router extends RouterDelegate<Object>
       if (page.key == const ValueKey('more')) _more = null;
     },
   );
+}
+
+/// The texts of a language that is read in this [direction].
+class _Texts extends LocalizationsDelegate<WidgetsLocalizations> {
+  const _Texts(this.direction);
+
+  final TextDirection direction;
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) =>
+      SynchronousFuture(_InOneDirection(direction));
+
+  @override
+  bool shouldReload(_Texts old) => old.direction != direction;
+}
+
+class _InOneDirection extends DefaultWidgetsLocalizations {
+  const _InOneDirection(this.textDirection);
+
+  @override
+  final TextDirection textDirection;
 }

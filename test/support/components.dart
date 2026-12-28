@@ -67,7 +67,15 @@ final Map<String, ThemePart> parts = {
 /// The styles in a theme that are for a whole kind of parts, with all of these.
 const Map<String, Set<String>> kinds = {
   'fields': {'textField', 'select', 'searchField', 'otpSlot'},
-  'boxes': {'card', 'listSection', 'table', 'stat', 'calendar', 'uploadFile'},
+  'boxes': {
+    'card',
+    'listSection',
+    'table',
+    'stat',
+    'calendar',
+    'uploadFile',
+    'boardItem',
+  },
   'popups': {
     'menu',
     'popover',
@@ -86,6 +94,8 @@ const Map<String, Set<String>> kinds = {
     'emptyStateTitle',
     'bannerTitle',
     'tourTitle',
+    'boardHeader',
+    'imageViewerTitle',
   },
 };
 

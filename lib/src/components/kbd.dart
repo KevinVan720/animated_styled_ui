@@ -51,16 +51,7 @@ class StyledKbd extends StatelessWidget {
     final look = lookOf(
       context,
       base: base,
-      plain: Style(
-        minWidth: 22,
-        minHeight: 22,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-        color: base.tint(0.07),
-        shape: base.corners(0.625),
-        side: BorderSide(color: base.tint(0.18)),
-        textStyle: TextStyle(color: base.tint(0.8), fontSize: 12, height: 1.3),
-        motion: base.motion,
-      ),
+      plain: plainKey(base),
       part: (theme) => theme.kbd,
       own: style,
     );
@@ -97,3 +88,15 @@ class StyledKbd extends StatelessWidget {
       );
   }
 }
+
+/// The look of a key without any style.
+Style plainKey(BaseLook base) => Style(
+  minWidth: 22,
+  minHeight: 22,
+  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+  color: base.tint(0.07),
+  shape: base.corners(0.625),
+  side: BorderSide(color: base.tint(0.18)),
+  textStyle: TextStyle(color: base.tint(0.8), fontSize: 12, height: 1.3),
+  motion: base.motion,
+);

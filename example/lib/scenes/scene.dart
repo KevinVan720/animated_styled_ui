@@ -43,8 +43,10 @@ class Scene extends StatelessWidget {
             children: [
               // A text that changes can need more space than before.
               AnimatedSize(
+                // It always takes some time, because Flutter has a problem with
+                // one that doesn't.
                 duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
+                    ? const Duration(microseconds: 1)
                     : const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
                 alignment: AlignmentDirectional.topStart,
@@ -52,7 +54,14 @@ class Scene extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 6,
                   children: [
-                    Fitting(child: Heading(title)),
+                    Stack(
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [
+                        // A long title gets smaller, but its line doesn't.
+                        const ExcludeSemantics(child: Heading('')),
+                        Fitting(child: Heading(title)),
+                      ],
+                    ),
                     Text(about),
                   ],
                 ),

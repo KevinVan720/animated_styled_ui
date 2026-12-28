@@ -171,7 +171,7 @@ class BarsPainter extends MarksPainter<BarsPainter> {
       }
       start += widths[index] + gap * one.there;
     }
-    for (final part in MarkPart.values) {
+    for (final part in MarkPart.besideOthers) {
       for (final (rect, one, bar, :isUp) in bars) {
         _paintBar(canvas, rect, one, bar, part, textDirection, isUp: isUp);
       }

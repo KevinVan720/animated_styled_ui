@@ -23,7 +23,11 @@ void main() {
           }
           return around.widget is! PageStorage;
         });
-        if (keys.isEmpty || keys.length == 1 && keys.single == 'list') continue;
+        if (keys.isEmpty) continue;
+        // This is the list itself.
+        if (element.findAncestorStateOfType<ScrollableState>() == null) {
+          continue;
+        }
         yield '$keys: ${view.position.axis.name} in '
             '${element.debugGetCreatorChain(12)}';
       }
@@ -54,7 +58,14 @@ void main() {
 
   /// These scroll as a whole. With a key, they remember their place, as a list
   /// does.
-  const whole = {'scroll area', 'table', 'data table', 'carousel'};
+  const whole = {
+    'scroll area',
+    'table',
+    'data table',
+    'opening data table',
+    'carousel',
+    'board',
+  };
 
   for (final MapEntry(key: name, value: build) in components.entries) {
     if (lists.contains(name)) continue;

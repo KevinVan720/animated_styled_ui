@@ -37,6 +37,20 @@ void main() {
   Finder saysWith(RawWorkState state) =>
       find.byWidgetPredicate((it) => it is StyledWorkMark && it.state == state);
 
+  /// A shape in the list that a slash opens, and which color it has there.
+  Finder listed(String shape) => find.text(shape).hitTestable();
+  String colorOf(WidgetTester tester, String shape) => tester
+      .widget<SmallDrawing>(
+        find.descendant(
+          of: find
+              .ancestor(of: listed(shape), matching: find.byType(Row))
+              .first,
+          matching: find.byType(SmallDrawing),
+        ),
+      )
+      .drawing
+      .color;
+
   testWidgets('Daisy cuts out what somebody asks for', (tester) async {
     await open(tester);
     expect(says('Hi, I am Daisy!'), findsOne);
@@ -79,6 +93,21 @@ void main() {
     await wait(tester, 4000);
     expect(says('I only know a few words.'), findsOne);
   });
+
+  for (final (keyboard, goesOn) in const [(0.0, true), (336.0, false)]) {
+    testWidgets('Somebody can go on writing: $goesOn, with a keyboard on the '
+        'screen that is $keyboard high', (tester) async {
+      await open(tester);
+      await tester.showKeyboard(field);
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.enterText(field, 'A star');
+      await wait(tester, 500);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await wait(tester, 6000);
+      expect(says('Here is your yellow star.'), findsOne);
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, goesOn);
+    });
+  }
 
   testWidgets('A new question is there at once, wherever the list was', (
     tester,
@@ -168,6 +197,63 @@ void main() {
     await wait(tester, 5000);
     expect(find.text('A purple moon, please'), findsOne);
     expect(says('Here is your purple moon.'), findsOne);
+  });
+
+  testWidgets('A slash shows her shapes, and the color is already on them', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(listed('Heart'), findsNothing);
+    await tester.enterText(field, 'A /');
+    await wait(tester, 600);
+    expect(colorOf(tester, 'Heart'), 'red');
+    await tester.enterText(field, 'A green /');
+    await wait(tester, 600);
+    expect(colorOf(tester, 'Heart'), 'green');
+
+    await tester.tap(listed('Heart'));
+    await wait(tester, 600);
+    expect(
+      tester.widget<EditableText>(field).controller.text,
+      'A green heart ',
+    );
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await wait(tester, 6000);
+    expect(says('Here is your green heart.'), findsOne);
+  });
+
+  testWidgets('What she cuts out looks like it did in the list', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(field, 'A /');
+    await wait(tester, 600);
+    expect(colorOf(tester, 'Flower'), 'pink');
+    await tester.tap(listed('Flower'));
+    await wait(tester, 600);
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await wait(tester, 6000);
+    expect(says('Here is your pink flower.'), findsOne);
+
+    // Now there is something that turns into the next one.
+    await tester.enterText(field, 'Now a /');
+    await wait(tester, 600);
+    expect(colorOf(tester, 'Heart'), 'pink');
+    await tester.tap(listed('Heart'));
+    await wait(tester, 600);
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await wait(tester, 6000);
+    expect(says('Here is your pink heart.'), findsOne);
+  });
+
+  testWidgets('She knows how a text could go on', (tester) async {
+    await open(tester);
+    await tester.showKeyboard(field);
+    await tester.enterText(field, 'a pin');
+    await wait(tester, 300);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await wait(tester, 300);
+    expect(tester.widget<EditableText>(field).controller.text, 'a pink heart');
   });
 
   for (final (size, keyboard, textScale) in const [

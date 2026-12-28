@@ -81,6 +81,11 @@ class StyledThemeData with Diagnosticable {
     this.toolbar,
     this.link,
     this.kbd,
+    this.slideToConfirm,
+    this.slideToConfirmFill,
+    this.slideToConfirmThumb,
+    this.holdToConfirm,
+    this.holdToConfirmFill,
     this.checkbox,
     this.checkboxMark,
     this.checkboxLabel,
@@ -107,6 +112,7 @@ class StyledThemeData with Diagnosticable {
     this.fieldHint,
     this.fieldHelper,
     this.fieldAddOn,
+    this.mention,
     this.innerButton,
     this.dropZone,
     this.uploadFile,
@@ -168,6 +174,10 @@ class StyledThemeData with Diagnosticable {
     this.scrollbarThumb,
     this.splitHandle,
     this.reorderableItem,
+    this.boardColumn,
+    this.boardHeader,
+    this.boardItem,
+    this.boardSlot,
     this.swipeAction,
     this.treeItem,
     this.timelineMark,
@@ -192,6 +202,11 @@ class StyledThemeData with Diagnosticable {
     this.tag,
     this.media,
     this.mediaCaption,
+    this.thumbnail,
+    this.imageViewer,
+    this.imageViewerBar,
+    this.imageViewerTitle,
+    this.imageViewerItem,
     this.emptyState,
     this.emptyStateTitle,
     this.descriptionTerm,
@@ -335,6 +350,11 @@ class StyledThemeData with Diagnosticable {
       toolbar: style('toolbar'),
       link: style('link'),
       kbd: style('kbd'),
+      slideToConfirm: style('slideToConfirm'),
+      slideToConfirmFill: style('slideToConfirmFill'),
+      slideToConfirmThumb: style('slideToConfirmThumb'),
+      holdToConfirm: style('holdToConfirm'),
+      holdToConfirmFill: style('holdToConfirmFill'),
       checkbox: style('checkbox'),
       checkboxMark: style('checkboxMark'),
       checkboxLabel: style('checkboxLabel'),
@@ -361,6 +381,7 @@ class StyledThemeData with Diagnosticable {
       fieldHint: style('fieldHint'),
       fieldHelper: style('fieldHelper'),
       fieldAddOn: style('fieldAddOn'),
+      mention: style('mention'),
       innerButton: style('innerButton'),
       dropZone: style('dropZone'),
       uploadFile: style('uploadFile'),
@@ -422,6 +443,10 @@ class StyledThemeData with Diagnosticable {
       scrollbarThumb: style('scrollbarThumb'),
       splitHandle: style('splitHandle'),
       reorderableItem: style('reorderableItem'),
+      boardColumn: style('boardColumn'),
+      boardHeader: style('boardHeader'),
+      boardItem: style('boardItem'),
+      boardSlot: style('boardSlot'),
       swipeAction: style('swipeAction'),
       treeItem: style('treeItem'),
       timelineMark: style('timelineMark'),
@@ -446,6 +471,11 @@ class StyledThemeData with Diagnosticable {
       tag: style('tag'),
       media: style('media'),
       mediaCaption: style('mediaCaption'),
+      thumbnail: style('thumbnail'),
+      imageViewer: style('imageViewer'),
+      imageViewerBar: style('imageViewerBar'),
+      imageViewerTitle: style('imageViewerTitle'),
+      imageViewerItem: style('imageViewerItem'),
       emptyState: style('emptyState'),
       emptyStateTitle: style('emptyStateTitle'),
       descriptionTerm: style('descriptionTerm'),
@@ -578,7 +608,7 @@ class StyledThemeData with Diagnosticable {
   final Style? fields;
 
   /// What all boxes on a page have in common. [card], [listSection], [table],
-  /// [stat], [calendar] and [uploadFile] go on top of this.
+  /// [stat], [calendar], [uploadFile] and [boardItem] go on top of this.
   final Style? boxes;
 
   /// What everything has in common that floats above a page. [menu], [popover],
@@ -591,7 +621,8 @@ class StyledThemeData with Diagnosticable {
 
   /// What all titles have in common, such as a font of their own. [appBarTitle],
   /// [sectionHeader], [dialogTitle], [calendarTitle], [disclosureTitle],
-  /// [emptyStateTitle], [bannerTitle] and [tourTitle] go on top of this.
+  /// [emptyStateTitle], [bannerTitle], [tourTitle], [boardHeader] and
+  /// [imageViewerTitle] go on top of this.
   ///
   /// A title of your own can have the same font, and move to another look like
   /// all others:
@@ -658,6 +689,45 @@ class StyledThemeData with Diagnosticable {
 
   /// The look of a `StyledKbd`, and of the shortcuts in a menu.
   final Style? kbd;
+
+  /// The look of the track of a `StyledSlideToConfirm`. It is at least 52 high,
+  /// with a padding of 4 around the thumb. It has the shape of a [button], and
+  /// the color and the border of a [secondaryButton].
+  ///
+  /// The track, its fill and the thumb are in the state [WidgetState.selected]
+  /// after somebody has confirmed it, and in the state [WidgetState.error] if it
+  /// has failed.
+  final Style? slideToConfirm;
+
+  /// The look of the track up to the end of the thumb. It is as high as the
+  /// track inside of its padding.
+  ///
+  /// If nobody can undo it, then it has the color of errors, and only the form
+  /// of this style.
+  final Style? slideToConfirmFill;
+
+  /// The look of the thumb of a `StyledSlideToConfirm`, 44 wide and as high as
+  /// the track inside of its padding. It has the shape and the colors of a
+  /// [button].
+  ///
+  /// If nobody can undo it, then it has the colors of a [destructiveButton], and
+  /// only the form of this style.
+  final Style? slideToConfirmThumb;
+
+  /// The look of a `StyledHoldToConfirm`, on top of that of a
+  /// [secondaryButton].
+  ///
+  /// It is in the state [WidgetState.pressed] while somebody holds it, in the
+  /// state [WidgetState.selected] after that, and in the state
+  /// [WidgetState.error] if it has failed.
+  final Style? holdToConfirm;
+
+  /// The look of what fills a `StyledHoldToConfirm` from its start while
+  /// somebody holds it. It has the colors of a [button].
+  ///
+  /// If nobody can undo it, then it has the colors of a [destructiveButton], and
+  /// only the form of this style.
+  final Style? holdToConfirmFill;
 
   // Choices
 
@@ -769,6 +839,10 @@ class StyledThemeData with Diagnosticable {
   /// The look of a text beside what somebody types, such as "kg". Its padding
   /// is the space between the two, which is 6.
   final Style? fieldAddOn;
+
+  /// The look of what somebody has mentioned in a field, with a
+  /// `StyledMentions` around it: the box behind the words, and their font.
+  final Style? mention;
 
   /// The look of the small buttons in a field, a chip or a message: those that
   /// clear it, open it, or show a password. They are at least 26 by 26, with a
@@ -1048,6 +1122,23 @@ class StyledThemeData with Diagnosticable {
   /// [WidgetState.dragged]. Its [Style.margin] is the space between the items.
   final Style? reorderableItem;
 
+  /// The look of each column of a `StyledBoard`, with a padding of 8, 2, 8 and
+  /// 8 around the cards. Its [Style.margin] is the space between the columns,
+  /// and there are 6 on each side. While somebody holds a card over it, it is in
+  /// the state [WidgetState.dragged].
+  final Style? boardColumn;
+
+  /// The look of the name of each column in there, with a font size of 14.
+  final Style? boardHeader;
+
+  /// The look of each card in there, with a padding of 12. While somebody moves
+  /// it, it is in the state [WidgetState.dragged]. Its [Style.margin] is the
+  /// space between the cards, with 4 above and below each of them.
+  final Style? boardItem;
+
+  /// The look of the place where a card would go.
+  final Style? boardSlot;
+
   /// The look of the buttons behind a row with `StyledSwipeActions`. Each of
   /// them is at least 72 wide, with 4 around it, and 8 at both sides of its text.
   /// Its [Style.motion] is also how the row opens and closes, and its
@@ -1183,6 +1274,28 @@ class StyledThemeData with Diagnosticable {
   /// of 8 above.
   final Style? mediaCaption;
 
+  /// The look of a `StyledThumbnail`. It is 96 by 96, unless it is in something
+  /// that says how large it has to be. In the viewer, its shape opens into the
+  /// whole picture.
+  final Style? thumbnail;
+
+  /// The look of what is behind the pictures of `showStyledImageViewer`. It has
+  /// the color of the page.
+  final Style? imageViewer;
+
+  /// The look of the bars above and below them, with a padding of 8. The upper
+  /// one is at least 56 high. If a picture is so large that it is behind them,
+  /// they are in the state [WidgetState.scrolledUnder].
+  final Style? imageViewerBar;
+
+  /// The look of the name of a picture in the upper bar, with a font size of 14.
+  final Style? imageViewerTitle;
+
+  /// The look of each small picture in the lower bar. It is 36 by 40, with a
+  /// space of 2 at both sides. The one that somebody sees is in the state
+  /// [WidgetState.selected], and 52 wide.
+  final Style? imageViewerItem;
+
   /// The look of a `StyledEmptyState` and a `StyledStatusView`. It is at most
   /// 400 wide, with a padding of 24. For something that went wrong, it is in
   /// the state [WidgetState.error].
@@ -1255,7 +1368,8 @@ class StyledThemeData with Diagnosticable {
   /// 8.
   final Style? commandField;
 
-  /// The look of the title of each group in there, with a font size of 12.
+  /// The look of the title of each group in there, and of the one above the list
+  /// of a `StyledMentions`, with a font size of 12.
   final Style? commandGroup;
 
   /// The look of the card of a `StyledTour`. It is at most 320 wide, with a
@@ -1391,6 +1505,11 @@ class StyledThemeData with Diagnosticable {
     'toolbar': toolbar,
     'link': link,
     'kbd': kbd,
+    'slideToConfirm': slideToConfirm,
+    'slideToConfirmFill': slideToConfirmFill,
+    'slideToConfirmThumb': slideToConfirmThumb,
+    'holdToConfirm': holdToConfirm,
+    'holdToConfirmFill': holdToConfirmFill,
     'checkbox': checkbox,
     'checkboxMark': checkboxMark,
     'checkboxLabel': checkboxLabel,
@@ -1417,6 +1536,7 @@ class StyledThemeData with Diagnosticable {
     'fieldHint': fieldHint,
     'fieldHelper': fieldHelper,
     'fieldAddOn': fieldAddOn,
+    'mention': mention,
     'innerButton': innerButton,
     'dropZone': dropZone,
     'uploadFile': uploadFile,
@@ -1478,6 +1598,10 @@ class StyledThemeData with Diagnosticable {
     'scrollbarThumb': scrollbarThumb,
     'splitHandle': splitHandle,
     'reorderableItem': reorderableItem,
+    'boardColumn': boardColumn,
+    'boardHeader': boardHeader,
+    'boardItem': boardItem,
+    'boardSlot': boardSlot,
     'swipeAction': swipeAction,
     'treeItem': treeItem,
     'timelineMark': timelineMark,
@@ -1502,6 +1626,11 @@ class StyledThemeData with Diagnosticable {
     'tag': tag,
     'media': media,
     'mediaCaption': mediaCaption,
+    'thumbnail': thumbnail,
+    'imageViewer': imageViewer,
+    'imageViewerBar': imageViewerBar,
+    'imageViewerTitle': imageViewerTitle,
+    'imageViewerItem': imageViewerItem,
     'emptyState': emptyState,
     'emptyStateTitle': emptyStateTitle,
     'descriptionTerm': descriptionTerm,

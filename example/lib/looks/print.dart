@@ -78,9 +78,18 @@ StyledThemeData print(Shades shades) {
       hovered: Style(color: second),
       pressed: pushed,
     ),
+    slideToConfirm: Style(padding: EdgeInsets.zero, shadows: drop),
+    slideToConfirmFill: Style(
+      color: third,
+      textStyle: const TextStyle(color: black),
+    ),
     buttonGroup: card,
     toolbar: card,
     chip: mark.merge(Style(color: paper, selected: chosen)),
+    mention: Style(
+      color: first,
+      textStyle: const TextStyle(color: black),
+    ),
     link: Style(
       textStyle: const TextStyle(fontWeight: FontWeight.w700),
       hovered: Style(
@@ -250,6 +259,13 @@ StyledThemeData print(Shades shades) {
     ),
     workMark: mark.merge(const Style(shape: RoundedRectangleBorder())),
     media: Style(side: edge, shadows: drop),
+    thumbnail: Style(side: edge, shadows: drop),
+    imageViewerItem: mark,
+    boardColumn: Style(side: edge),
+    boardHeader: Style(
+      color: first,
+      textStyle: const TextStyle(color: black),
+    ),
     scrollbarThumb: Style(shape: const RoundedRectangleBorder(), color: ink),
     tag: mark,
     badge: mark,

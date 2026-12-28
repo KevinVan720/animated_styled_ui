@@ -43,13 +43,13 @@ there, too. See [In an app that you have already](#in-an-app-that-you-have-alrea
 | --- | --- |
 | **App** | app, host, page route, scaffold, app bar, app shell, theme |
 | **Navigation** | navigation bar, navigation rail, navigation drawer, tab bar, breadcrumb, pagination, step progress, page dots, menu bar, command palette |
-| **Actions** | button, floating button, icon button, toggle, button group, toggle group, split button, toolbar, link, keyboard key |
-| **Forms** | text field, search field, password field, number field, one-time code, select, combobox, multi-select, checkbox, checkbox group, radio group, switch, slider, range slider, segmented button, chip, rating, file upload, field |
+| **Actions** | button, floating button, icon button, toggle, button group, toggle group, split button, slide to confirm, hold to confirm, toolbar, link, keyboard key |
+| **Forms** | text field, search field, password field, number field, one-time code, select, combobox, multi-select, checkbox, checkbox group, radio group, switch, slider, range slider, segmented button, chip, rating, mentions, file upload, field |
 | **Dates and pickers** | calendar, date picker, date range picker, time picker, date-time picker, wheel picker, ruler picker, dial picker, color picker |
-| **Lists and content** | card, list tile, list section, section header, separator, table, data table, tree, timeline, description list, media, avatar, tag, badge, disclosure, accordion |
+| **Lists and content** | card, list tile, list section, section header, separator, table, data table, board, tree, timeline, description list, media, thumbnail, avatar, tag, badge, disclosure, accordion |
 | **Chats and live content** | message bubble, followed list, animated rows, arriving text, code block, sound bars, work mark, swap, counter |
 | **Scrolling and moving** | scroll area, split view, carousel, reorderable list, swipe actions, refresh indicator |
-| **Overlays** | dialog, alert, bottom sheet, side sheet, action sheet, menu, context menu, popover, hover card, tooltip, tour |
+| **Overlays** | dialog, alert, bottom sheet, side sheet, action sheet, menu, context menu, popover, hover card, tooltip, image viewer, tour |
 | **Feedback** | toast, banner, progress bar, progress ring, meter, skeleton, empty state, status view |
 | **Charts** | line, area, bar, scatter and pie chart, heatmap, sparkline, gauge, stat |
 
@@ -243,7 +243,7 @@ other menu buttons and popovers do it with `morphs: true`, or all of them at onc
 
 Any shape can turn into any other one, even if it is still on the way to a third one:
 
-<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/shapes.webp" width="840" alt="A page of small scenes in motion. A sun turns into a cloud, a raindrop, a bolt and a moon. A round button grows into its menu, and a plus sign into a flower whose petals are colors to choose from. A ticket is torn at its edge, flowers open into cards, and one box turns from a timer into a song, a message and a seal.">
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/shapes.webp" width="840" alt="A page of small scenes in motion. A sun turns into a cloud, a raindrop, a bolt and a moon. A round button grows into its menu, and a seed into a flower. A ticket is paid for with a slider, and torn at its edge. A postcard opens out of a hexagon until it is as large as the window, flowers open into cards, and one box turns from a song into a road sign, a message, a seal and a timer.">
 
 All of this is in the [example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example/lib/scenes),
 as code to copy. The shapes come from [morphable_shape](https://pub.dev/packages/morphable_shape),
@@ -337,6 +337,20 @@ final isSure = await showStyledAlert(
 `showStyledDialog`, `showStyledBottomSheet` and `showStyledSideSheet` are for your own
 content. `Navigator.pop(context, value)` closes them, as in Flutter.
 
+For a step that should never happen by accident, there is something to slide, too:
+
+```dart
+StyledSlideToConfirm(
+  label: r'Slide to pay $48',
+  doneLabel: r'Paid $48',
+  onConfirm: () => shop.pay(order),
+)
+```
+
+It shows that the payment goes on, and then that it is done. If there is an error, the
+thumb goes back, and somebody can try it again. A `StyledHoldToConfirm` is a button to
+hold for the same.
+
 ### Say something
 
 ```dart
@@ -380,6 +394,10 @@ StyledFollowEnd(
 
 With a `keepInView`, a new question always goes to the end, and stays at the top while a
 long answer comes in below it.
+
+Around the field for a new message, a `StyledMentions` opens a list of people after an
+"@", or one of things to do after a "/". With a `suggestion`, a `StyledTextField` also
+shows how the text could go on, and the tab key takes that.
 
 <img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/chat.webp" width="800" alt="A chat with somebody who cuts shapes out of paper. The steps of her work get check marks, and a sheet of paper turns into a star. Its corners get rounder, and new lines light up in its code. Then the whole chat gets another look, a plus sign grows into a menu of shapes, and the star turns into a flower.">
 
@@ -435,6 +453,52 @@ RawFormField<bool>(
   ),
 )
 ```
+
+### Pictures
+
+A `StyledThumbnail` is a small picture that opens in front of the whole app:
+
+```dart
+final photos = [
+  for (final photo in trip.photos)
+    RawViewerImage(NetworkImage(photo.url), title: photo.name),
+];
+
+Wrap(
+  spacing: 8,
+  runSpacing: 8,
+  children: [
+    for (final (index, _) in photos.indexed)
+      StyledThumbnail(images: photos, index: index),
+  ],
+)
+```
+
+The small one can have any shape, a frame and a shadow, and all of that opens into the
+large one. There, somebody can go to the next one and look closer. At the end, the
+picture goes back to its place on the page.
+
+### Boards and tables
+
+A `StyledBoard` has cards in columns, such as the tasks of a team:
+
+```dart
+StyledBoard<Task>(
+  columns: [
+    for (final step in Step.values)
+      RawBoardColumn(id: step, label: step.name, items: tasks[step]!),
+  ],
+  labelOf: (task) => task.name,
+  itemBuilder: (context, task) => Text(task.name),
+  onMove: (move) => setState(() {
+    tasks[move.from.column]!.removeAt(move.from.index);
+    tasks[move.to.column]!.insert(move.to.index, move.item);
+  }),
+)
+```
+
+A `StyledDataTable` sorts its rows, selects some of them and has pages. With a
+`detailBuilder`, a row can open and show more than its cells.
 
 ### Charts
 

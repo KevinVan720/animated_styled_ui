@@ -4,9 +4,9 @@ import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
-import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/pictures.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/rendering.dart';
@@ -101,7 +101,13 @@ class StyledMedia extends StatelessWidget {
           aspectRatio: max(0.01, ratio.values.single),
           child: child,
         ),
-        child: _Pictures(image: image, fit: fit),
+        child: Pictures(
+          image: image,
+          fit: fit,
+          instead: const Center(
+            child: FittedBox(child: StyledGlyph(StyledGlyph.picture, size: 28)),
+          ),
+        ),
       ),
     );
     return Place(
@@ -148,102 +154,6 @@ class StyledMedia extends StatelessWidget {
       ..add(DoubleProperty('aspectRatio', aspectRatio))
       ..add(EnumProperty<BoxFit>('fit', fit, defaultValue: BoxFit.cover))
       ..add(StringProperty('semanticLabel', semanticLabel, defaultValue: null));
-  }
-}
-
-/// One of the pictures that there were.
-class _Picture {
-  _Picture(this.image, this.fit, {this.isFirst = false});
-
-  final ImageProvider? image;
-  final BoxFit fit;
-
-  /// Whether there was nothing before it.
-  final bool isFirst;
-
-  /// Whether there is something to see: the picture, or the icon if there is
-  /// none.
-  bool isThere = false;
-}
-
-/// The picture, and the one before it until the new one has loaded.
-class _Pictures extends StatefulWidget {
-  const _Pictures({required this.image, required this.fit});
-
-  final ImageProvider? image;
-  final BoxFit fit;
-
-  @override
-  State<_Pictures> createState() => _PicturesState();
-}
-
-class _PicturesState extends State<_Pictures> {
-  late final _all = [_Picture(widget.image, widget.fit, isFirst: true)];
-
-  @override
-  void didUpdateWidget(_Pictures oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final _Pictures(:image, :fit) = widget;
-    if (image == oldWidget.image && fit == oldWidget.fit) return;
-    _all
-      // Nobody has seen these.
-      ..removeWhere((picture) => !picture.isThere)
-      ..add(_Picture(image, fit));
-  }
-
-  /// This is called while the picture is built, so the others can only go away
-  /// after that.
-  void _onArrive(_Picture picture) {
-    if (picture.isThere) return;
-    picture.isThere = true;
-    if (_all.length < 2) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      for (final picture in _all)
-        KeyedSubtree(key: ObjectKey(picture), child: _build(picture)),
-    ],
-  );
-
-  Widget _build(_Picture picture) {
-    final isGone = picture != _all.last && _all.last.isThere;
-    Widget layer(Widget child, {required bool isThere, required bool isNew}) {
-      if (isThere) _onArrive(picture);
-      return MovingBox(
-        style: Style(
-          motion: motionIn(context, BaseLook.of(context).slowMotion),
-          hidden: const Style(opacity: 0),
-        ),
-        // One that is there from the start doesn't have to come.
-        startsHidden: isNew || !picture.isFirst,
-        hidden: !isThere || isGone,
-        onEnd: isGone ? () => setState(() => _all.remove(picture)) : null,
-        child: child,
-      );
-    }
-
-    const icon = Center(
-      child: FittedBox(child: StyledGlyph(StyledGlyph.picture, size: 28)),
-    );
-    return switch (picture.image) {
-      final image? => Image(
-        image: image,
-        fit: picture.fit,
-        excludeFromSemantics: true,
-        gaplessPlayback: true,
-        frameBuilder: (context, child, frame, wasThere) =>
-            layer(child, isThere: frame != null, isNew: !wasThere),
-        errorBuilder: (context, error, stackTrace) =>
-            layer(icon, isThere: true, isNew: true),
-      ),
-      null => layer(icon, isThere: true, isNew: false),
-    };
   }
 }
 

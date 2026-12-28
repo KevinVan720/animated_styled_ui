@@ -1,3 +1,4 @@
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/row_actions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -20,6 +21,8 @@ class OuterButton extends StatefulWidget {
     required this.onPressed,
     this.enabled = true,
     this.selected,
+    this.isOpen,
+    this.onStatesChanged,
     this.focusNode,
     this.autofocus = false,
     required this.builder,
@@ -33,6 +36,14 @@ class OuterButton extends StatefulWidget {
 
   /// Whether it is chosen. With null, a screen reader says nothing about that.
   final bool? selected;
+
+  /// Whether what it opens is open. With null, a screen reader says nothing
+  /// about that.
+  final bool? isOpen;
+
+  /// Called with the new states, as the [builder] gets them. This is for a box
+  /// around the button.
+  final ValueChanged<Set<WidgetState>>? onStatesChanged;
 
   /// How it gets the focus.
   final FocusNode? focusNode;
@@ -51,23 +62,30 @@ class _OuterButtonState extends State<OuterButton> {
   /// Whether the last finger was on a control in the button.
   bool _isElsewhere = false;
 
+  Set<WidgetState> _seen(Set<WidgetState> states) =>
+      _isElsewhere ? states.difference({WidgetState.pressed}) : states;
+
   @override
   Widget build(BuildContext context) => RawButton(
     onPressed: widget.onPressed,
     enabled: widget.enabled,
     selected: widget.selected ?? false,
     semanticSelected: widget.selected,
+    expanded: widget.isOpen,
     mergeSemantics: false,
+    onStatesChanged: switch (widget.onStatesChanged) {
+      final onStatesChanged? => (states) => onStatesChanged(_seen(states)),
+      null => null,
+    },
     focusNode: widget.focusNode,
     autofocus: widget.autofocus,
     builder: (context, states, _) => _Target(
       // This is called before the button knows that somebody presses it.
       onDown: ({required isOnControl}) => _isElsewhere = isOnControl,
-      child: RowActionsHere(
-        child: widget.builder(
-          context,
-          _isElsewhere ? states.difference({WidgetState.pressed}) : states,
-        ),
+      child: SaysIfOpen(
+        widget.isOpen,
+        toggle: widget.onPressed,
+        child: RowActionsHere(child: widget.builder(context, _seen(states))),
       ),
     ),
   );
