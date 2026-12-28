@@ -2,6 +2,7 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -136,15 +137,19 @@ extension Reading on WidgetTester {
   /// What the first box in something looks like, or will look like soon.
   Style lookIn(Finder finder, [int index = 0]) => looksIn(finder)[index];
 
-  /// The style that a text really has.
-  TextStyle textStyleOf(String text) =>
-      (renderObject(
-            find.descendant(
-              of: find.text(text),
-              matching: find.byType(RichText),
-            ),
-          ) as dynamic).text.style
-          as TextStyle;
+  /// The style that a text really has at its first letter.
+  TextStyle textStyleOf(String text) {
+    final paragraph = renderObject<RenderParagraph>(
+      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    );
+    InlineSpan span = paragraph.text;
+    var style = span.style!;
+    while (span is TextSpan && span.text == null) {
+      span = span.children!.first;
+      style = style.merge(span.style);
+    }
+    return style;
+  }
 
   /// Presses a key, and waits until everything has stopped.
   Future<void> pressKey(LogicalKeyboardKey key) async {

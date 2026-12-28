@@ -44,7 +44,13 @@ void main() {
   );
 
   /// The list in these is that of the app.
-  const lists = {'page', 'page with a large title', 'refresh indicator'};
+  const lists = {
+    'page',
+    'page with a large title',
+    'refresh indicator',
+    'followed list',
+    'followed list without news',
+  };
 
   /// These scroll as a whole. With a key, they remember their place, as a list
   /// does.

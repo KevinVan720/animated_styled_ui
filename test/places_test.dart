@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:animated_styled_ui/src/code_lines.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -40,8 +41,8 @@ StyledThemeData _theme(double more, {bool hasLetters = false}) {
 }
 
 /// The boxes and the texts on the screen, and where they are.
-Map<Element, (String, Rect)> _places(WidgetTester tester) {
-  final result = <Element, (String, Rect)>{};
+Map<Object, (String, Rect)> _places(WidgetTester tester) {
+  final result = <Object, (String, Rect)>{};
   void visit(Element element) {
     if (element is RenderObjectElement) {
       final object = element.renderObject;
@@ -52,12 +53,22 @@ Map<Element, (String, Rect)> _places(WidgetTester tester) {
           object is RenderBox &&
           object.attached &&
           object.hasSize) {
-        result[element] = (
+        var place = Offset.zero & object.size;
+        // A text that is still being written has the size for its new words
+        // before anybody can see them. But its first letter never moves.
+        if ('${object.runtimeType}' == '_RenderArriving') {
+          const first = TextSelection(baseOffset: 0, extentOffset: 1);
+          place = (object as RenderParagraph)
+              .getBoxesForSelection(first)
+              .first
+              .toRect();
+        }
+        // A line of a code fades into another one in the same place. So that is
+        // another text, as if it had an element of its own.
+        final code = element.findAncestorWidgetOfExactType<CodeLines>();
+        result[code == null ? element : (element, name)] = (
           name,
-          MatrixUtils.transformRect(
-            object.getTransformTo(null),
-            Offset.zero & object.size,
-          ),
+          MatrixUtils.transformRect(object.getTransformTo(null), place),
         );
       }
     }

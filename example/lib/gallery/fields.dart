@@ -2,6 +2,7 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import '../sign_up_form.dart';
 import 'demo.dart';
 
 const _cities = {
@@ -27,6 +28,11 @@ Future<Map<String, String>> _findCities(String text) async {
 }
 
 final fieldDemos = [
+  Demo(
+    'Form',
+    'Send it, and it goes to the first field with something missing.',
+    (context) => const SignUpForm(),
+  ),
   Demo(
     'Text field',
     'For a text of any length.',

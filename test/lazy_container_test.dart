@@ -209,6 +209,42 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('It gets a box when an animation sets out, and follows it', (
+    tester,
+  ) async {
+    const wide = Style(padding: EdgeInsets.all(20));
+    final value = AnimationController(vsync: tester);
+    addTearDown(value.dispose);
+    Widget page({required bool hasBegun}) => app(
+      LazyContainer(
+        style: const Style(motion: motion),
+        animations: [
+          Keyframes(const [
+            Style(padding: EdgeInsets.zero),
+            wide,
+          ], timeline: StyleTimeline.animation(value)),
+        ],
+        hasBegun: hasBegun,
+        startsHidden: false,
+        child: const _Words(),
+      ),
+    );
+    double space() =>
+        tester.getTopLeft(find.byType(_Words)).dy -
+        tester.getTopLeft(find.byType(LazyContainer)).dy;
+    await tester.pumpWidget(page(hasBegun: false));
+    final state = tester.state(find.byType(_Words));
+    expect(box, findsNothing);
+    await tester.pumpWidget(page(hasBegun: true));
+    expect(box, findsOne);
+    for (final share in [0.3, 0.8, 1.0, 0.5]) {
+      value.value = share;
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(space(), moreOrLessEquals(20 * share, epsilon: 0.01));
+    }
+    expect(tester.state(find.byType(_Words)), same(state));
+  });
+
   testWidgets('The child keeps its state', (tester) async {
     await tester.pumpWidget(lazy(const Style()));
     final state = tester.state(find.byType(_Words));

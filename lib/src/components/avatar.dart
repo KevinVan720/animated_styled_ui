@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -10,7 +12,7 @@ import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart'
-    show RawWidgetsLocalizations, upperCaseFor;
+    show RawWidgetsLocalizations, avatarGroupStep, upperCaseFor;
 
 /// The picture of a person, or the first letters of the name.
 ///
@@ -189,7 +191,18 @@ class _StyledAvatarGroupState extends State<StyledAvatarGroup> {
   Widget build(BuildContext context) {
     final StyledAvatarGroup(:avatars, :semanticLabel) = widget;
     final words = RawWidgetsLocalizations.of(context);
-    final first = _seats.where((seat) => !seat.isGoing).firstOrNull;
+    final staying = [
+      for (final seat in _seats)
+        if (!seat.isGoing) seat,
+    ];
+    final looks = {for (final seat in _seats) seat: _lookFor(seat)};
+    // The widest letters say how far everybody is from the next one.
+    var share = _share;
+    for (final seat in staying) {
+      if (seat == staying.last) break;
+      final free = _Letters.freeIn(context, seat.avatar!, look: looks[seat]!);
+      share = math.max(share, free);
+    }
     return Semantics(
       container: true,
       image: true,
@@ -203,7 +216,12 @@ class _StyledAvatarGroupState extends State<StyledAvatarGroup> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final seat in _seats) _build(seat, isFirst: seat == first),
+              for (final seat in _seats)
+                _build(
+                  seat,
+                  look: looks[seat]!,
+                  share: seat == staying.firstOrNull ? 1 : share,
+                ),
             ],
           ),
         ),
@@ -211,10 +229,13 @@ class _StyledAvatarGroupState extends State<StyledAvatarGroup> {
     );
   }
 
-  Widget _build(_Seat seat, {required bool isFirst}) {
+  /// How much of somebody is free if somebody else is on top.
+  static const _share = 0.8;
+
+  Style _lookFor(_Seat seat) {
     final StyledAvatarGroup(:avatars, :style) = widget;
-    final _Seat(:avatar, :isNew, :isGoing) = seat;
-    final look = _lookOf(
+    final avatar = seat.avatar;
+    return _lookOf(
       context,
       size: (avatar ?? avatars.firstOrNull)?.size ?? 40,
       style: switch ((style, avatar?.style)) {
@@ -223,11 +244,15 @@ class _StyledAvatarGroupState extends State<StyledAvatarGroup> {
       },
       isInGroup: true,
     );
+  }
+
+  Widget _build(_Seat seat, {required Style look, required double share}) {
+    final _Seat(:avatar, :isNew, :isGoing) = seat;
     return Room(
       key: PartKey(seat.key),
       isOpen: !isGoing,
       startsClosed: isNew,
-      share: isFirst ? 1 : 0.8,
+      share: share,
       // Each one is on top of the one before it. While the first one comes or
       // goes, it is below the next one instead.
       alignment: seat == _seats.first && (isNew || isGoing)
@@ -444,11 +469,50 @@ class _Letters extends StatelessWidget {
   final Style look;
   final Widget child;
 
+  /// A style can also have a font size. Then they stay like that, as long as
+  /// there is enough space.
+  static bool _isFitting(Style look) => look.textStyle?.fontSize == null;
+
+  /// How much of an [avatar] in a group has to be free, so that nobody covers a
+  /// letter.
+  static double freeIn(
+    BuildContext context,
+    StyledAvatar avatar, {
+    required Style look,
+  }) {
+    final locale = Localizations.maybeLocaleOf(context);
+    final (letters, style) = switch (avatar.child) {
+      null => (_initialsOf(avatar.name, locale), null),
+      Text(:final data?, :final style) => (data, style),
+      _ => ('', null),
+    };
+    final isFitting = _isFitting(look), size = look.width ?? avatar.size;
+    final step = avatarGroupStep(
+      context,
+      step: 0,
+      size: size,
+      ring: look.side?.strokeOutset ?? 0,
+      initials: [
+        // In a picture, there aren't any.
+        if (avatar.image == null)
+          (
+            letters,
+            const TextStyle()
+                .merge(look.textStyle)
+                .merge(isFitting ? const TextStyle(fontSize: 38) : null)
+                .merge(style),
+          ),
+      ],
+      drawnWidth: (width) => isFitting
+          ? width * size / math.max(100, width + 20)
+          : width * math.min(1, size / (width + 8)),
+    );
+    return step / size;
+  }
+
   @override
   Widget build(BuildContext context) {
-    // A style can also have a font size. Then they stay like that, as long as
-    // there is enough space.
-    final isFitting = look.textStyle?.fontSize == null;
+    final isFitting = _isFitting(look);
     return FittedBox(
       fit: isFitting ? BoxFit.contain : BoxFit.scaleDown,
       child: ConstrainedBox(

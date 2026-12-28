@@ -208,6 +208,7 @@ class PageStyles {
   /// theme of Material, the texts usually change with it.
   List<Object?> _look() => [
     _page.getInheritedWidgetOfExactType<DefaultTextStyle>(),
+    _page.getInheritedWidgetOfExactType<RestingTextStyle>()?.style,
     textOfPage(_page),
     _page.getInheritedWidgetOfExactType<IconTheme>(),
     ...?switch (_page.getInheritedWidgetOfExactType<AllThemes>()) {

@@ -89,7 +89,7 @@ class TurningLabel extends StatelessWidget {
       listenable: turn,
       builder: (context, _) {
         final beside = clampDouble(turn.values.first, 0, 1);
-        final letters = DefaultTextStyle.of(context).style.fontSize ?? 14;
+        final letters = lettersOf(context).fontSize ?? 14;
         final scale = MediaQuery.textScalerOf(context).scale(letters) / letters;
         return MediaQuery.withClampedTextScaling(
           maxScaleFactor: beside == 1

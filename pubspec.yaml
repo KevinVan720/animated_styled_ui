@@ -1,6 +1,6 @@
 name: animated_styled_ui
-description: A complete design system without a look of its own. 101 components only need your styles, move smoothly from any style to any other, and work with a keyboard and a screen reader.
-version: 0.1.0-beta.3
+description: A complete design system without a look of its own. 109 components only need your styles, move smoothly from any style to any other, and work with a keyboard and a screen reader.
+version: 0.1.0-beta.4
 repository: https://github.com/KevinVan720/animated_styled_ui
 issue_tracker: https://github.com/KevinVan720/animated_styled_ui/issues
 topics:
@@ -16,6 +16,8 @@ screenshots:
     path: screenshots/looks.webp
   - description: Any shape can turn into any other one. All of this is in the example app.
     path: screenshots/shapes.webp
+  - description: A chat in the example app. Everything in it comes, grows and changes without a jump.
+    path: screenshots/chat.webp
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
@@ -24,8 +26,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  animated_styled_widget: ^1.0.0-beta.5
-  ui_core: ^3.14.0
+  animated_styled_widget: ^1.0.0-beta.6
+  ui_core: ^3.17.1
 
 dev_dependencies:
   flutter_test:
@@ -33,4 +35,4 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   leak_tracker_flutter_testing: ^3.0.8
   material_ui: ^1.14.0
-  ui_core_test: ^2.5.0
+  ui_core_test: ^2.8.1

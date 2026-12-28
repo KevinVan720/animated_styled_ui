@@ -1,6 +1,8 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/chart_marks.dart' show between;
 import 'package:animated_styled_ui/src/morphing.dart';
+import 'package:animated_styled_ui/src/motions.dart' show Gliding;
+import 'package:animated_styled_ui/src/moving_rows.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -80,6 +82,36 @@ void main() {
   testWidgets('Something is simply there at first', (tester) async {
     await show(tester, 3);
     expect(now, 3);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('It is there at once where nobody sees it', (tester) async {
+    late double now, place;
+    Future<void> show(double value) => tester.pumpWidget(
+      app(
+        // As on a page that is behind another one.
+        TickerMode(
+          enabled: false,
+          child: Morphing(
+            value: value,
+            between: between,
+            motion: spring,
+            builder: (context, value) => Gliding(
+              places: [value.value],
+              motion: spring,
+              builder: (context, places) {
+                now = value.value;
+                place = places.values.single;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(3);
+    await show(5);
+    expect((now, place), (5, 5));
     expect(tester.hasRunningAnimations, isFalse);
   });
 
@@ -175,6 +207,63 @@ void main() {
       await show(tester, 0, motion: motion);
       expect(now, 0);
     }
+  });
+
+  testWidgets('Nothing goes back if the clock of the device does', (
+    tester,
+  ) async {
+    late double turned, moved;
+    Widget follow(Listenable something, VoidCallback look) => ListenableBuilder(
+      listenable: something,
+      builder: (context, _) {
+        look();
+        return const SizedBox();
+      },
+    );
+    Future<void> show(double value, List<int> rows) => tester.pumpWidget(
+      app(
+        Column(
+          children: [
+            Morphing(
+              value: value,
+              between: between,
+              motion: spring,
+              builder: (context, now) => follow(now, () => turned = now.value),
+            ),
+            Gliding(
+              places: [value],
+              motion: spring,
+              builder: (context, places) =>
+                  follow(places, () => moved = places.values.first),
+            ),
+            MovingRows(
+              motion: spring,
+              children: [
+                for (final row in rows) Text('$row', key: ValueKey(row)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    (double, double, double) look() =>
+        (turned, moved, tester.getTopLeft(find.text('2')).dy);
+    await show(0, [1, 2]);
+    final start = look();
+    await show(100, [2, 1]);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 80));
+    final before = look();
+    expect(before.$1, inExclusiveRange(1, 99));
+    expect(before.$2, inExclusiveRange(1, 99));
+    expect(before.$3, lessThan(start.$3 - 1));
+    final now = tester.binding.currentSystemFrameTimeStamp;
+    tester.binding
+      ..handleBeginFrame(now - const Duration(seconds: 3))
+      ..handleDrawFrame();
+    expect(look(), before);
+    await tester.pumpAndSettle();
+    expect((turned, moved), (100, 100));
   });
 
   testWidgets('It can go away on its way', (tester) async {

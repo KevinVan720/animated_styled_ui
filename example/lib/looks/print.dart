@@ -240,6 +240,15 @@ StyledThemeData print(Shades shades) {
     timelineMark: mark.merge(const Style(shape: RoundedRectangleBorder())),
     timelineLine: Style(color: ink),
     messageBubble: mark.merge(Style(color: paper, selected: chosen)),
+    soundBar: mark.merge(
+      Style(
+        width: 8,
+        color: paper,
+        shape: const RoundedRectangleBorder(),
+        selected: Style(color: third),
+      ),
+    ),
+    workMark: mark.merge(const Style(shape: RoundedRectangleBorder())),
     media: Style(side: edge, shadows: drop),
     scrollbarThumb: Style(shape: const RoundedRectangleBorder(), color: ink),
     tag: mark,
@@ -279,5 +288,18 @@ StyledThemeData print(Shades shades) {
     ),
     meterFill: Style(shape: const RoundedRectangleBorder(), side: edge),
     chartMark: mark.merge(const Style(shape: RoundedRectangleBorder())),
+    codeBlock: card,
+    // Like in an old computer.
+    arrivingCursor: Style(
+      width: 9,
+      height: 16,
+      shape: const RoundedRectangleBorder(),
+      color: ink,
+    ),
+    // And like a counter with wheels.
+    counter: const Style(
+      clipBehavior: Clip.hardEdge,
+      hidden: Style(opacity: 1, offsetFraction: Offset(0, 1)),
+    ),
   );
 }

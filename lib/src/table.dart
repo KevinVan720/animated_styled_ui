@@ -187,7 +187,7 @@ class TableLook {
   /// word of its name, and for some letters.
   ColumnSpaces spacesFor(List<ColumnFacts> columns) {
     final scaler = MediaQuery.textScalerOf(_context);
-    final letters = DefaultTextStyle.of(_context).style.merge(box.textStyle);
+    final letters = lettersOf(_context).merge(box.textStyle);
     double sizeIn(Style look) =>
         scaler.scale(letters.merge(look.textStyle).fontSize ?? 14);
     final size = sizeIn(row(isLast: true));

@@ -62,7 +62,7 @@ class _MoodSceneState extends State<MoodScene> {
                     width: mood.size.width * 22,
                     height: mood.size.height * 22,
                     shape: mood.shape,
-                    color: DefaultTextStyle.of(context).style.color!
+                    color: RestingTextStyle.of(context).color!
                         .withValues(alpha: 0.35),
                     // The mark is on top of it then.
                     opacity: mood == _mood ? 0 : 1,

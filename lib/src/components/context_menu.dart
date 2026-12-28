@@ -178,7 +178,7 @@ class _StyledContextMenuState extends State<StyledContextMenu> with KeepsMenus {
                 look: lookInside(look),
                 states: states,
                 ground: base.inside(look).page,
-                child: InPopupArea(outside: context, child: widget.child),
+                child: widget.child,
               ),
             ),
           ),

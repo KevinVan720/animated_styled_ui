@@ -657,6 +657,84 @@ void main() {
       expect(find.text('B'), findsNothing);
     });
 
+    testWidgets('never covers a letter', (tester) async {
+      Future<List<double>> ways(
+        List<StyledAvatar> avatars,
+        List<String> letters,
+      ) async {
+        await tester.pumpWidget(app(StyledAvatarGroup(avatars: avatars)));
+        await tester.pumpAndSettle();
+        // There is a line around the next one.
+        for (final (index, text) in letters.indexed.skip(1)) {
+          final last = tester.getRect(find.text(letters[index - 1])).right;
+          expect(left(tester, text) - 2 - last, greaterThan(0.99));
+        }
+        return [
+          for (final (index, text) in letters.indexed.skip(1))
+            left(tester, text) - left(tester, letters[index - 1]),
+        ];
+      }
+
+      // The widest letters decide for everybody.
+      final [first, second, third] = await ways(
+        const [
+          StyledAvatar(name: 'Ada'),
+          StyledAvatar(name: 'Willy Wonka'),
+          StyledAvatar(name: 'Bob'),
+          StyledAvatar(name: 'Cleo'),
+        ],
+        ['A', 'WW', 'B', 'C'],
+      );
+      expect(first, greaterThan(35));
+      expect(second, closeTo(first, 0.01));
+      expect(third, closeTo(first, 0.01));
+
+      // Nobody is on top of the last one, and nobody sees the letters below a
+      // picture.
+      expect(
+        await ways(
+          const [
+            StyledAvatar(name: 'Ada'),
+            StyledAvatar(name: 'Bob'),
+            StyledAvatar(name: 'Willy Wonka'),
+          ],
+          ['A', 'B', 'WW'],
+        ),
+        [32, 32],
+      );
+      await tester.pumpWidget(
+        app(
+          const StyledAvatarGroup(
+            avatars: [
+              StyledAvatar(name: 'Willy Wonka', image: Photo(blue)),
+              StyledAvatar(name: 'Bob'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(left(tester, 'B') - left(tester, 'WW'), 32);
+
+      // Somebody can also have other letters, or some with another size.
+      await ways(
+        const [
+          StyledAvatar(name: 'Support', child: Text('24h')),
+          StyledAvatar(name: 'Bob'),
+        ],
+        ['24h', 'B'],
+      );
+      await ways(
+        const [
+          StyledAvatar(
+            name: 'Willy Wonka',
+            style: Style(textStyle: TextStyle(fontSize: 18)),
+          ),
+          StyledAvatar(name: 'Bob'),
+        ],
+        ['WW', 'B'],
+      );
+    });
+
     testWidgets('begins at the right for a language from the right', (
       tester,
     ) async {

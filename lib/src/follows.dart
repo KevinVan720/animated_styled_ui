@@ -1,4 +1,3 @@
-import 'package:animated_styled_ui/src/motions.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -7,8 +6,8 @@ class Follows extends SingleChildRenderObjectWidget {
   /// Creates something that a painter with the same [places] draws.
   const Follows({super.key, required this.places, required super.child});
 
-  /// What moves.
-  final Glide places;
+  /// What moves, such as a `Glide`.
+  final Listenable places;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -25,8 +24,8 @@ class Follows extends SingleChildRenderObjectWidget {
 class _RenderFollows extends RenderProxyBox {
   _RenderFollows(this._places);
 
-  Glide _places;
-  set places(Glide value) {
+  Listenable _places;
+  set places(Listenable value) {
     if (value == _places) return;
     if (attached) _places.removeListener(redraw);
     _places = value;

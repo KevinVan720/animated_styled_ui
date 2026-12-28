@@ -2,11 +2,13 @@ import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/changing_parts.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
+import 'package:animated_styled_ui/src/components/work_mark.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/tone.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
@@ -61,13 +63,16 @@ class StyledTimeline extends StatelessWidget {
     final base = BaseLook.of(context);
     final marks = [
       for (final entry in entries)
-        lookOf(
-          context,
-          base: base,
-          plain: _plainMark(base, entry),
-          part: (theme) => theme.timelineMark,
-          own: markStyle?.merge(entry.markStyle) ?? entry.markStyle,
-        ),
+        switch (_workIn(entry.icon)) {
+          final work? => _placeOf(context, work).merge(entry.markStyle),
+          null => lookOf(
+            context,
+            base: base,
+            plain: _plainMark(base, entry),
+            part: (theme) => theme.timelineMark,
+            own: markStyle?.merge(entry.markStyle) ?? entry.markStyle,
+          ),
+        },
     ];
     // All titles start at the same place.
     final widest = marks.fold(0.0, (most, mark) => max(most, mark.width ?? 0));
@@ -96,7 +101,7 @@ class StyledTimeline extends StatelessWidget {
       own: timeStyle,
     );
     final slide = slideIn(context, base.slowMotion);
-    final fontSize = DefaultTextStyle.of(context).style.fontSize ?? 14;
+    final fontSize = lettersOf(context).fontSize ?? 14;
     return LimitedBox(
       maxWidth: Place.fieldWidth,
       child: ComeAndGo(
@@ -114,6 +119,7 @@ class StyledTimeline extends StatelessWidget {
                   letters:
                       MediaQuery.textScalerOf(context).scale(fontSize) * 0.7,
                   mark: ExcludeSemantics(
+                    excluding: _workIn(entry.icon) == null,
                     child: MovingBox(
                       style: Style(width: widest, motion: slide),
                       child: Hug(
@@ -217,6 +223,9 @@ class StyledTimelineEntry with Diagnosticable {
   final StyledTone tone;
 
   /// What is in the mark, such as an [Icon]. Then the mark is larger.
+  ///
+  /// A [StyledWorkMark] is the mark itself, and only has its own look. It grows
+  /// with the letters, and a screen reader says how that work stands.
   final Widget? icon;
 
   /// What only the mark of this entry looks like, on top of
@@ -240,6 +249,24 @@ class StyledTimelineEntry with Diagnosticable {
         ),
       );
   }
+}
+
+/// The mark of some work, if that is all that there is in an [icon].
+StyledWorkMark? _workIn(Widget? icon) => switch (icon) {
+  final StyledWorkMark work => work,
+  KeyedSubtree(:final child) => _workIn(child),
+  _ => null,
+};
+
+/// The mark of some [work] has a look of its own, so this is only its place.
+Style _placeOf(BuildContext context, StyledWorkMark work) {
+  final Size(:width, :height) = sizeOfWorkMark(context, work);
+  return Style(
+    width: width,
+    height: height,
+    shape: const CircleBorder(),
+    motion: BaseLook.of(context).motion,
+  );
 }
 
 Style _plainMark(BaseLook base, StyledTimelineEntry entry) {

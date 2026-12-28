@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/continuing.dart';
 import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
@@ -59,18 +60,21 @@ class Part extends StatelessWidget {
       ground: ground,
       child: child,
     ),
-    final open => MovingBox(
-      style: look,
-      states: states,
-      startsHidden: false,
-      animations: [
-        Keyframes([
-          closedLookIn(context, look.hidden ?? const Style(opacity: 0))!,
-          const Style(),
-        ], timeline: StyleTimeline.animation(open)),
-      ],
-      ground: ground,
-      child: child,
+    final open => Continuing(
+      open,
+      builder: (context, open) => MovingBox(
+        style: look,
+        states: states,
+        startsHidden: false,
+        animations: [
+          Keyframes([
+            closedLookIn(context, look.hidden ?? const Style(opacity: 0))!,
+            const Style(),
+          ], timeline: StyleTimeline.animation(open)),
+        ],
+        ground: ground,
+        child: child,
+      ),
     ),
   };
 }

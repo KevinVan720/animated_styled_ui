@@ -1,6 +1,6 @@
 import 'package:animated_styled_ui/src/own_places.dart';
 import 'package:animated_styled_ui/src/page.dart';
-import 'package:animated_styled_ui/src/theme.dart';
+import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
 
 /// Where the text style of the page that this [context] is on comes from.
@@ -81,16 +81,13 @@ class PopupContent extends StatelessWidget {
         context.dependOnInheritedElement(page);
       }
     }
+    final texts = style ?? textOfPage(context);
     return DefaultTextStyle(
-      style: style ?? textOfPage(context),
+      style: texts,
       textHeightBehavior: here.textHeightBehavior,
-      child: _WithTexts(
-        child: Ground(
-          color: null,
-          texts: AllThemes.textsOf(context),
-          ink: AllThemes.inkOf(context),
-          child: OwnPlaces(child: child),
-        ),
+      child: RestingTextStyle(
+        style: texts.copyWith(color: RestingTextStyle.of(context).color),
+        child: _WithTexts(child: OwnPlaces(child: child)),
       ),
     );
   }

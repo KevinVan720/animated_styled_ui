@@ -2,6 +2,7 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui_example/components_page.dart';
 import 'package:animated_styled_ui_example/looks/looks.dart';
 import 'package:animated_styled_ui_example/main.dart';
+import 'package:animated_styled_ui_example/sign_up_form.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,13 +44,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull, reason: group);
       }
-      for (final page in [
-        'Components',
-        'Sign up',
-        'Player',
-        'Theme',
-        'Shapes',
-      ]) {
+      for (final page in ['Chat', 'Components', 'Player', 'Theme', 'Shapes']) {
         await goTo(tester, page);
         for (final name in names) {
           await tester.ensureVisible(find.text(name));
@@ -65,28 +60,40 @@ void main() {
     });
   }
 
+  /// The form is among the fields.
+  Future<void> goToForm(WidgetTester tester) async {
+    await goTo(tester, 'Components');
+    await tester.tap(find.text('Fields'));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Finder inForm(Finder finder) =>
+      find.descendant(of: find.byType(SignUpForm), matching: finder);
+  final send = inForm(find.widgetWithText(StyledButton, 'Sign up'));
+
   testWidgets('The form says what is missing', (tester) async {
-    await open(tester, const Size(390, 1000));
-    await goTo(tester, 'Sign up');
-    final send = find.widgetWithText(StyledButton, 'Sign up');
+    await open(tester, const Size(390, 1200));
+    await goToForm(tester);
     await tester.tap(send);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Please enter your email.'), findsOne);
     expect(find.text('Please accept the terms.'), findsOne);
 
     Finder field(String label) => find.descendant(
-      of: find.byWidgetPredicate(
-        (it) => it is StyledTextField && it.labelText == label,
+      of: inForm(
+        find.byWidgetPredicate(
+          (it) => it is StyledTextField && it.labelText == label,
+        ),
       ),
       matching: find.byType(EditableText),
     );
-    await tester.enterText(field('Email').last, 'ada@example.com');
+    await tester.enterText(field('Email'), 'ada@example.com');
     await tester.enterText(field('Password'), 'analytical');
-    await tester.tap(find.text('Choose one'));
+    await tester.tap(inForm(find.text('Choose one')));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Japan'));
+    await tester.tap(find.text('Japan').last);
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('I accept the terms'));
+    await tester.tap(inForm(find.text('I accept the terms')));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(send);
     await tester.pump(const Duration(seconds: 1));
@@ -107,12 +114,11 @@ void main() {
     tester,
   ) async {
     await open(tester, const Size(390, 844));
-    await goTo(tester, 'Sign up');
+    await goToForm(tester);
     tester.view.viewInsets = const FakeViewPadding(bottom: 360);
     await tester.pump();
-    await tester.dragFrom(const Offset(200, 400), const Offset(0, -800));
+    await tester.dragFrom(const Offset(200, 400), const Offset(0, -360));
     await tester.pump(const Duration(seconds: 1));
-    final send = find.widgetWithText(StyledButton, 'Sign up');
     expect(tester.getRect(send).bottom, lessThan(844 - 360));
   });
 

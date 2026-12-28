@@ -203,9 +203,6 @@ void main() {
     await tester.type('/');
     expect(tester.focusedPart, '15');
     await tester.type('/');
-    expect(tester.focusedPart, '15', reason: 'It belongs to the first one.');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pumpAndSettle();
     expect(tester.focusedPart, '2025');
   });
 
@@ -459,6 +456,39 @@ void main() {
         expect(tester.focusedPart, '20');
         await tester.type('26');
         expect(news(heard).skip(2), [DateTime(2026, 6, 20)]);
+      }
+    });
+
+    testWidgets('goes away if the app has another value', (tester) async {
+      for (final (value, parts) in [
+        (null, ['mm', 'dd', 'yyyy']),
+        (DateTime(2026, 7), ['07', '01', '2026']),
+      ]) {
+        await show<DateTime>(
+          tester,
+          null,
+          (now, onChanged) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              date(now, onChanged),
+              StyledButton(
+                onPressed: () => onChanged(value),
+                child: const Text('Reset'),
+              ),
+            ],
+          ),
+        );
+        for (final text in ['6/20/27', '6/20/20', '6/20/2027']) {
+          await tester.tapOnPart(0);
+          await tester.type(text);
+          final finger = await tester.press(find.text('Reset'));
+          await tester.pump();
+          expect(tester.kept<DateTime?>(), isNot(value));
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(tester.kept<DateTime?>(), value);
+          expect(tester.parts, parts, reason: '$text, then $value');
+        }
       }
     });
 

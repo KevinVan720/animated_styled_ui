@@ -46,7 +46,8 @@ there, too. See [In an app that you have already](#in-an-app-that-you-have-alrea
 | **Actions** | button, floating button, icon button, toggle, button group, toggle group, split button, toolbar, link, keyboard key |
 | **Forms** | text field, search field, password field, number field, one-time code, select, combobox, multi-select, checkbox, checkbox group, radio group, switch, slider, range slider, segmented button, chip, rating, file upload, field |
 | **Dates and pickers** | calendar, date picker, date range picker, time picker, date-time picker, wheel picker, ruler picker, dial picker, color picker |
-| **Lists and content** | card, list tile, list section, section header, separator, table, data table, tree, timeline, message bubble, description list, media, avatar, tag, badge, disclosure, accordion |
+| **Lists and content** | card, list tile, list section, section header, separator, table, data table, tree, timeline, description list, media, avatar, tag, badge, disclosure, accordion |
+| **Chats and live content** | message bubble, followed list, animated rows, arriving text, code block, sound bars, work mark, swap, counter |
 | **Scrolling and moving** | scroll area, split view, carousel, reorderable list, swipe actions, refresh indicator |
 | **Overlays** | dialog, alert, bottom sheet, side sheet, action sheet, menu, context menu, popover, hover card, tooltip, tour |
 | **Feedback** | toast, banner, progress bar, progress ring, meter, skeleton, empty state, status view |
@@ -106,6 +107,7 @@ const theme = StyledThemeData(
 | `cornerRadius` | Buttons, fields, cards, menus and dialogs. Smaller parts have less of it |
 | `density` | How much space there is in everything |
 | `motion` | How everything moves |
+| `popupsMorph` | Whether menus and popovers grow out of their button, instead of opening beside it |
 | `glyphs` | The icons that components draw themselves, such as the arrow of a select |
 
 It can also have styles. Four of them are for everything of one kind, and all others for
@@ -213,13 +215,35 @@ showStyledDialog(
 ```
 
 If somebody has asked their device for less motion, all of this only fades, thumbs are
-at their new place at once, and nothing bounces.
+at their new place at once, and nothing bounces. Without any animations, everything
+changes at once.
+
+### Buttons that turn into their menu
+
+A menu can open beside its button, or the button itself turns into it: its shape, its
+color and its shadow grow into those of the menu, and back again. A floating button
+always does that:
+
+```dart
+StyledMenuButton.floating(
+  icon: const Icon(Icons.add),
+  semanticLabel: 'New',
+  items: [
+    StyledMenuItem(label: 'Note', onPressed: addNote),
+    StyledMenuItem(label: 'Photo', onPressed: addPhoto),
+  ],
+)
+```
+
+`StyledPopover.floating` is the same for any other content, such as a small form. All
+other menu buttons and popovers do it with `morphs: true`, or all of them at once with
+`popupsMorph` in the theme.
 
 ### Shapes
 
 Any shape can turn into any other one, even if it is still on the way to a third one:
 
-<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/shapes.webp" width="840" alt="A page of small scenes in motion. A sun turns into a cloud, a raindrop, a bolt and a moon. A button opens into a menu, three dots become a message, and flowers unfold into cards. A box that shows that something loads goes through one shape after another.">
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/shapes.webp" width="840" alt="A page of small scenes in motion. A sun turns into a cloud, a raindrop, a bolt and a moon. A round button grows into its menu, and a plus sign into a flower whose petals are colors to choose from. A ticket is torn at its edge, flowers open into cards, and one box turns from a timer into a song, a message and a seal.">
 
 All of this is in the [example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example/lib/scenes),
 as code to copy. The shapes come from [morphable_shape](https://pub.dev/packages/morphable_shape),
@@ -328,6 +352,39 @@ showStyledToast(
 The message stays above the keyboard and above a navigation bar. Without a mouse, the F6
 key goes to it and back. If a large window has a list and beside it what is open, a
 `StyledToaster` around each of them keeps their messages there.
+
+### Chats
+
+A `StyledFollowEnd` keeps a list at its newest message. If somebody scrolls up, it stays
+where they are, and has a button that brings them back. `StyledAnimatedRows` makes room
+for each message, and in a `StyledArrivingText`, the words of an answer fade in as they
+arrive:
+
+```dart
+StyledFollowEnd(
+  controller: scroll,
+  child: SingleChildScrollView(
+    controller: scroll,
+    child: StyledAnimatedRows(
+      items: messages,
+      spacing: 12,
+      itemBuilder: (context, message) => StyledMessageBubble(
+        text: message.text,
+        outgoing: message.isMine,
+        child: StyledArrivingText(message.text, done: message.isComplete),
+      ),
+    ),
+  ),
+)
+```
+
+With a `keepInView`, a new question always goes to the end, and stays at the top while a
+long answer comes in below it.
+
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/chat.webp" width="800" alt="A chat with somebody who cuts shapes out of paper. The steps of her work get check marks, and a sheet of paper turns into a star. Its corners get rounder, and new lines light up in its code. Then the whole chat gets another look, a plus sign grows into a menu of shapes, and the star turns into a flower.">
+
+This chat is in the [example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example/lib/chat).
+It also has voice messages.
 
 ### Forms
 

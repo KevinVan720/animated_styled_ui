@@ -121,6 +121,8 @@ void main() {
         await tester.pumpWidget(page(ink, paper));
         final first = looks();
         expect(first, isNotEmpty);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(await _followers(tester), isEmpty);
         await tester.pumpAndSettle();
         for (final MapEntry(key: element, value: look) in looks().entries) {
           expect(first[element] ?? look, look);
@@ -128,6 +130,33 @@ void main() {
       });
     }
   }
+}
+
+/// What builds itself again in each frame while the texts of its page fade to
+/// another color, although it doesn't have to.
+Future<Set<String>> _followers(WidgetTester tester) async {
+  const mayFollow = {
+    // They show a text, or something that has the same color.
+    ...{'StyledContainer', 'LazyContainer', 'Builder', 'InText', 'Text'},
+    ...{'RawArrivingText', 'RawTextField', 'Icon', 'IconsLikeText'},
+    ...{'_Drawing', '_Mark'},
+    // This follows something that moves by itself, such as the marks of a chart.
+    'ListenableBuilder',
+    // `ui_core` measures the letters in there.
+    ...{'StyledAvatarGroup', 'StyledCounter'},
+  };
+  await tester.pump(const Duration(milliseconds: 16));
+  final before = {for (final it in tester.allElements) it: it.widget};
+  final followers = <String>{};
+  debugOnRebuildDirtyWidget = (element, _) {
+    // Otherwise, something around it has built it again.
+    if (identical(before[element], element.widget)) {
+      followers.add('${element.widget.runtimeType}'.split('<').first);
+    }
+  };
+  await tester.pump(const Duration(milliseconds: 16));
+  debugOnRebuildDirtyWidget = null;
+  return followers.difference(mayFollow);
 }
 
 /// Does what Flutter does when an app builds everything again without a `const`.

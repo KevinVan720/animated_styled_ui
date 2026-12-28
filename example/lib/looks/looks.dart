@@ -32,6 +32,10 @@ class Look {
   /// another.
   StyledThemeData theme({required bool isDark, Color? color}) => _themeOf(
     Shades(color ?? (isDark ? darkColor : this.color), isDark: isDark),
+  ).merge(_code);
+
+  static const _code = StyledThemeData(
+    codeBlock: Style(textStyle: TextStyle(fontFamily: 'Roboto Mono')),
   );
 
   /// All of them.

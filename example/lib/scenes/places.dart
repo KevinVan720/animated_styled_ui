@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import '../shapes.dart';
 import 'scene.dart';
 
-/// Flowers that open up on their way to the middle. No code follows the list:
-/// a [StyleTimeline.view] does.
+/// Flowers that roll to the middle, and open up on their way. No code follows
+/// the list: a [StyleTimeline.view] does.
 class PlacesScene extends StatefulWidget {
   const PlacesScene({super.key});
 
@@ -79,11 +79,11 @@ class _PlacesSceneState extends State<PlacesScene> {
       ),
       animations: [
         _open(
-          const Style(shape: Petals(count: 8, depth: 12), turns: 0.125),
+          (side) =>
+              Style(shape: const Petals(count: 8, depth: 12), turns: side / 8),
           const Style(
             width: 148,
             height: 164,
-            turns: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.all(Radius.circular(30)),
             ),
@@ -100,11 +100,18 @@ class _PlacesSceneState extends State<PlacesScene> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 34),
+            // This one stays upright.
             StyledContainer(
               style: const Style(),
               animations: [
-                _open(const Style(height: 0, opacity: 0), const Style()),
+                _open((side) => Style(turns: -side / 8), const Style()),
+              ],
+              child: Icon(icon, size: 34),
+            ),
+            StyledContainer(
+              style: const Style(),
+              animations: [
+                _open((_) => const Style(height: 0, opacity: 0), const Style()),
               ],
               child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
@@ -114,11 +121,13 @@ class _PlacesSceneState extends State<PlacesScene> {
     );
   }
 
-  /// Goes from one style to the other one and back, on the way through the list.
-  static Keyframes _open(Style closed, Style open) => Keyframes(
-    [closed, closed, open, closed, closed],
-    stops: const [0, 0.22, 0.5, 0.78, 1],
-    curve: Curves.easeInOut,
-    timeline: const StyleTimeline.view(axis: Axis.horizontal),
-  );
+  /// Goes from a closed style to the open one and back, on the way through the
+  /// list. On the right of the middle, the side is 1, and on the left, it is -1.
+  static Keyframes _open(Style Function(int side) closed, Style open) =>
+      Keyframes(
+        [closed(1), closed(1), open, closed(-1), closed(-1)],
+        stops: const [0, 0.22, 0.5, 0.78, 1],
+        curve: Curves.easeInOut,
+        timeline: const StyleTimeline.view(axis: Axis.horizontal),
+      );
 }

@@ -4,6 +4,7 @@ import 'package:animated_styled_ui/src/components/icon_button.dart';
 import 'package:animated_styled_ui/src/components/kbd.dart';
 import 'package:animated_styled_ui/src/components/tooltip.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/line.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -16,6 +17,7 @@ import 'package:animated_styled_ui/src/surface.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
@@ -112,12 +114,16 @@ class StyledMenuItem with Diagnosticable {
 ///       GestureDetector(onTap: toggle, child: picture),
 /// )
 /// ```
+///
+/// The menu opens beside its button. Or the button itself [morphs] into the
+/// menu, as a [StyledMenuButton.floating] does.
 class StyledMenuButton extends StatelessWidget {
   /// Creates a button with a menu.
   const StyledMenuButton({
     super.key,
     required this.items,
     this.placement = const RawPopoverPlacement(),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.menuStyle,
@@ -126,6 +132,7 @@ class StyledMenuButton extends StatelessWidget {
     this.focusNode,
     required Widget this.child,
   }) : _kind = ButtonKind.normal,
+       icon = null,
        buttonBuilder = null;
 
   /// Creates a menu with a button that looks like a [StyledButton.secondary].
@@ -133,6 +140,7 @@ class StyledMenuButton extends StatelessWidget {
     super.key,
     required this.items,
     this.placement = const RawPopoverPlacement(),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.menuStyle,
@@ -141,6 +149,7 @@ class StyledMenuButton extends StatelessWidget {
     this.focusNode,
     required Widget this.child,
   }) : _kind = ButtonKind.secondary,
+       icon = null,
        buttonBuilder = null;
 
   /// Creates a menu with a button that looks like a [StyledButton.plain].
@@ -148,6 +157,7 @@ class StyledMenuButton extends StatelessWidget {
     super.key,
     required this.items,
     this.placement = const RawPopoverPlacement(),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.menuStyle,
@@ -156,6 +166,7 @@ class StyledMenuButton extends StatelessWidget {
     this.focusNode,
     required Widget this.child,
   }) : _kind = ButtonKind.plain,
+       icon = null,
        buttonBuilder = null;
 
   /// Creates a menu with a button that looks like a [StyledIconButton]: three
@@ -164,6 +175,7 @@ class StyledMenuButton extends StatelessWidget {
     super.key,
     required this.items,
     this.placement = const RawPopoverPlacement(),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.menuStyle,
@@ -172,7 +184,49 @@ class StyledMenuButton extends StatelessWidget {
     this.focusNode,
     Widget icon = const StyledGlyph(RawGlyph.more),
   }) : _kind = ButtonKind.icon,
+       icon = null,
        child = icon,
+       buttonBuilder = null;
+
+  /// Creates a menu with a button that looks like a [StyledButton.floating],
+  /// for all the new things that somebody can add to a page.
+  ///
+  /// The button turns into the menu:
+  ///
+  /// ```dart
+  /// StyledMenuButton.floating(
+  ///   icon: const Icon(plusIcon),
+  ///   semanticLabel: 'Add',
+  ///   items: [
+  ///     StyledMenuItem(label: 'New note', onPressed: addNote),
+  ///     StyledMenuItem(label: 'New photo', onPressed: addPhoto),
+  ///   ],
+  /// )
+  /// ```
+  ///
+  /// It is for the lower right corner of a page, so the menu grows upwards and
+  /// to the left. At another place, it needs another [placement].
+  const StyledMenuButton.floating({
+    super.key,
+    required this.items,
+    this.placement = const RawPopoverPlacement(
+      side: RawPopoverSide.above,
+      align: RawPopoverAlign.end,
+    ),
+    this.morphs = true,
+    this.enabled = true,
+    this.style,
+    this.menuStyle,
+    this.itemStyle,
+    this.semanticLabel,
+    this.focusNode,
+    required Widget this.icon,
+    this.child,
+  }) : assert(
+         child != null || semanticLabel != null,
+         'A button with only an icon needs a semanticLabel.',
+       ),
+       _kind = ButtonKind.floating,
        buttonBuilder = null;
 
   /// Creates a menu that anything can open.
@@ -180,6 +234,7 @@ class StyledMenuButton extends StatelessWidget {
     super.key,
     required this.items,
     this.placement = const RawPopoverPlacement(),
+    this.morphs,
     this.enabled = true,
     this.menuStyle,
     this.itemStyle,
@@ -188,6 +243,7 @@ class StyledMenuButton extends StatelessWidget {
   }) : _kind = ButtonKind.plain,
        style = null,
        focusNode = null,
+       icon = null,
        child = null;
 
   final ButtonKind _kind;
@@ -198,13 +254,23 @@ class StyledMenuButton extends StatelessWidget {
   /// Where the menu opens, if there is enough space.
   final RawPopoverPlacement placement;
 
+  /// Whether the button itself turns into the menu, instead of having it beside
+  /// it. If you leave it out, [StyledThemeData.popupsMorph] says that.
+  ///
+  /// The menu then starts with the shape, the color and the size of the button,
+  /// and covers it. The [placement] says to which side it grows: one that is
+  /// below the button keeps its top edge.
+  ///
+  /// A button of your own fades into the menu.
+  final bool? morphs;
+
   /// Whether the menu can open.
   final bool enabled;
 
   /// What the button looks like, on top of [StyledThemeData.button],
-  /// [StyledThemeData.secondaryButton], [StyledThemeData.plainButton] or
-  /// [StyledThemeData.iconButton]. While the menu is open, it is in the state
-  /// [WidgetState.selected].
+  /// [StyledThemeData.secondaryButton], [StyledThemeData.plainButton],
+  /// [StyledThemeData.iconButton] or [StyledThemeData.floatingButton]. While the
+  /// menu is open beside it, it is in the state [WidgetState.selected].
   final Style? style;
 
   /// What the box around the items looks like, on top of
@@ -222,6 +288,9 @@ class StyledMenuButton extends StatelessWidget {
   /// Lets you give the button the focus.
   final FocusNode? focusNode;
 
+  /// The icon of a [StyledMenuButton.floating].
+  final Widget? icon;
+
   /// What is in the button.
   final Widget? child;
 
@@ -232,6 +301,7 @@ class StyledMenuButton extends StatelessWidget {
   Widget build(BuildContext context) => PopupButton(
     isMenu: true,
     placement: placement,
+    morphs: morphs,
     kind: _kind,
     style: style,
     semanticLabel: semanticLabel,
@@ -250,6 +320,7 @@ class StyledMenuButton extends StatelessWidget {
       ),
     ),
     buttonBuilder: buttonBuilder,
+    icon: icon,
     child: child,
   );
 }
@@ -480,13 +551,14 @@ Style popupLookOf(
 }
 
 /// A button that opens something beside it.
-class PopupButton extends StatelessWidget {
+class PopupButton extends StatefulWidget {
   /// Creates a button with something that opens.
   const PopupButton({
     super.key,
     required this.isMenu,
     required this.placement,
     this.positionDelegate,
+    required this.morphs,
     required this.kind,
     required this.style,
     required this.semanticLabel,
@@ -498,6 +570,7 @@ class PopupButton extends StatelessWidget {
     required this.popupStyle,
     required this.popupBuilder,
     this.buttonBuilder,
+    this.icon,
     required this.child,
   });
 
@@ -511,6 +584,10 @@ class PopupButton extends StatelessWidget {
   /// Says where exactly that is, instead of ui_core. Then the popup can be as
   /// high as the screen.
   final RawPopoverPositionDelegate? positionDelegate;
+
+  /// Whether the button turns into the popup, instead of having it beside it.
+  /// If this is null, the theme says that.
+  final bool? morphs;
 
   /// Whose look the button has, before its [style].
   final ButtonKind kind;
@@ -545,60 +622,145 @@ class PopupButton extends StatelessWidget {
   /// Builds the button, if it isn't one of our own.
   final StyledPopupButtonBuilder? buttonBuilder;
 
+  /// What is before the [child] of a floating button.
+  final Widget? icon;
+
   /// What is in the button.
   final Widget? child;
 
   @override
+  State<PopupButton> createState() => _PopupButtonState();
+}
+
+class _PopupButtonState extends State<PopupButton>
+    with SingleTickerProviderStateMixin {
+  /// What the button and the popup know about each other, if one of them turns
+  /// into the other.
+  Growth? _growth;
+
+  /// Keeps the state of what is in the popup when [_growth] comes or goes.
+  final _content = GlobalKey();
+
+  /// Runs for as long as another tap can still belong to the one before.
+  AnimationController? _secondTap;
+
+  void _onOpenChanged(bool isOpen) {
+    final growth = _growth;
+    if (growth == null || !isOpen) return;
+    growth.isNew = true;
+    (_secondTap ??=
+            AnimationController(
+              vsync: this,
+              duration: kDoubleTapTimeout,
+              animationBehavior: AnimationBehavior.preserve,
+            )..addStatusListener((status) {
+              if (status.isCompleted) _growth?.isNew = false;
+            }))
+        .forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _secondTap?.dispose();
+    _growth?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final PopupButton(
+      :isMenu,
+      :placement,
+      :positionDelegate,
+      :kind,
+      :style,
+      :semanticLabel,
+      :focusNode,
+      :isEnabled,
+      :buttonBuilder,
+    ) = widget;
+    final BaseLook(:popupsMorph, :slowMotion) = BaseLook.of(context);
+    final growth = widget.morphs ?? popupsMorph ? _growth ??= Growth() : null;
+    growth?.placement = placement;
     Style popupLook(RawPopoverSide? side) => popupLookOf(
       context,
       side,
-      plain: plainPopup,
-      part: popupPart,
-      own: popupStyle,
+      plain: growth == null
+          ? widget.plainPopup
+          : Style(motion: slowMotion).merge(widget.plainPopup),
+      part: widget.popupPart,
+      own: widget.popupStyle,
     );
+    final motion = rawMotionOf(popupLook(null).motion);
     final popover = RawPopover(
       role: isMenu ? null : SemanticsRole.dialog,
       arrowKeyNavigation: isMenu,
-      placement: placement,
-      positionDelegate: positionDelegate,
+      // The popup finds its side on its own. While ui_core looks for one, the
+      // popup would be gone for a moment.
+      placement: growth == null ? placement : _withoutFlip(placement),
+      positionDelegate: growth?.placeOf ?? positionDelegate,
       semanticLabel: isMenu ? null : semanticLabel,
+      onOpenChanged: _onOpenChanged,
       // A tap beside it should not do anything else, too.
       consumeOutsideTaps: true,
-      motion: rawMotionOf(popupLook(null).motion),
+      motion: motion,
+      // With this, the page can be used again as soon as it goes away.
+      closeMotion: motion,
       anchorBuilder: (context, anchor) => QuietTooltips(
         isQuiet: anchor.isOpen,
-        child: switch (buttonBuilder) {
-          final build? => build(
-            context,
-            isEnabled ? anchor.toggle : null,
-            anchor.isOpen,
+        child: _growing(growth, switch (buttonBuilder) {
+          final build? => _OwnButton(
+            growth: growth,
+            child: build(
+              context,
+              isEnabled ? anchor.toggle : null,
+              anchor.isOpen,
+            ),
           ),
           null => ButtonBox(
             kind: kind,
             style: style,
             onPressed: isEnabled ? anchor.toggle : null,
-            selected: anchor.isOpen,
+            selected: anchor.isOpen && growth == null,
             isOpen: anchor.isOpen,
+            growth: growth,
             semanticLabel: semanticLabel,
-            around: kind == ButtonKind.icon
-                ? (button) =>
-                      StyledTooltip(message: semanticLabel!, child: button)
-                : null,
+            around: switch (kind) {
+              ButtonKind.icon ||
+              ButtonKind.floating => (button) => OptionalTooltip(
+                message: widget.child == null || kind == ButtonKind.icon
+                    ? semanticLabel
+                    : null,
+                child: button,
+              ),
+              _ => null,
+            },
             focusNode: focusNode,
             isPlaced: true,
-            child: child!,
+            child: switch (kind) {
+              ButtonKind.floating => IconAndText(
+                icon: widget.icon,
+                child: widget.child,
+              ),
+              _ => widget.child!,
+            },
           ),
-        },
+        }),
       ),
       overlayBuilder: (context, info) => InPopup(
         close: info.close,
-        child: Surface(
-          look: popupLook(info.side),
-          open: info.animation,
-          isScrollable: isScrollable,
-          isAsWideAsRows: isMenu,
-          child: Builder(builder: (context) => popupBuilder(context, info)),
+        child: WidthStaysWhileClosing(
+          child: Surface(
+            look: popupLook(info.side),
+            open: info.animation,
+            isScrollable: widget.isScrollable,
+            isAsWideAsRows: isMenu,
+            growth: growth,
+            child: Builder(
+              key: _content,
+              builder: (context) => widget.popupBuilder(context, info),
+            ),
+          ),
         ),
       ),
     );
@@ -614,4 +776,34 @@ class PopupButton extends StatelessWidget {
       child: AroundPopup(child: popover),
     );
   }
+
+  static RawPopoverPlacement _withoutFlip(RawPopoverPlacement placement) =>
+      RawPopoverPlacement(
+        side: placement.side,
+        align: placement.align,
+        gap: placement.gap,
+        margin: placement.margin,
+        flip: false,
+        preferredExtent: placement.preferredExtent,
+        fit: placement.fit,
+        matchAnchorWidth: placement.matchAnchorWidth,
+        maxWidth: placement.maxWidth,
+      );
+
+  static Widget _growing(Growth? growth, Widget button) =>
+      growth == null ? button : ButtonSpace(growth: growth, child: button);
+}
+
+/// A button that the app has brought along. Only its size is known.
+class _OwnButton extends StatelessWidget {
+  const _OwnButton({required this.growth, required this.child});
+
+  final Growth? growth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (growth) {
+    final growth? => GrowingButton(growth: growth, look: null, child: child),
+    null => child,
+  };
 }

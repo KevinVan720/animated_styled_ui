@@ -61,6 +61,7 @@ class StyledThemeData with Diagnosticable {
     this.cornerRadius,
     this.textStyle,
     this.density,
+    this.popupsMorph,
     this.glyphs,
     this.motion,
     this.fields,
@@ -174,6 +175,18 @@ class StyledThemeData with Diagnosticable {
     this.timelineTime,
     this.messageBubble,
     this.messageNote,
+    this.followEnd,
+    this.animatedRow,
+    this.soundBars,
+    this.soundBar,
+    this.workMark,
+    this.swap,
+    this.counter,
+    this.arrivingText,
+    this.arrivingCursor,
+    this.codeBlock,
+    this.codeLabel,
+    this.codeLine,
     this.avatar,
     this.badge,
     this.tag,
@@ -257,6 +270,10 @@ class StyledThemeData with Diagnosticable {
         ),
         _ => null,
       },
+      popupsMorph: switch (json['popupsMorph']) {
+        final bool saved => saved,
+        _ => null,
+      },
       glyphs: null,
       motion: Style.fromJson({'motion': json['motion']}).motion,
       style: (name) => switch (json[name]) {
@@ -280,6 +297,7 @@ class StyledThemeData with Diagnosticable {
     required double? cornerRadius,
     required TextStyle? textStyle,
     required RawDensity? density,
+    required bool? popupsMorph,
     required RawGlyphs? glyphs,
     required StyleMotion? motion,
     required Style? Function(String name) style,
@@ -297,6 +315,7 @@ class StyledThemeData with Diagnosticable {
       cornerRadius: cornerRadius,
       textStyle: textStyle,
       density: density,
+      popupsMorph: popupsMorph,
       glyphs: glyphs,
       motion: motion,
       fields: style('fields'),
@@ -410,6 +429,18 @@ class StyledThemeData with Diagnosticable {
       timelineTime: style('timelineTime'),
       messageBubble: style('messageBubble'),
       messageNote: style('messageNote'),
+      followEnd: style('followEnd'),
+      animatedRow: style('animatedRow'),
+      soundBars: style('soundBars'),
+      soundBar: style('soundBar'),
+      workMark: style('workMark'),
+      swap: style('swap'),
+      counter: style('counter'),
+      arrivingText: style('arrivingText'),
+      arrivingCursor: style('arrivingCursor'),
+      codeBlock: style('codeBlock'),
+      codeLabel: style('codeLabel'),
+      codeLine: style('codeLine'),
       avatar: style('avatar'),
       badge: style('badge'),
       tag: style('tag'),
@@ -522,6 +553,12 @@ class StyledThemeData with Diagnosticable {
   /// the edges of a page: with a padding of 16, its content is right below the
   /// title of a `StyledAppBar`.
   final RawDensity? density;
+
+  /// Whether the button of a menu or a popover turns into that, instead of
+  /// having it beside it. See `StyledMenuButton.morphs`.
+  ///
+  /// Without it, only a floating button does that.
+  final bool? popupsMorph;
 
   /// Other icons for some of the roles that components draw by themselves, such
   /// as the arrow of a select. See `StyledGlyph`.
@@ -1045,6 +1082,78 @@ class StyledThemeData with Diagnosticable {
   /// it, with a font size of 12. It has the same states as the message.
   final Style? messageNote;
 
+  /// The look of the button of a `StyledFollowEnd`. It has the colors, the font
+  /// and the shape of a [secondaryButton], but another size, and nobody can see
+  /// the list through it. If the theme has no shape for it, it is round.
+  ///
+  /// It is at least 36 by 36, with a padding of 8. Its margin of 12 is how far
+  /// it is from the edges of the list. Its [Style.hidden] is how it comes and
+  /// goes, and its [Style.motion] is also how the list gets to its end.
+  final Style? followEnd;
+
+  /// The look of the box around each row of `StyledAnimatedRows`. Without a
+  /// style, there is nothing to see of it, and it has no space around the row.
+  ///
+  /// Its [Style.hidden] is what a row looks like before it comes, and when it
+  /// has gone. Its [Style.motion] is also how its place opens and closes, and
+  /// how a row moves to another place.
+  final Style? animatedRow;
+
+  /// The look of the box around the bars of `StyledSoundBars`. It is 32 high,
+  /// and a finger can also touch it a little above and below. Its
+  /// [Style.motion] is also how the bars get to another place of the sound.
+  final Style? soundBars;
+
+  /// The look of each of these bars. It is 3 wide, with a margin of 1 at both
+  /// sides. Its height is how loud it is there, or at least its
+  /// [Style.minHeight]. A [Style.selfAlignment] says whether all of them are in
+  /// the middle, at the bottom or at the top.
+  ///
+  /// What somebody has already heard or recorded is in the state
+  /// [WidgetState.selected].
+  final Style? soundBar;
+
+  /// The look of a `StyledWorkMark`, which is 20 by 20. A part of its
+  /// [Style.side] runs around it while somebody works. Its signs have the color
+  /// of its [Style.textStyle].
+  ///
+  /// If the work is done, it is in the state [WidgetState.selected], if it has
+  /// failed, in the state [WidgetState.error], and while it has to wait, in the
+  /// state [WidgetState.disabled].
+  final Style? workMark;
+
+  /// The look of what a `StyledSwap` shows. Its [Style.hidden] is what something
+  /// new looks like before it comes. The old one goes to the other side.
+  final Style? swap;
+
+  /// The look of a `StyledCounter`. Its [Style.hidden] is what a digit looks
+  /// like before it comes, if the number goes up. If it goes down, the digits
+  /// come from the other side.
+  final Style? counter;
+
+  /// The look of a `StyledArrivingText`. Its [Style.hidden] is what new words
+  /// look like before they come. The opacity, the offsets, the scale, the turns,
+  /// the color of the text and the box behind it count there.
+  final Style? arrivingText;
+
+  /// The look of the dot at the end of such a text, while more of it is to come.
+  /// It is half as large as the letters: 7 by 7 with a font size of 14.
+  final Style? arrivingCursor;
+
+  /// The look of a `StyledCodeBlock`, with a padding of 12 and a font size of
+  /// 13. Its [Style.textStyle] is that of the code. While the keyboard scrolls
+  /// long lines, it is in the state [WidgetState.focused].
+  final Style? codeBlock;
+
+  /// The look of the text above the code, with a font size of 12.5.
+  final Style? codeLabel;
+
+  /// The look of each line, and of the box behind it, which goes from one side
+  /// of the block to the other. One that a change adds is in the state
+  /// [WidgetState.selected], and one that it takes away in the state
+  /// [WidgetState.error].
+  final Style? codeLine;
+
   /// The look of a `StyledAvatar`. In a `StyledAvatarGroup`, there is also a
   /// border of 2 around each one.
   ///
@@ -1376,6 +1485,18 @@ class StyledThemeData with Diagnosticable {
     'timelineTime': timelineTime,
     'messageBubble': messageBubble,
     'messageNote': messageNote,
+    'followEnd': followEnd,
+    'animatedRow': animatedRow,
+    'soundBars': soundBars,
+    'soundBar': soundBar,
+    'workMark': workMark,
+    'swap': swap,
+    'counter': counter,
+    'arrivingText': arrivingText,
+    'arrivingCursor': arrivingCursor,
+    'codeBlock': codeBlock,
+    'codeLabel': codeLabel,
+    'codeLine': codeLine,
     'avatar': avatar,
     'badge': badge,
     'tag': tag,
@@ -1439,6 +1560,7 @@ class StyledThemeData with Diagnosticable {
     'cornerRadius': cornerRadius,
     'textStyle': textStyle,
     'density': density,
+    'popupsMorph': popupsMorph,
     'glyphs': glyphs,
     'motion': motion,
   };
@@ -1470,6 +1592,7 @@ class StyledThemeData with Diagnosticable {
       cornerRadius: other.cornerRadius ?? cornerRadius,
       textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
       density: other.density ?? density,
+      popupsMorph: other.popupsMorph ?? popupsMorph,
       glyphs: glyphs?.merge(other.glyphs) ?? other.glyphs,
       motion: other.motion ?? motion,
       style: (name) => below[name]?.merge(above[name]) ?? above[name],
@@ -1498,6 +1621,7 @@ class StyledThemeData with Diagnosticable {
       'textStyle': ?Style(textStyle: textStyle).toJson()['textStyle'],
       if (density case RawDensity(:final horizontal, :final vertical))
         'density': {'horizontal': horizontal, 'vertical': vertical},
+      'popupsMorph': ?popupsMorph,
       'motion': ?Style(motion: motion).toJson()['motion'],
       for (final MapEntry(key: name, value: style) in _styles.entries)
         name: ?style?.toJson(),
@@ -1597,8 +1721,9 @@ class StyledTheme extends StatelessWidget {
       errorColor: base.error,
       chartColors: base.chartColors,
       cornerRadius: base.radius,
-      textStyle: DefaultTextStyle.of(context).style,
+      textStyle: RestingTextStyle.of(context),
       density: base.density,
+      popupsMorph: base.popupsMorph,
       glyphs: base.glyphs,
       motion: base.motion,
       style: (name) {
@@ -1622,7 +1747,7 @@ class StyledTheme extends StatelessWidget {
   Widget build(BuildContext context) => AllThemes(
     themes: [if (inherit) ...allOf(context), data],
     ground: data.pageColor ?? AllThemes.groundOf(context),
-    texts: AllThemes.textsOf(context),
+    texts: RestingTextStyle.of(context).color,
     ink: AllThemes.inkOf(context),
     child: child,
   );
@@ -1655,11 +1780,12 @@ class AllThemes extends InheritedTheme {
   /// The color that is behind everything in here, if that is known.
   final Color? ground;
 
-  /// The color that the texts in here have once their box has stopped moving,
-  /// if that is known.
+  /// The color that the texts in here have once their box has come to rest, if
+  /// they have one.
   final Color? texts;
 
-  /// The same for the texts that components in here have to fit.
+  /// The color that components in here have to fit, if it isn't that of the
+  /// [texts].
   ///
   /// A subtitle is paler than the title above it, but a switch in it isn't. So
   /// there, this is still the color of the title.
@@ -1669,26 +1795,12 @@ class AllThemes extends InheritedTheme {
   static Color? groundOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AllThemes>()?.ground;
 
-  /// The color of the [texts] around this [context], if there is no other text
-  /// style in between.
-  ///
-  /// While a page gets dark, for example, its texts slowly get light. With this,
-  /// everything on it can move to its new look right away and only once, and
-  /// doesn't have to follow the texts.
-  static Color? textsOf(BuildContext context) => _knowsTextsAt(context)?.texts;
-
-  /// The [ink] around this [context], if there is no other text style in
-  /// between.
-  static Color? inkOf(BuildContext context) => _knowsTextsAt(context)?.ink;
-
-  static AllThemes? _knowsTextsAt(BuildContext context) {
-    final around = context.getElementForInheritedWidgetOfExactType<AllThemes>();
-    if (around == null) return null;
-    context.dependOnInheritedElement(around);
-    InheritedElement? styleAt(BuildContext context) =>
-        context.getElementForInheritedWidgetOfExactType<DefaultTextStyle>();
-    return styleAt(context) == styleAt(around)
-        ? around.widget as AllThemes
+  /// The [ink] around this [context], if the texts don't have another color
+  /// there than the [texts] in the closest box.
+  static Color? inkOf(BuildContext context) {
+    final around = context.dependOnInheritedWidgetOfExactType<AllThemes>();
+    return around != null && around.texts == RestingTextStyle.of(context).color
+        ? around.ink
         : null;
   }
 
@@ -1733,7 +1845,7 @@ class Ground extends StatelessWidget {
     required Color? color,
     required Widget child,
   }) {
-    final around = AllThemes.textsOf(context);
+    final around = RestingTextStyle.of(context).color;
     final texts = look.textStyle?.color ?? around;
     return Ground(
       key: key,
@@ -1749,7 +1861,7 @@ class Ground extends StatelessWidget {
   /// The color of the box, or null if it is the same as around it.
   final Color? color;
 
-  /// The color of the texts, if it is known. They can still be on their way to
+  /// The color of the texts, if they have one. They can still be on their way to
   /// it.
   final Color? texts;
 
@@ -1802,10 +1914,8 @@ class OtherFont extends StatelessWidget {
     textAlign: textAlign,
     maxLines: maxLines,
     softWrap: softWrap,
-    child: Ground(
-      color: null,
-      texts: AllThemes.textsOf(context),
-      ink: AllThemes.inkOf(context),
+    child: RestingTextStyle(
+      style: RestingTextStyle.of(context).merge(style),
       child: child,
     ),
   );

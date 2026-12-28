@@ -476,7 +476,7 @@ class _ButtonState extends State<_Button> {
         enabled: item.onPressed != null,
         selected: group._last == seat,
         child: switch (item.semanticLabel) {
-          final name? when _hasOnlyIcon => StyledTooltip(
+          final name? when _hasOnlyIcon => OptionalTooltip(
             message: name,
             child: button,
           ),

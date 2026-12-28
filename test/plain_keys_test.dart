@@ -28,6 +28,7 @@ const _fromUiCore = {
   'pie chart',
   'donut chart',
   'heatmap',
+  'sound bars',
 };
 
 /// The keys that go somewhere alone. Together with Alt or Control, a browser or

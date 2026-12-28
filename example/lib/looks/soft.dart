@@ -137,6 +137,8 @@ StyledThemeData soft(Shades shades) {
         textStyle: const TextStyle(color: white),
       ),
     ),
+    followEnd: Style(shadows: glow(10)),
+    soundBar: Style(width: 4, selected: Style(gradient: gradient)),
     listTile: Style(selected: Style(color: tint)),
     tableRow: Style(selected: Style(color: tint)),
     dialog: Style(shadows: glow(20)),
@@ -167,5 +169,7 @@ StyledThemeData soft(Shades shades) {
     progressFill: Style(gradient: gradient),
     meter: Style(height: 8, color: tint),
     gaugeTrack: Style(color: tint),
+    codeBlock: Style(color: surface, shadows: glow(9)),
+    arrivingCursor: Style(gradient: gradient),
   );
 }

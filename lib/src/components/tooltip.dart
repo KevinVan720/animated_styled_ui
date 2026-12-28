@@ -28,7 +28,19 @@ class StyledTooltip extends StatelessWidget {
     this.placement = RawTooltipPlacement.defaultPlacement,
     this.style,
     required this.child,
-  });
+  }) : _onShown = null;
+
+  /// Shows a name that a screen reader already says for the [child]. On an
+  /// iPhone and in a browser, it would say it twice.
+  const StyledTooltip._ofName(
+    this.message, {
+    required this.placement,
+    required ValueChanged<bool> this._onShown,
+    required this.child,
+  }) : style = null;
+
+  /// Called with true when a name appears, and with false when it has gone.
+  final ValueChanged<bool>? _onShown;
 
   /// The text. If it is empty, nothing appears.
   final String message;
@@ -68,14 +80,17 @@ class StyledTooltip extends StatelessWidget {
       child: RawTooltipPlacement(
         placement: placement,
         builder: (context, place) => RawTooltip(
-          semanticsTooltip: message.isEmpty ? null : message,
+          semanticsTooltip: _onShown != null || message.isEmpty
+              ? null
+              : message,
           hoverDelay: const Duration(milliseconds: 500),
           positionDelegate: place,
           animationStyle: animationStyleOf(motion, hidden?.motion ?? motion),
           tooltipBuilder: (context, open) => ExcludeSemantics(
             child: _Tip(
-              canOpen: message.isNotEmpty,
-              builder: (context) => InPopup(
+              message: message,
+              onShown: _onShown,
+              builder: (context, message) => InPopup(
                 child: Part.opening(
                   look: look(RawTooltipPlacement.sideOf(context)),
                   open: open,
@@ -91,8 +106,8 @@ class StyledTooltip extends StatelessWidget {
   }
 }
 
-/// A [StyledTooltip] that a component has around its [child], as long as there
-/// is a message.
+/// A [StyledTooltip] with the name of a component, as long as that needs one. A
+/// screen reader has to say the name anyway, so it doesn't say the tooltip.
 ///
 /// The [child] keeps its state and its focus when the tooltip comes or goes. An
 /// empty one isn't enough: it would hide the tooltip that an app has around the
@@ -106,7 +121,7 @@ class OptionalTooltip extends StatefulWidget {
     required this.child,
   });
 
-  /// The text. Without one, there is no tooltip.
+  /// The name. Without one, there is no tooltip.
   final String? message;
 
   /// Where the tooltip appears, if there is enough space.
@@ -122,45 +137,103 @@ class OptionalTooltip extends StatefulWidget {
 class _OptionalTooltipState extends State<OptionalTooltip> {
   final _child = GlobalKey();
 
+  /// Whether the tooltip is open. Then it still has to close, also if it has
+  /// nothing to say any more.
+  bool _isShown = false;
+
+  void _onShown(bool isShown) {
+    _isShown = isShown;
+    if (isShown) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (widget.message ?? '').isEmpty) setState(() {});
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final OptionalTooltip(:message, :placement, :child) = widget;
     final kept = KeyedSubtree(key: _child, child: child);
-    if (message == null || message.isEmpty) return kept;
-    return StyledTooltip(message: message, placement: placement, child: kept);
+    if (!_isShown && (message ?? '').isEmpty) return kept;
+    return StyledTooltip._ofName(
+      message ?? '',
+      placement: placement,
+      onShown: _onShown,
+      child: kept,
+    );
   }
 }
 
 /// What appears, unless something has opened in the meantime. If it is there
 /// already, it closes as usual.
 class _Tip extends StatefulWidget {
-  const _Tip({required this.canOpen, required this.builder});
+  const _Tip({
+    required this.message,
+    required this.onShown,
+    required this.builder,
+  });
 
-  final bool canOpen;
-  final WidgetBuilder builder;
+  /// What it says. If this gets empty, it closes with what it has said before.
+  final String message;
+
+  /// Called with true when it appears, and with false when it has gone.
+  final ValueChanged<bool>? onShown;
+
+  final Widget Function(BuildContext context, String message) builder;
 
   @override
   State<_Tip> createState() => _TipState();
 }
 
 class _TipState extends State<_Tip> {
-  bool? _isShown;
+  bool _hasLooked = false;
+
+  /// What it says now. Null if nobody sees it.
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onShown?.call(true);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final isQuiet = QuietTooltips.isQuietAt(context);
-    if (_isShown != null) return;
-    final isShown = _isShown = widget.canOpen && !isQuiet;
-    if (isShown) return;
-    // Nobody sees this one. But it would still take the next escape key, which
-    // should close the menu.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => RawTooltip.dismissAllToolTips(),
-    );
+    if (_hasLooked) return;
+    _hasLooked = true;
+    if (!isQuiet && widget.message.isNotEmpty) {
+      _message = widget.message;
+    } else {
+      // It would still take the next escape key, which should close the menu.
+      _close();
+    }
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _isShown! ? widget.builder(context) : const SizedBox.shrink();
+  void didUpdateWidget(_Tip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_message == null) return;
+    if (widget.message.isEmpty) {
+      _close();
+    } else {
+      _message = widget.message;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.onShown?.call(false);
+    super.dispose();
+  }
+
+  void _close() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => RawTooltip.dismissAllToolTips(),
+  );
+
+  @override
+  Widget build(BuildContext context) => switch (_message) {
+    final message? => widget.builder(context, message),
+    null => const SizedBox.shrink(),
+  };
 }

@@ -129,9 +129,7 @@ it can have. Then all of this is tested:
 - `told_test`: a screen reader knows what has changed. If your component moves
   something to another place without a `StyledContainer`, use the mixin
   `SortedForReader`.
-- `keeps_page_test`: on Android, going back only closes what is open. A swipe back
-  starts with a press, so what a press beside it closes has to be in a
-  `KeepsPage`. An `InPopup` and a `FloatingList` already are.
+- `keeps_page_test`: on Android, going back only closes what is open.
 - `focus_in_view_test`, `focus_shows_test`: the tab key scrolls to it and away
   from it, and everybody sees where the focus is.
 - `colors_test`: its texts are easy to read on every color that somebody gives
@@ -149,7 +147,12 @@ Some checks are only for a few components, so also add it to
 
 - `keeps_state_test` if an app can put its own widgets into it,
 - `design_details_test` if it is a field, a bar or something like that,
-- `over_keyboard_test` if it opens in front of the page.
+- `over_keyboard_test` if it opens in front of the page,
+- `every_design_system_test` if `ui_core_test` has a test for exactly this kind of
+  component, or if it writes a number. All packages on `ui_core` share those.
+
+In the example, `smooth_test` plays with the pages and changes their look. No text and no
+box may jump there, either.
 
 What the component does has its own test file: every parameter, the keyboard, the
 screen reader, and what happens when it changes while somebody uses it.

@@ -57,6 +57,7 @@ void main() {
       chartColors: [blue, red],
       textStyle: TextStyle(fontSize: 15, color: paper),
       density: RawDensity(horizontal: -2, vertical: 1),
+      popupsMorph: true,
     );
 
     test('can be saved and loaded', () {
@@ -65,6 +66,7 @@ void main() {
       expect(loaded, theme);
       expect(loaded.hashCode, theme.hashCode);
       expect(loaded.density, const RawDensity(horizontal: -2, vertical: 1));
+      expect(loaded.popupsMorph, isTrue);
       expect(loaded.chartColors, [blue, red]);
     });
 
@@ -77,6 +79,7 @@ void main() {
           chartColors: [green],
           textStyle: TextStyle(fontSize: 18),
           density: RawDensity.compact,
+          popupsMorph: false,
         ),
       );
       expect(both.pageColor, paper);
@@ -84,6 +87,7 @@ void main() {
       expect(both.chartColors, [green]);
       expect(both.textStyle, const TextStyle(fontSize: 18, color: paper));
       expect(both.density, RawDensity.compact);
+      expect(both.popupsMorph, isFalse);
     });
 
     test('makes it another theme', () {
@@ -95,6 +99,7 @@ void main() {
         const StyledThemeData(chartColors: [red]),
         const StyledThemeData(textStyle: TextStyle(fontSize: 20)),
         const StyledThemeData(density: RawDensity.comfortable),
+        const StyledThemeData(popupsMorph: false),
         StyledThemeData(glyphs: _dots),
       ]) {
         expect(theme.merge(other), isNot(theme));
@@ -123,6 +128,7 @@ void main() {
       'cornerRadius',
       'textStyle',
       'density',
+      'popupsMorph',
       'glyphs',
       'motion',
       ...kinds.keys,
@@ -550,6 +556,36 @@ void main() {
           await tester.pumpWidget(page(ink, paper, child));
           expect(fill(tester), paper);
           await tester.pumpAndSettle();
+        }
+      });
+
+      testWidgets('says so only once, also in a box', (tester) async {
+        var builds = 0;
+        late StyledThemeData theme;
+        final reader = Builder(
+          builder: (context) {
+            builds++;
+            theme = StyledTheme.of(context);
+            return const SizedBox();
+          },
+        );
+        for (final child in [
+          reader,
+          StyledCard(child: reader),
+          StyledContainer(
+            style: const Style(textStyle: TextStyle(fontSize: 20)),
+            child: reader,
+          ),
+        ]) {
+          builds = 0;
+          await tester.pumpWidget(page(paper, ink, child));
+          await tester.pumpAndSettle();
+          expect(builds, 1);
+          await tester.pumpWidget(page(ink, paper, child));
+          // The texts are still on their way to this.
+          expect(theme.textStyle!.color, paper);
+          await tester.pumpAndSettle();
+          expect(builds, 2);
         }
       });
 

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// What is in something that ui_core opens. While that closes, this stays as it
@@ -23,6 +24,74 @@ class _StaysWhileClosingState extends State<StaysWhileClosing> {
   Widget build(BuildContext context) {
     if (!isClosing(context)) _child = widget.child;
     return _child;
+  }
+}
+
+/// While a popup closes, it is as wide as it was.
+///
+/// A popup is at least as wide as its button. That often says what somebody has
+/// just chosen in there, for example "By name". So it can get narrower or wider
+/// at once.
+class WidthStaysWhileClosing extends StatelessWidget {
+  /// Creates the space for a popup.
+  const WidthStaysWhileClosing({super.key, required this.child});
+
+  /// All of the popup.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      _WidthStays(stays: isClosing(context), child: child);
+}
+
+class _WidthStays extends SingleChildRenderObjectWidget {
+  const _WidthStays({required this.stays, required super.child});
+
+  final bool stays;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderWidthStays(stays);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderWidthStays).stays = stays;
+}
+
+class _RenderWidthStays extends RenderProxyBox {
+  _RenderWidthStays(this._stays);
+
+  bool _stays;
+  set stays(bool value) {
+    if (value == _stays) return;
+    _stays = value;
+    markNeedsLayout();
+  }
+
+  /// The space that there was the last time.
+  BoxConstraints? _before;
+
+  BoxConstraints _inside(BoxConstraints constraints) => switch (_before) {
+    BoxConstraints(:final minWidth, :final maxWidth) when _stays =>
+      constraints.copyWith(minWidth: minWidth, maxWidth: maxWidth),
+    _ => constraints,
+  };
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(child!.getDryLayout(_inside(constraints)));
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => child!.getDryBaseline(_inside(constraints), baseline);
+
+  @override
+  void performLayout() {
+    final inside = _before = _inside(constraints);
+    child!.layout(inside, parentUsesSize: true);
+    size = constraints.constrain(child!.size);
   }
 }
 

@@ -1,3 +1,43 @@
+## [0.1.0-beta.4] - 12/27/2026
+
+More fun with shapes, and what a chat needs:
+
+- **A button can turn into its menu.** Its shape, its color and its shadow grow into
+  those of the menu, and back again. The new `StyledMenuButton.floating` and
+  `StyledPopover.floating` always do that, and all others with `morphs: true`. With
+  `popupsMorph` in the theme, it is so in the whole app.
+- **Eight new components**, so there are 109 now. They are for what changes while
+  somebody looks at it:
+  - `StyledFollowEnd` keeps a list at its newest row, until somebody scrolls away.
+  - `StyledArrivingText` shows a text that comes in pieces, as from an AI.
+  - `StyledCodeBlock` has code with line numbers, changes and a button that copies it.
+  - `StyledSoundBars` has the bars of a voice message, or of a recording.
+  - `StyledWorkMark` says whether some work waits, goes on, is done or went wrong.
+  - `StyledAnimatedRows` has rows that come, go and move over.
+  - In a `StyledSwap`, a word or an icon turns into the next one.
+  - In a `StyledCounter`, the digits of a number roll to the next one.
+- **Faster:** while the whole app fades to another look, such as a dark one, a frame
+  takes about half as long or less. Most components were built again in each of them
+  before. Now only their texts and boxes are.
+- **Fixed:** the keyboard no longer covers the end of a page in a `StyledAppShell`. This
+  went wrong with ui_core 3.17.
+- **Fixed:** a menu, a popover or a select that opens again while it still closes goes
+  on from where it is. Before, it was gone for a moment.
+- **Fixed:** while a menu, a popover or a select closes, the page can be used already.
+  Before, a quick tap on the next button did nothing.
+- **Fixed:** while a menu or a popover closes, it keeps its width. Before, it changed at
+  once if the button had another text by then.
+- **Fixed:** a key, a badge or a tag in the middle of a text gets larger along with the
+  words. Before, it got much too large.
+- **Fixed:** with ui_core 3.17.1, the tab key or a slash after a typed number skipped
+  the next part of a date.
+- **Fixed:** a date field that the app clears stays empty. On a phone, the old date came
+  back if somebody had just typed a year of two digits.
+- **Fixed:** in a `StyledAvatarGroup`, nobody covers wide letters like "WM" any more.
+- **Fixed:** nothing runs backwards if the clock of the device is set back.
+- It needs animated_styled_widget 1.0.0-beta.6 and ui_core 3.17.1. That does itself
+  now what was a workaround here.
+
 ## [0.1.0-beta.3] - 12/27/2026
 
 Tested on an Android phone:

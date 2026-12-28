@@ -166,10 +166,12 @@ class _StyledDateTimePickerState
         autofocus: autofocus,
       ),
       between: const SizedBox(width: 8),
-      second: TypedTime(
+      second: RawTimeField(
         value: _skipped ?? _time,
         onChanged: isEnabled ? _onTime : null,
-        builders: builders,
+        segmentBuilder: builders.segment,
+        literalBuilder: builders.literal,
+        frameBuilder: builders.frame,
         alwaysUse24HourFormat: widget.alwaysUse24HourFormat,
         onEditingComplete: onEditingComplete,
       ),

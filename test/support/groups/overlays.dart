@@ -61,6 +61,20 @@ final overlays = Group(
         ),
       ],
     ),
+    'floating menu button': () => StyledMenuButton.floating(
+      icon: const StyledGlyph(RawGlyph.add),
+      semanticLabel: 'Add',
+      items: [
+        StyledMenuItem(label: 'New note', onPressed: () {}),
+        StyledMenuItem(label: 'New photo', onPressed: () {}),
+      ],
+    ),
+    'floating popover': () => StyledPopover.floating(
+      icon: const StyledGlyph(RawGlyph.add),
+      builder: (context, close) =>
+          StyledButton(onPressed: close, child: const Text('Send')),
+      child: const Text('Compose'),
+    ),
     'hover card': () => StyledHoverCard(
       builder: (context) => const Text('Designer in Toronto'),
       child: StyledButton.plain(onPressed: () {}, child: const Text('Mara')),
@@ -142,6 +156,18 @@ final overlays = Group(
       opener: 'secondary popover',
       part: 'popover',
       text: 'It is on its way.',
+    ),
+    'menu that was a button': Opening(
+      (tester) => tester.tap(find.byType(StyledMenuButton)),
+      opener: 'floating menu button',
+      part: 'menu',
+      text: 'New note',
+    ),
+    'popover that was a button': Opening(
+      tapOn('Compose'),
+      opener: 'floating popover',
+      part: 'popover',
+      text: 'Send',
     ),
     'hover card, open': Opening(
       (tester) => tester.longPress(find.text('Mara')),

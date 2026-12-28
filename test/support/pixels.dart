@@ -38,6 +38,21 @@ class Pixels {
     return Color.fromARGB(0xFF, data[start], data[start + 1], data[start + 2]);
   }
 
+  /// What is in a part of it.
+  Pixels cut(Rect area) {
+    final part = Pixels.empty(area.width.ceil(), area.height.ceil());
+    for (var y = 0; y < part.height; y++) {
+      final start = ((area.top.floor() + y) * width + area.left.floor()) * 4;
+      part.data.setRange(
+        y * part.width * 4,
+        (y + 1) * part.width * 4,
+        data,
+        start,
+      );
+    }
+    return part;
+  }
+
   /// How many pixels are different in the [other] picture. A shade that nobody
   /// can see doesn't count.
   int differencesTo(Pixels other) {
@@ -49,6 +64,20 @@ class Pixels {
       }
     }
     return count;
+  }
+
+  /// How much there is to see of a change to the [other] picture. One pixel that
+  /// goes from black to white is 1. A shade that nobody can see doesn't count.
+  double changeTo(Pixels other) {
+    var sum = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      final change = [
+        for (var color = i; color < i + 3; color++)
+          (data[color] - other.data[color]).abs(),
+      ].reduce(max);
+      if (change > 3) sum += change;
+    }
+    return sum / 255;
   }
 
   /// Fills a rectangle.
@@ -71,23 +100,31 @@ const _screen = ValueKey('picture');
 /// What a picture shows.
 Widget pictured(Widget app) => RepaintBoundary(key: _screen, child: app);
 
-/// A picture of everything that is [pictured].
-///
-/// Each computer draws letters a little differently: they have soft edges on a
-/// Mac, and hard ones on Linux. So there is only a bar for each line of text,
-/// and for each icon. It has the color of the first letter, which is a block in
-/// tests.
-Future<Pixels> picture(WidgetTester tester) async {
-  final screen = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(_screen),
-  );
+RenderRepaintBoundary _pictured(WidgetTester tester) =>
+    tester.renderObject<RenderRepaintBoundary>(find.byKey(_screen));
+
+/// A picture of everything that is [pictured], to compare it with another one
+/// from the same test.
+Future<Pixels> exactPicture(WidgetTester tester) async {
+  final screen = _pictured(tester);
   final data = await tester.runAsync(() async {
     final image = await screen.toImage();
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     image.dispose();
     return data!.buffer.asUint8List();
   });
-  final pixels = Pixels(data!, screen.size.width.toInt());
+  return Pixels(data!, screen.size.width.toInt());
+}
+
+/// A picture of everything that is [pictured], to compare it with one from
+/// another computer.
+///
+/// Each computer draws letters a little differently: they have soft edges on a
+/// Mac, and hard ones on Linux. So there is only a bar for each line of text,
+/// and for each icon. It has the color of the first letter, which is a block in
+/// tests.
+Future<Pixels> picture(WidgetTester tester) async {
+  final screen = _pictured(tester), pixels = await exactPicture(tester);
   void cover(RenderObject object, Rect visible) {
     final text = switch (object) {
       RenderParagraph(:final text) || RenderEditable(:final text?) => text,

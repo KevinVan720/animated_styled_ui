@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'gallery/actions.dart';
 import 'gallery/charts.dart';
+import 'gallery/chats.dart';
 import 'gallery/containers.dart';
 import 'gallery/dates.dart';
 import 'gallery/demo.dart';
@@ -13,6 +14,7 @@ import 'gallery/marks.dart';
 import 'gallery/navigation.dart';
 import 'gallery/overlays.dart';
 import 'gallery/pickers.dart';
+import 'gallery/texts.dart';
 import 'section.dart';
 
 /// Every component, by group.
@@ -27,6 +29,8 @@ final gallery = {
   'Lists': listDemos,
   'Overlays': overlayDemos,
   'Feedback': feedbackDemos,
+  'Texts': textDemos,
+  'Chats': chatDemos,
   'Charts': chartDemos,
 }..removeWhere((name, demos) => demos.isEmpty);
 
@@ -75,7 +79,8 @@ class _Demos extends StatelessWidget {
     builder: (context, constraints) {
       final columns = (constraints.maxWidth / 400).floor().clamp(1, 3);
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        // So everything can be scrolled to a place above the keyboard.
+        padding: const EdgeInsets.all(20).add(MediaQuery.viewInsetsOf(context)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 40,

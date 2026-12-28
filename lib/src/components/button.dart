@@ -2,6 +2,7 @@ import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/changing_parts.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/components/tooltip.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/in_header.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
@@ -454,6 +455,7 @@ class ButtonBox extends StatelessWidget {
     this.isToggle = false,
     this.isOpen,
     this.isPlaced = false,
+    this.growth,
     this.around,
     this.semanticLabel,
     this.focusNode,
@@ -507,6 +509,9 @@ class ButtonBox extends StatelessWidget {
   /// Whether something around it has its margin already.
   final bool isPlaced;
 
+  /// What a popup needs to know that this turns into.
+  final Growth? growth;
+
   /// Puts something around the button, but not around its margin.
   final Widget Function(Widget button)? around;
 
@@ -536,24 +541,34 @@ class ButtonBox extends StatelessWidget {
         focusNode: focusNode,
         autofocus: autofocus,
         builder: (context, states, child) {
+          // If it turns into something, that is the answer to a press. In
+          // another color, nobody would believe that it is the same box.
+          if (growth != null && isOpen!) {
+            states = states.difference(const {WidgetState.pressed});
+          }
           final inside = lookInside(look(states));
-          final part = Part(
-            look: inside,
-            states: states,
-            child: Hug(
-              child: SaysIfOpen(
-                isOpen,
-                toggle: onPressed,
-                child: SaidAs(
-                  semanticLabel,
-                  child: IconsLikeText(
-                    canGrow: kind != ButtonKind.icon,
-                    child: child!,
-                  ),
-                ),
+          Widget content = SaysIfOpen(
+            isOpen,
+            toggle: onPressed,
+            child: SaidAs(
+              semanticLabel,
+              child: IconsLikeText(
+                canGrow: kind != ButtonKind.icon,
+                child: child!,
               ),
             ),
           );
+          if (growth case final growth?) {
+            content = ButtonContent(growth: growth, child: content);
+          }
+          Widget part = Part(
+            look: inside,
+            states: states,
+            child: Hug(child: content),
+          );
+          if (growth case final growth?) {
+            part = GrowingButton(growth: growth, look: inside, child: part);
+          }
           return isOpen == null
               ? part
               : CursorComesBack(isOpen: isOpen!, child: part);

@@ -652,6 +652,27 @@ final _components = <String, List<Widget Function(Widget inside)>>{
       caption: inside,
     ),
   ],
+  'swap': [
+    _swapOf,
+    (inside) => _swapOf(inside, alignment: Alignment.topLeft),
+    (inside) => _swapOf(inside, style: _green),
+    (inside) => _swapOf(inside, style: const Style(margin: EdgeInsets.all(9))),
+    (inside) =>
+        _swapOf(inside, style: const Style(clipBehavior: Clip.hardEdge)),
+  ],
+  'animated row': [
+    (inside) => _rowsWith(inside, const [1, 2]),
+    (inside) => _rowsWith(inside, const [1]),
+    (inside) => _rowsWith(inside, const [2, 1]),
+    (inside) => _rowsWith(inside, const [3, 2, 1, 4], spacing: 8),
+    (inside) => _rowsWith(inside, const [1, 2], style: _green),
+  ],
+  'followed list': [
+    _followed,
+    (inside) => _followed(inside, newCount: 3),
+    (inside) => _followed(inside, style: _green),
+    (inside) => _followed(inside, alignment: Alignment.topRight),
+  ],
   'page with a tour': [
     for (final step in const [null, 0, 1])
       (inside) => StyledTour(
@@ -665,6 +686,54 @@ final _components = <String, List<Widget Function(Widget inside)>>{
       ),
   ],
 };
+
+StyledSwap<int> _swapOf(
+  Widget inside, {
+  AlignmentGeometry? alignment,
+  Style? style,
+}) => StyledSwap(
+  value: 1,
+  alignment: alignment,
+  style: style,
+  builder: (context, value) => inside,
+);
+
+/// Some rows, with something else in the first one.
+StyledAnimatedRows<int> _rowsWith(
+  Widget inside,
+  List<int> items, {
+  double spacing = 0,
+  Style? style,
+}) => StyledAnimatedRows(
+  items: items,
+  spacing: spacing,
+  style: style,
+  itemBuilder: (context, item) => item == 1 ? inside : Text('Row $item'),
+);
+
+/// A list with something at its end.
+Widget _followed(
+  Widget inside, {
+  int newCount = 0,
+  Alignment alignment = Alignment.bottomCenter,
+  Style? style,
+}) => _sized(
+  Builder(
+    builder: (context) {
+      final controller = PrimaryScrollController.of(context);
+      return StyledFollowEnd(
+        controller: controller,
+        newCount: newCount,
+        alignment: alignment,
+        style: style,
+        child: SingleChildScrollView(
+          controller: controller,
+          child: Column(children: [..._rows(30), inside]),
+        ),
+      );
+    },
+  ),
+);
 
 const _items = [StyledMenuItem(label: 'Copy', onPressed: _nothing)];
 const _swipe = [StyledSwipeAction(label: 'Delete', onPressed: _nothing)];

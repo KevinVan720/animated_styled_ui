@@ -40,7 +40,8 @@ class _Inside extends Curve {
 /// numbers beside them. So nothing goes too far, also if the [motion] bounces.
 ///
 /// If the [value] changes again on the way, nothing stops. What was going on
-/// ends while it already turns into the new one.
+/// ends while it already turns into the new one. On a page that is behind another
+/// one, it is there at once.
 class Morphing<T extends Object> extends StatefulWidget {
   /// Creates something that turns into something else.
   const Morphing({
@@ -115,7 +116,7 @@ class _MorphingState<T extends Object> extends State<Morphing<T>>
   /// Everybody who follows it is built after this, so nobody has to be told.
   void _go() {
     final motion = steady(widget.motion);
-    if (timeOf(motion) <= Duration.zero) return _stop();
+    if (timeOf(motion) <= Duration.zero || _ticker.muted) return _stop();
     if (_ways.length == _most) {
       final first = _ways.removeAt(0);
       _start = widget.between(_start, first.goal, _shareOf(first));
@@ -135,7 +136,7 @@ class _MorphingState<T extends Object> extends State<Morphing<T>>
   }
 
   void _onTick(Duration time) {
-    _time = time;
+    _time = laterOf(_time, time);
     // A curve can be there before its time is over, and what fades away still
     // needs that.
     if (_timeOn(_ways.last) == 1) {

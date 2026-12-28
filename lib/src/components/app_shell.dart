@@ -384,7 +384,6 @@ class _StyledAppShellState extends State<StyledAppShell> {
     Widget open(Widget child) => _Open(
       shell: size,
       widthOf: (free) => _widthOf(free, after(free)),
-      isBehindBar: extendBody,
       onAlone: _isLeaving && !_isBar(place) ? _onGone : null,
       child: child,
     );
@@ -474,7 +473,6 @@ class _Open extends StatelessWidget {
   const _Open({
     required this.shell,
     required this.widthOf,
-    required this.isBehindBar,
     required this.onAlone,
     required this.child,
   });
@@ -485,9 +483,6 @@ class _Open extends StatelessWidget {
   /// How wide this is, if there is this much space. What doesn't fit is cut off
   /// on the other side of the navigation.
   final double Function(double free) widthOf;
-
-  /// Whether this goes on behind the bar. That covers the bottom of it.
-  final bool isBehindBar;
 
   /// Called when there is nothing beside this any more.
   final VoidCallback? onAlone;
@@ -500,9 +495,6 @@ class _Open extends StatelessWidget {
       if (onAlone case final onAlone? when limits.maxWidth > shell.width - 1) {
         WidgetsBinding.instance.addPostFrameCallback((_) => onAlone());
       }
-      final data = MediaQuery.of(context);
-      final MediaQueryData(:padding, viewInsets: keyboard) = data;
-      final below = shell.height - limits.maxHeight;
       final width = widthOf(limits.maxWidth);
       return ClipRect(
         clipBehavior: width > limits.maxWidth ? Clip.hardEdge : Clip.none,
@@ -510,21 +502,7 @@ class _Open extends StatelessWidget {
           alignment: AlignmentDirectional.topStart,
           minWidth: width,
           maxWidth: width,
-          child: MediaQuery(
-            data: data.copyWith(
-              // The keyboard covers the bar first, and only the rest of it
-              // this.
-              viewInsets: keyboard.copyWith(
-                bottom: max(0, keyboard.bottom - below),
-              ),
-              padding: isBehindBar
-                  ? padding.copyWith(
-                      bottom: max(0, padding.bottom - keyboard.bottom),
-                    )
-                  : padding,
-            ),
-            child: child,
-          ),
+          child: child,
         ),
       );
     },

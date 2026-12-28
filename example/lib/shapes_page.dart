@@ -1,13 +1,15 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 
-import 'scenes/chat.dart';
 import 'scenes/day.dart';
+import 'scenes/flower.dart';
+import 'scenes/island.dart';
 import 'scenes/loading.dart';
 import 'scenes/menu.dart';
 import 'scenes/mood.dart';
 import 'scenes/parts.dart';
 import 'scenes/places.dart';
+import 'scenes/ticket.dart';
 
 /// Shapes that say something: each of them turns into another one when
 /// something happens.
@@ -19,22 +21,30 @@ class ShapesPage extends StatelessWidget {
     [
       [
         DayScene(),
-        MoodScene(),
-        PartsScene(),
-        PlacesScene(),
         MenuScene(),
-        ChatScene(),
+        IslandScene(),
+        MoodScene(),
+        FlowerScene(),
+        PlacesScene(),
+        PartsScene(),
+        TicketScene(),
         LoadingScene(),
       ],
     ],
     [
-      [DayScene(), PartsScene(), MenuScene()],
-      [MoodScene(), PlacesScene(), ChatScene(), LoadingScene()],
+      [DayScene(), MenuScene(), PartsScene(), TicketScene()],
+      [
+        IslandScene(),
+        MoodScene(),
+        FlowerScene(),
+        PlacesScene(),
+        LoadingScene(),
+      ],
     ],
     [
-      [DayScene(), MenuScene()],
-      [MoodScene(), PlacesScene(), LoadingScene()],
-      [PartsScene(), ChatScene()],
+      [DayScene(), MenuScene(), LoadingScene()],
+      [IslandScene(), PlacesScene(), PartsScene()],
+      [MoodScene(), FlowerScene(), TicketScene()],
     ],
   ];
 

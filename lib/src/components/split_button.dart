@@ -133,6 +133,8 @@ class StyledSplitButton extends StatelessWidget {
         child: StyledMenuButton.custom(
           items: items,
           placement: placement,
+          // It belongs to both halves, and only one of them opens it.
+          morphs: false,
           menuStyle: menuStyle,
           itemStyle: itemStyle,
           semanticLabel: menuName,

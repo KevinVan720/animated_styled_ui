@@ -573,7 +573,7 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final StyledSwipeAction(:label, :icon) = action;
-    final letters = DefaultTextStyle.of(context).style;
+    final letters = lettersOf(context);
     final fontSize = letters.fontSize ?? 14;
     return ConstrainedBox(
       constraints: BoxConstraints(

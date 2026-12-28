@@ -300,7 +300,7 @@ class _ChartFrameState extends State<ChartFrame>
 
   Widget _button(BuildContext context) {
     final label = RawWidgetsLocalizations.of(context).chartShowTableLabel;
-    return StyledTooltip(
+    return OptionalTooltip(
       // While the table is there, it would say something else than the button
       // does. Above the button, it would be in front of the last row.
       message: _showsTable ? '' : label,

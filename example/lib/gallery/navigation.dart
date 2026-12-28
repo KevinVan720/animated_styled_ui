@@ -22,10 +22,21 @@ final navigationDemos = [
           body: ListView(
             children: [for (var i = notes; i > 0; i--) _Row('Note $i')],
           ),
-          floatingButton: StyledButton.floating(
-            onPressed: () => onChanged(notes + 1),
-            semanticLabel: 'New note',
+          floatingButton: StyledMenuButton.floating(
+            semanticLabel: 'New',
             icon: const Icon(Icons.add),
+            items: [
+              StyledMenuItem(
+                label: 'Note',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => onChanged(notes + 1),
+              ),
+              StyledMenuItem(
+                label: 'Copy of the last one',
+                icon: const Icon(Icons.copy),
+                onPressed: () => onChanged(notes + 1),
+              ),
+            ],
           ),
         ),
       ),

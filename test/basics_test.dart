@@ -322,7 +322,8 @@ void main() {
       );
       expect(
         tester.heard('Search'),
-        isSemantics(isButton: true, hasTapAction: true, tooltip: 'Search'),
+        // On an iPhone and in a browser, a tooltip would say it again.
+        isSemantics(isButton: true, hasTapAction: true, tooltip: ''),
       );
       await tester.tap(find.byType(StyledIconButton));
       expect(presses, 1);

@@ -7,15 +7,29 @@ class Measurable extends SingleChildRenderObjectWidget {
   /// Creates something that usually has this [size].
   const Measurable({
     super.key,
-    required this.size,
+    required Size this.size,
     this.baseline,
     this.widthIn,
     this.heightIn,
     super.child,
-  });
+  }) : sizeOf = null;
+
+  /// Creates something that has to do a lot of work to find out its size, such
+  /// as a long text. So that is only done if somebody asks.
+  const Measurable.later({
+    super.key,
+    required Size Function() this.sizeOf,
+    super.child,
+  }) : size = null,
+       baseline = null,
+       widthIn = null,
+       heightIn = null;
 
   /// Its height, and how wide it is if there is no limit.
-  final Size size;
+  final Size? size;
+
+  /// Finds that out.
+  final Size Function()? sizeOf;
 
   /// How far the baseline of its texts is from its top. Without this, it can't
   /// be on one line with other texts.
@@ -30,12 +44,12 @@ class Measurable extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderMeasurable(size, baseline, widthIn, heightIn);
+      _RenderMeasurable(size, sizeOf, baseline, widthIn, heightIn);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderMeasurable)
-      ..usualSize = size
+      ..setSize(size, sizeOf)
       ..baseline = baseline
       ..widthIn = widthIn
       ..heightIn = heightIn;
@@ -44,16 +58,22 @@ class Measurable extends SingleChildRenderObjectWidget {
 
 class _RenderMeasurable extends RenderProxyBox {
   _RenderMeasurable(
-    this._usualSize,
+    this._given,
+    this._sizeOf,
     this._baseline,
     this._widthIn,
     this._heightIn,
   );
 
-  Size _usualSize;
-  set usualSize(Size value) {
-    if (value == _usualSize) return;
-    _usualSize = value;
+  Size? _given, _found;
+  Size Function()? _sizeOf;
+  Size get _usualSize => _given ?? (_found ??= _sizeOf!());
+
+  void setSize(Size? size, Size Function()? sizeOf) {
+    if (size == _given && sizeOf == _sizeOf) return;
+    _given = size;
+    _found = null;
+    _sizeOf = sizeOf;
     markNeedsLayout();
   }
 

@@ -18,6 +18,8 @@ class LazyContainer extends StatefulWidget {
     this.states = const {},
     this.hidden = false,
     this.startsHidden = true,
+    this.animations = const [],
+    this.hasBegun = false,
     this.ground,
     this.onEnd,
     this.empty,
@@ -36,6 +38,13 @@ class LazyContainer extends StatefulWidget {
   /// Whether it comes from its [Style.hidden].
   final bool startsHidden;
 
+  /// What it does on its way, see [StyledContainer.animations].
+  final List<Keyframes> animations;
+
+  /// Whether the [animations] have begun. Until then, it has to look the same
+  /// with them as without them, so it needs no container for that.
+  final bool hasBegun;
+
   /// The color of the box, if it has one of its own. See [Ground].
   final Color? ground;
 
@@ -52,6 +61,7 @@ class LazyContainer extends StatefulWidget {
   bool get _canWait => child == null
       ? hidden
       : !hidden &&
+            !hasBegun &&
             style ==
                 Style(
                   margin: style.margin,
@@ -201,6 +211,7 @@ class _LazyContainerState extends State<LazyContainer> {
         states: widget.states,
         hidden: before == null && widget.hidden,
         startsHidden: closing != null || _startsHidden,
+        animations: widget.animations,
         onEnd: widget.onEnd,
         child: switch (_content) {
           final content? => _inBox(content),
@@ -231,7 +242,10 @@ class _LazyContainerState extends State<LazyContainer> {
         maxLines: texts.maxLines,
         textWidthBasis: texts.textWidthBasis,
         textHeightBehavior: texts.textHeightBehavior,
-        child: content,
+        child: RestingTextStyle(
+          style: RestingTextStyle.of(context).merge(textStyle),
+          child: content,
+        ),
       );
     }
     final space = margin == null || padding == null

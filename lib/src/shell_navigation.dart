@@ -449,7 +449,7 @@ class _Action extends StatelessWidget {
       ),
     );
     if (hasLabel) return button;
-    return StyledTooltip(
+    return OptionalTooltip(
       message: label,
       placement: RawPopoverPlacement(
         side: tooltipSide,

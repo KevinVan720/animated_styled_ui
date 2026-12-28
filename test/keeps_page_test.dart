@@ -236,7 +236,9 @@ void main() {
   });
 
   group('A swipe back', () {
-    final menu = inFront['menu']!;
+    // Only one of the groups has one.
+    final menu = inFront['menu'];
+    if (menu == null) return;
 
     testWidgets('that somebody turns around does nothing later', (
       tester,

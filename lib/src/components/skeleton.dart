@@ -4,6 +4,7 @@ import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -93,7 +94,7 @@ class StyledSkeleton extends StatelessWidget {
         child: FadeTransition(
           opacity: isMoving ? _Pulse.ofAll : kAlwaysCompleteAnimation,
           child: height == null
-              ? DefaultTextStyle.merge(
+              ? OtherFont(
                   style: look.textStyle,
                   child: Builder(builder: (context) => _text(context, look)),
                 )
@@ -104,7 +105,7 @@ class StyledSkeleton extends StatelessWidget {
   }
 
   Widget _text(BuildContext context, Style look) {
-    final size = DefaultTextStyle.of(context).style.fontSize ?? 14;
+    final size = lettersOf(context).fontSize ?? 14;
     final letters = MediaQuery.textScalerOf(context).scale(size) * 0.7;
     return Column(
       mainAxisSize: MainAxisSize.min,

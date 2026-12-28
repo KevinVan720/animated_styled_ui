@@ -13,18 +13,25 @@ const IconData homeIcon = IconData(0xe318, fontFamily: 'MaterialIcons');
 /// can't read them.
 Future<void> loadFonts() async {
   if (kIsWeb) return;
-  final folder =
-      '${Platform.environment['FLUTTER_ROOT']}'
-      '/bin/cache/artifacts/material_fonts';
+  final cache = '${Platform.environment['FLUTTER_ROOT']}/bin/cache';
+  final folder = '$cache/artifacts/material_fonts';
   Future<void> load(String family, List<String> files) {
     final loader = FontLoader(family);
     for (final file in files) {
-      final bytes = File('$folder/$file').readAsBytesSync();
+      final bytes = File(file).readAsBytesSync();
       loader.addFont(Future.value(ByteData.sublistView(bytes)));
     }
     return loader.load();
   }
 
-  await load('Roboto', ['Roboto-Regular.ttf', 'Roboto-Bold.ttf']);
-  await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+  await load('Roboto', [
+    '$folder/Roboto-Regular.ttf',
+    '$folder/Roboto-Bold.ttf',
+  ]);
+  await load('MaterialIcons', ['$folder/MaterialIcons-Regular.otf']);
+  // Not every computer has the font for code. This one is in the DevTools.
+  await load('Menlo', [
+    '$cache/dart-sdk/bin/resources/devtools'
+        '/assets/fonts/Roboto_Mono/RobotoMono-Regular.ttf',
+  ]);
 }

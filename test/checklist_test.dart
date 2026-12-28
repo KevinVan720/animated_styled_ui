@@ -115,11 +115,20 @@ const _checklist = {
   'Gauge': 'gauge',
   'Sparkline': 'sparkline',
   'Stat tile': 'stat',
+  // Chats, and what changes.
+  'Swap': 'swap',
+  'Counter': 'counter',
+  'Arriving text': 'arriving text',
+  'Code block': 'code block',
+  'Animated rows': 'animated rows',
+  'Followed list': 'followed list',
+  'Sound bars': 'sound bars',
+  'Work mark': 'work mark',
 };
 
 void main() {
   test('Everything that a design system needs is there, and is tested', () {
-    expect(_checklist, hasLength(101));
+    expect(_checklist, hasLength(109));
     expect(
       {
         for (final MapEntry(:key, :value) in _checklist.entries)

@@ -169,8 +169,7 @@ class _StyledHoverCardState extends State<StyledHoverCard> {
         motion: rawMotionOf(look(null).motion),
         onOpenChanged: _onOpenChanged,
         onOpenChangeRequested: _mayChange,
-        anchorBuilder: (_, anchor) =>
-            _withMouse(InPopupArea(outside: context, child: child)),
+        anchorBuilder: (_, anchor) => _withMouse(child),
         overlayBuilder: (context, info) => InPopup(
           close: info.close,
           onInner: _onPopups,
