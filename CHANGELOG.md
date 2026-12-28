@@ -1,3 +1,20 @@
+## [1.0.0] - 12/27/2026
+
+The first stable version:
+
+- **109 components** for a whole app: buttons, forms, dates, navigation, lists, tables,
+  dialogs, menus, charts, and what a chat needs. All of them work without any style.
+- **They look the way you want.** One color is enough, one style can be for everything of
+  a kind, and every part of every component takes a style of its own.
+- **Whatever changes, it moves there smoothly,** also from one look to a completely
+  different one, and into any shape. A button can turn into its menu.
+- **They do what people know** with a finger, a mouse, a keyboard and a screen reader, in
+  30 languages, from right to left, and with letters twice as large. Most of that comes
+  from [ui_core](https://pub.dev/packages/ui_core).
+
+Nothing has changed since 0.1.0-beta.4, except that it needs animated_styled_widget
+1.0.0.
+
 ## [0.1.0-beta.4] - 12/27/2026
 
 More fun with shapes, and what a chat needs:
