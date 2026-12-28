@@ -155,9 +155,7 @@ class ChartLooks {
       letters: _Letters(
         style: shownStyleOf(
           context,
-          DefaultTextStyle.of(context).style
-              .merge(all.textStyle)
-              .merge(label.textStyle),
+          lettersOf(context).merge(all.textStyle).merge(label.textStyle),
         ),
         scaler: MediaQuery.textScalerOf(context),
         isBold: MediaQuery.boldTextOf(context),

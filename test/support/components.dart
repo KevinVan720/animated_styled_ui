@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'group.dart';
 import 'groups/actions.dart';
 import 'groups/charts.dart';
+import 'groups/chats.dart';
 import 'groups/containers.dart';
 import 'groups/dates.dart';
 import 'groups/feedback.dart';
@@ -14,6 +15,7 @@ import 'groups/marks.dart';
 import 'groups/navigation.dart';
 import 'groups/overlays.dart';
 import 'groups/pickers.dart';
+import 'groups/texts.dart';
 
 export 'group.dart';
 
@@ -36,6 +38,8 @@ final Map<String, Group> _all = {
   'lists': lists,
   'overlays': overlays,
   'feedback': feedback,
+  'texts': texts,
+  'chats': chats,
   'charts': charts,
 };
 

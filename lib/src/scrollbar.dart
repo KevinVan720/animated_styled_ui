@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
@@ -45,6 +46,7 @@ class WithScrollbar extends StatefulWidget {
     this.depth = 0,
     this.isAlwaysVisible = false,
     this.isInFront = false,
+    this.space = EdgeInsets.zero,
     this.isFocusable = true,
     this.focusNode,
     this.autofocus = false,
@@ -69,6 +71,9 @@ class WithScrollbar extends StatefulWidget {
   /// Whether it is in front of the content then. Otherwise, it has a place of
   /// its own.
   final bool isInFront;
+
+  /// How much space is around it, for example because of round corners.
+  final EdgeInsets space;
 
   /// Whether the keyboard can scroll it. If there are buttons in it, those are
   /// enough, because the one with the focus is always visible.
@@ -264,7 +269,7 @@ class _WithScrollbarState extends State<WithScrollbar> {
         onNotification: _onScroll,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-          child: MovingBox(
+          child: LazyContainer(
             style: Style(
               // If it is always there, it needs a place of its own.
               padding: !widget.isAlwaysVisible || widget.isInFront
@@ -297,6 +302,10 @@ class _WithScrollbarState extends State<WithScrollbar> {
         children: [
           scrollable,
           Positioned.fill(
+            left: widget.space.left,
+            top: widget.space.top,
+            right: widget.space.right,
+            bottom: widget.space.bottom,
             child: NotificationListener<Notification>(
               onNotification: _stop,
               child: IgnorePointer(
@@ -310,11 +319,12 @@ class _WithScrollbarState extends State<WithScrollbar> {
               ),
             ),
           ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: _frame(base, _hasFocus ? states : const {}),
+          if (widget.isFocusable)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: _frame(base, _hasFocus ? states : const {}),
+              ),
             ),
-          ),
         ],
       ),
       child: SizedBox(key: _echo),

@@ -37,7 +37,7 @@ class BaseLook {
     final text =
         AllThemes.inkOf(context) ??
         // Texts without any color are white.
-        _steady(DefaultTextStyle.of(context).style.color ?? white);
+        _steady(RestingTextStyle.of(context).color ?? white);
     // The same gray can be on a light page and on a dark one. But somebody could
     // have put another color in between, and then nobody could read it on this
     // one.
@@ -148,6 +148,9 @@ class BaseLook {
 
   StyleMotion? get _motion => _last(_themes, (theme) => theme.motion);
 
+  /// Whether the button of a menu or a popover turns into that.
+  bool get popupsMorph => _last(_themes, (theme) => theme.popupsMorph) ?? false;
+
   /// The icons that components draw by themselves.
   RawGlyphs get glyphs =>
       _themes.fold(drawnGlyphs, (glyphs, theme) => glyphs.merge(theme.glyphs));
@@ -205,6 +208,11 @@ class BaseLook {
         bounce: 0.4,
       );
 
+  /// How something makes space for itself, and appears after that.
+  StyleMotion get calmMotion =>
+      _motion ??
+      const StyleMotion.spring(duration: Duration(milliseconds: 400));
+
   /// A translucent [ink].
   Color tint(double opacity) => ink.withValues(alpha: opacity);
 
@@ -221,12 +229,18 @@ class BaseLook {
   /// The color of what is still empty beside something with this look, such as
   /// the rest of a progress bar. It is lighter or darker than that, so nobody
   /// has to see colors to tell them apart.
-  Color emptyBeside(Style fill) {
+  ///
+  /// If there is also something to see in the rest, it can be as strong as
+  /// [most], as long as it isn't too much like the other one.
+  Color emptyBeside(Style fill, {double most = 0.2}) {
     // The page may be a little darker than it seems to be, so this is a little
     // more than the 3 that people need.
     final enough = wantsContrast ? 3.5 : 1.5;
     final fills = _fillsOf(fill.color == null ? Style(color: accent) : fill);
-    for (var opacity = 0.2; opacity < 1; opacity += 0.05) {
+    for (final opacity in [
+      for (var opacity = most; opacity > 0.2; opacity -= 0.05) opacity,
+      for (var opacity = 0.2; opacity < 1; opacity += 0.05) opacity,
+    ]) {
       final color = tint(opacity), empty = blend(color, page);
       if (fills.every((fill) => _contrast(empty, fill) >= enough)) return color;
     }

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app.dart';
 import 'support/components.dart';
+import 'support/film.dart';
 
 void main() {
   group('StyledMenuButton', () {
@@ -768,6 +769,60 @@ void main() {
       expect(message, findsNothing);
     });
 
+    testWidgets('goes away smoothly when it has nothing to say any more', (
+      tester,
+    ) async {
+      const icon = StyledGlyph(RawGlyph.add);
+      final message = find.text('Something new');
+      for (final (what, withTooltip) in [
+        (
+          'its message',
+          (bool isThere) => StyledTooltip(
+            message: isThere ? 'Something new' : '',
+            child: const SizedBox.square(dimension: 40),
+          ),
+        ),
+        (
+          'a button',
+          (bool isThere) => StyledIconButton(
+            onPressed: () {},
+            icon: icon,
+            semanticLabel: 'Something new',
+            showTooltip: isThere,
+          ),
+        ),
+      ]) {
+        Widget page({required bool isThere}) =>
+            filmed(app(key: ValueKey(what), withTooltip(isThere)));
+        await tester.pumpWidget(page(isThere: true));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        await mouse.moveTo(const Offset(400, 300));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(message, findsOne, reason: what);
+        final change = await film(
+          tester,
+          () => tester.pumpWidget(page(isThere: false)),
+          // Its box and its text go away together.
+          onFrame: (frame) {
+            if (frame < 3) expect(message, findsOne, reason: what);
+          },
+        );
+        expectSmooth(change, what);
+        expect(message, findsNothing, reason: what);
+        // It can come again.
+        await tester.pumpWidget(page(isThere: true));
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        await mouse.moveTo(const Offset(400, 300));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(message, findsOne, reason: what);
+        await mouse.removePointer();
+      }
+    });
+
     testWidgets('can be around a button that has none of its own', (
       tester,
     ) async {
@@ -912,4 +967,70 @@ void main() {
       semantics.dispose();
     });
   });
+
+  for (final MapEntry(key: name, value: (opener, inside)) in {
+    'a menu': (
+      const StyledMenuButton(
+        items: [StyledMenuItem(label: 'Rename', onPressed: _nothing)],
+        child: Text('Open'),
+      ),
+      'Rename',
+    ),
+    'a menu that was a button': (
+      const StyledMenuButton(
+        morphs: true,
+        items: [StyledMenuItem(label: 'Rename', onPressed: _nothing)],
+        child: Text('Open'),
+      ),
+      'Rename',
+    ),
+    'a popover': (
+      StyledPopover(
+        builder: (context, close) => const Text('Hello'),
+        child: const Text('Open'),
+      ),
+      'Hello',
+    ),
+    'the list of a select': (
+      const StyledSelect<String>(
+        hintText: 'Open',
+        options: {'s': 'Small', 'l': 'Large'},
+        value: null,
+        onChanged: _choose,
+      ),
+      'Small',
+    ),
+  }.entries) {
+    testWidgets('A tap beside $name closes it, and the next one is for the '
+        'page', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        app(
+          Column(
+            children: [
+              GestureDetector(onTap: () => taps++, child: const Text('Page')),
+              const SizedBox(height: 200),
+              opener,
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Page'), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(inside), findsOne);
+      expect(taps, 0);
+      // It is still on its way out.
+      await tester.tap(find.text('Page'));
+      expect(taps, 1);
+      await tester.pumpAndSettle();
+      expect(find.text(inside), findsNothing);
+    });
+  }
 }
+
+void _nothing() {}
+
+void _choose(String? value) {}

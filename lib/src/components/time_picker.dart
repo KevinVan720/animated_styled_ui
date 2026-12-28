@@ -95,15 +95,18 @@ class _StyledTimePickerState
       words.timePickerDialHelpText;
 
   @override
-  Widget buildParts(BuildContext context, PartBuilders builders) => TypedTime(
-    value: value,
-    onChanged: isEnabled ? type : null,
-    builders: builders,
-    alwaysUse24HourFormat: widget.alwaysUse24HourFormat,
-    semanticLabel: label,
-    autofocus: autofocus,
-    onEditingComplete: onEditingComplete,
-  );
+  Widget buildParts(BuildContext context, PartBuilders builders) =>
+      RawTimeField(
+        value: value,
+        onChanged: isEnabled ? type : null,
+        segmentBuilder: builders.segment,
+        literalBuilder: builders.literal,
+        frameBuilder: builders.frame,
+        alwaysUse24HourFormat: widget.alwaysUse24HourFormat,
+        semanticLabel: label,
+        autofocus: autofocus,
+        onEditingComplete: onEditingComplete,
+      );
 
   @override
   bool get popupScrolls => false;

@@ -16,6 +16,7 @@ import 'package:animated_styled_ui/src/options.dart';
 import 'package:animated_styled_ui/src/outer_button.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -332,10 +333,7 @@ class _DropZoneState extends State<_DropZone> {
                       Builder(
                         builder: (context) => StyledGlyph(
                           RawGlyph.upload,
-                          size:
-                              1.7 *
-                              (DefaultTextStyle.of(context).style.fontSize ??
-                                  14),
+                          size: 1.7 * (lettersOf(context).fontSize ?? 14),
                         ),
                       ),
                       Changing(

@@ -76,7 +76,7 @@ class _MovingRowsState extends State<MovingRows>
   }
 
   void _onTick(Duration elapsed) {
-    _clock.now = _start + elapsed;
+    _clock.now = laterOf(_clock.now, _start + elapsed);
     if (_clock.now < _end) return;
     _ticker.stop();
     if (_gone.isNotEmpty) setState(() => _gone = const []);

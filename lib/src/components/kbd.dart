@@ -1,3 +1,4 @@
+import 'package:animated_styled_ui/src/in_text.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -43,7 +44,9 @@ class StyledKbd extends StatelessWidget {
   final Style? style;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GrowsWithText(builder: _build);
+
+  Widget _build(BuildContext context) {
     final base = BaseLook.of(context);
     final look = lookOf(
       context,

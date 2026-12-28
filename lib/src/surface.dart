@@ -1,6 +1,9 @@
 import 'dart:math' show min;
 
 import 'package:animated_styled_ui/src/above.dart';
+import 'package:animated_styled_ui/src/continuing.dart';
+import 'package:animated_styled_ui/src/grown.dart';
+import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/line.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -27,6 +30,7 @@ class Surface extends StatelessWidget {
     this.handle,
     this.title,
     this.closeButton,
+    this.growth,
     required this.child,
   });
 
@@ -64,6 +68,9 @@ class Surface extends StatelessWidget {
 
   /// What closes it, beside the title.
   final Widget? closeButton;
+
+  /// What it knows about the button that it has grown out of.
+  final Growth? growth;
 
   /// The content.
   final Widget child;
@@ -120,31 +127,88 @@ class Surface extends StatelessWidget {
         ),
       );
     }
+    if (growth case final growth?) {
+      return Continuing(
+        open!,
+        builder: (context, open) => _grown(context, open, growth, content),
+      );
+    }
     final box = _withoutPadding(
       look,
       hidden: closedLookIn(context, look.hidden),
     );
-    final ground = BaseLook.of(context).inside(look).page;
     final surface = switch (open) {
       final open? => Part.opening(
         look: box,
         open: open,
-        ground: ground,
+        ground: _groundIn(context),
         child: content,
       ),
-      null => Part(look: box, ground: ground, child: content),
+      null => Part(look: box, ground: _groundIn(context), child: content),
     };
     return isAsWideAsRows ? IntrinsicWidth(child: surface) : surface;
   }
 
-  static Style _withoutPadding(Style look, {required Style? hidden}) => Style(
-    margin: look.margin,
-    width: look.width,
-    height: look.height,
-    minWidth: look.minWidth,
-    maxWidth: look.maxWidth,
-    minHeight: look.minHeight,
-    maxHeight: look.maxHeight,
+  Color _groundIn(BuildContext context) =>
+      BaseLook.of(context).inside(look).page;
+
+  /// The box on its way from a button. Its [content] says how large it is in the
+  /// end, and is laid out like that from the start.
+  Widget _grown(
+    BuildContext context,
+    Animation<double> open,
+    Growth growth,
+    Widget content,
+  ) {
+    Widget inside = LazyContainer(
+      style: Style(
+        width: look.width,
+        height: look.height,
+        minWidth: look.minWidth,
+        maxWidth: look.maxWidth,
+        minHeight: look.minHeight,
+        maxHeight: look.maxHeight,
+        motion: look.motion,
+      ),
+      startsHidden: false,
+      child: content,
+    );
+    if (isAsWideAsRows) inside = IntrinsicWidth(child: inside);
+    inside = Grown(growth: growth, child: inside);
+    final slides = canSlide(context);
+    return GrowingPopup(
+      growth: growth,
+      open: open,
+      slides: slides,
+      margin: (look.margin ?? EdgeInsets.zero).resolve(
+        Directionality.of(context),
+      ),
+      child: ListenableBuilder(
+        listenable: growth,
+        builder: (context, inside) => MovingBox(
+          style: _withoutPadding(look, hidden: null, hasSpace: false),
+          startsHidden: false,
+          animations: growth.waysTo(open, slides: slides),
+          ground: _groundIn(context),
+          child: inside,
+        ),
+        child: inside,
+      ),
+    );
+  }
+
+  static Style _withoutPadding(
+    Style look, {
+    required Style? hidden,
+    bool hasSpace = true,
+  }) => Style(
+    margin: hasSpace ? look.margin : null,
+    width: hasSpace ? look.width : null,
+    height: hasSpace ? look.height : null,
+    minWidth: hasSpace ? look.minWidth : null,
+    maxWidth: hasSpace ? look.maxWidth : null,
+    minHeight: hasSpace ? look.minHeight : null,
+    maxHeight: hasSpace ? look.maxHeight : null,
     color: look.color,
     gradient: look.gradient,
     image: look.image,

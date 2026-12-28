@@ -1,6 +1,6 @@
-import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui_example/cover.dart';
 import 'package:animated_styled_ui_example/main.dart';
+import 'package:animated_styled_ui_example/scenes/island.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('Nothing moves while another page is open', (tester) async {
     await open(tester);
-    for (final page in ['Components', 'Sign up', 'Player', 'Theme']) {
+    for (final page in ['Chat', 'Components', 'Player', 'Theme']) {
       await tester.tap(find.bySemanticsLabel(RegExp('^$page\\nTab')));
       // This fails if something goes on for more than ten minutes.
       await tester.pumpAndSettle();
@@ -61,6 +61,26 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^Shapes\\nTab')));
     await wait(tester, 2500);
     expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets('One box shows whatever goes on, with letters of any size', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await open(tester, isStill: true);
+    final box = find.descendant(
+      of: find.byType(IslandScene),
+      matching: find.byType(GestureDetector),
+    );
+    for (final text in ['0:03', 'Morning Tide', '200 m', 'Ada', null]) {
+      if (text != null) {
+        expect(find.descendant(of: box, matching: find.text(text)), findsOne);
+      }
+      expect(tester.takeException(), isNull, reason: text);
+      await tester.tap(box);
+      await wait(tester, 1000);
+    }
+    expect(find.descendant(of: box, matching: find.text('0:03')), findsOne);
   });
 
   testWidgets('The mark goes to the mood that somebody chooses', (
@@ -103,11 +123,17 @@ void main() {
 
   testWidgets('A new note comes out of the menu', (tester) async {
     await open(tester);
+    // The card below it.
+    final next = find.text('One moment …'), place = tester.getTopLeft(next);
     await tester.tap(find.bySemanticsLabel('New'));
     await wait(tester, 1000);
     await tester.tap(find.text('Photo'));
-    await wait(tester, 1000);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      expect(tester.getTopLeft(next), within(distance: 0.5, from: place));
+    }
     expect(find.text('A new photo'), findsOne);
+    expect(find.text('Books to give back'), findsNothing);
     expect(find.bySemanticsLabel('New'), findsOne);
     expect(
       tester.getTopLeft(find.text('A new photo')).dy,
@@ -122,34 +148,17 @@ void main() {
     expect(find.text('A new photo'), findsExactly(2));
   });
 
-  testWidgets('Somebody answers in the chat', (tester) async {
-    await open(tester);
-    final dots = find.descendant(
-      of: find.byWidgetPredicate(
-        (it) => it is StyledMessageBubble && it.text == 'Ada is typing',
-      ),
-      matching: find.byWidgetPredicate(
-        (it) => it is StyledContainer && it.animations.isNotEmpty,
-      ),
-    );
-    final places = {
-      for (final dot in dots.evaluate().take(3))
-        tester.getTopLeft(find.byWidget(dot.widget)).dx,
-    };
-    expect(places, hasLength(3));
-    await wait(tester, 1500);
-    expect(find.text('Are you coming tonight?'), findsOne);
-    await tester.tap(find.text('On my way!').last);
-    await wait(tester, 1000);
-    expect(find.text('Great, see you at the door.'), findsNothing);
-    await wait(tester, 2000);
-    expect(find.text('Great, see you at the door.'), findsOne);
-
-    await tester.tap(find.text('Again'));
-    await wait(tester, 500);
-    expect(find.text('Are you coming tonight?'), findsNothing);
-    await wait(tester, 2000);
-    expect(find.text('Are you coming tonight?'), findsOne);
+  testWidgets('A new note is there at once for somebody who wants that', (
+    tester,
+  ) async {
+    await open(tester, isStill: true);
+    await tester.tap(find.bySemanticsLabel('New'));
+    await tester.pump();
+    await tester.tap(find.text('Photo'));
+    await wait(tester, 100);
+    expect(find.text('A new photo'), findsOne);
+    expect(find.text('Books to give back'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Something can be liked, and not liked again', (tester) async {

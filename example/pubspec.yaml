@@ -25,3 +25,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+  fonts:
+    # For code. A browser has no font whose letters are all equally wide.
+    - family: Roboto Mono
+      fonts:
+        - asset: fonts/RobotoMono-Regular.ttf

@@ -2,12 +2,12 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
+import 'chat_page.dart';
 import 'components_page.dart';
 import 'looks/looks.dart';
 import 'player_page.dart';
 import 'shapes.dart';
 import 'shapes_page.dart';
-import 'sign_up_page.dart';
 import 'theme_page.dart';
 
 void main() => runApp(const ExampleApp());
@@ -97,13 +97,13 @@ class _HomePageState extends State<HomePage> {
         icon: Icon(Icons.interests_outlined),
       ): const ShapesPage(),
       const StyledDestination(
+        label: 'Chat',
+        icon: Icon(Icons.chat_bubble_outline),
+      ): const ChatPage(),
+      const StyledDestination(
         label: 'Components',
         icon: Icon(Icons.widgets_outlined),
       ): const ComponentsPage(),
-      const StyledDestination(
-        label: 'Sign up',
-        icon: Icon(Icons.edit_outlined),
-      ): const SignUpPage(),
       const StyledDestination(
         label: 'Player',
         icon: Icon(Icons.headphones_outlined),

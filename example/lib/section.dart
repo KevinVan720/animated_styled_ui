@@ -15,7 +15,7 @@ class Heading extends StatelessWidget {
     child: StyledContainer(
       style: Style(
         textStyle: TextStyle(
-          color: DefaultTextStyle.of(context).style.color,
+          color: RestingTextStyle.of(context).color,
           fontSize: size,
           fontWeight: FontWeight.w700,
         ),

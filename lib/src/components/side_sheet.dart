@@ -2,7 +2,6 @@ import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/components/icon_button.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
-import 'package:animated_styled_ui/src/lets_go.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/page.dart';
@@ -73,19 +72,17 @@ Future<T?> showStyledSideSheet<T>({
       barrierDismissible: barrierDismissible,
       dragToClose: enableDrag,
       semanticLabel: semanticLabel ?? title,
-      builder: (context, details) => route.notice(
-        LikePage(
-          styles: page,
-          child: _SideSheet(
-            details: details,
-            onWidthChanged: route._takeWidth,
-            title: title,
-            isAtEnd: isAtEnd,
-            style: style,
-            titleStyle: titleStyle,
-            isScrollable: isScrollable,
-            child: Builder(builder: builder),
-          ),
+      builder: (context, details) => LikePage(
+        styles: page,
+        child: _SideSheet(
+          details: details,
+          onWidthChanged: route._takeWidth,
+          title: title,
+          isAtEnd: isAtEnd,
+          style: style,
+          titleStyle: titleStyle,
+          isScrollable: isScrollable,
+          child: Builder(builder: builder),
         ),
       ),
     ),
@@ -130,7 +127,7 @@ double _widthOf(BuildContext context, Style look) {
 }
 
 /// The route of ui_core, for a sheet that can get another width.
-class _SideSheetRoute<T> extends RawSideSheetRoute<T> with LetsGo<T> {
+class _SideSheetRoute<T> extends RawSideSheetRoute<T> {
   _SideSheetRoute({
     required this._width,
     required super.edge,
@@ -153,11 +150,6 @@ class _SideSheetRoute<T> extends RawSideSheetRoute<T> with LetsGo<T> {
   @override
   TraversalEdgeBehavior get traversalEdgeBehavior =>
       TraversalEdgeBehavior.closedLoop;
-
-  // Once it is closed, this would close the page below.
-  @override
-  bool allowsClose(RawOpenChangeReason reason) =>
-      isActive && super.allowsClose(reason);
 
   /// The sheet moves to its new width by itself. After that, a finger has to
   /// know how far it can push it.

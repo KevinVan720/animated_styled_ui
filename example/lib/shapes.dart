@@ -250,6 +250,102 @@ class Wave extends MorphableShapeBorder {
   int get hashCode => Object.hash(side, swing, shift, length, line);
 }
 
+/// A piece of paper that hangs together with another one. If its [depth] grows,
+/// that side has teeth, as if somebody has torn it off.
+class Torn extends MorphableShapeBorder {
+  const Torn({
+    super.side,
+    this.isStub = false,
+    this.depth = 0,
+    this.teeth = 9,
+    this.radius = 14,
+    this.notch = 9,
+  });
+
+  /// Whether this is the piece on the right, with the teeth on its left.
+  final bool isStub;
+
+  /// How long the teeth are.
+  final double depth;
+
+  /// How many of them there are.
+  final int teeth;
+
+  /// The radius of the other two corners.
+  final double radius;
+
+  /// The radius of the holes at both ends of the teeth.
+  final double notch;
+
+  @override
+  DynamicPath generateOuterDynamicPath(
+    Rect rect, {
+    TextDirection? textDirection,
+  }) {
+    final Size(:width, :height) = rect.size;
+    final (low, step) = (height - notch, (height - 2 * notch) / teeth / 2);
+    // How long the handles of a quarter of a circle are.
+    final (round, hole) = (radius * 0.45, notch * 0.55);
+    // The stub is drawn from its right to its left, and the other one from its
+    // left to its right.
+    Offset at(double x, double y) => Offset(isStub ? width - x : x, y);
+    final nodes = [
+      DynamicNode(position: at(0, radius), next: at(0, round)),
+      DynamicNode(position: at(radius, 0), prev: at(round, 0)),
+      DynamicNode(
+        position: at(width - notch, 0),
+        next: at(width - notch, hole),
+      ),
+      DynamicNode(position: at(width, notch), prev: at(width - hole, notch)),
+      for (var i = 1; i < 2 * teeth; i++)
+        DynamicNode(
+          position: at(width - (i.isOdd ? depth : 0), notch + i * step),
+        ),
+      DynamicNode(position: at(width, low), next: at(width - hole, low)),
+      DynamicNode(
+        position: at(width - notch, height),
+        prev: at(width - notch, height - hole),
+      ),
+      DynamicNode(position: at(radius, height), next: at(round, height)),
+      DynamicNode(
+        position: at(0, height - radius),
+        prev: at(0, height - round),
+      ),
+    ];
+    return DynamicPath(size: rect.size, nodes: nodes);
+  }
+
+  @override
+  Torn copyWith({BorderSide? side}) => Torn(
+    side: side ?? this.side,
+    isStub: isStub,
+    depth: depth,
+    teeth: teeth,
+    radius: radius,
+    notch: notch,
+  );
+
+  @override
+  bool isSameMorphGeometry(MorphableShapeBorder shape) =>
+      shape is Torn && shape.isStub == isStub && shape.teeth == teeth;
+
+  @override
+  Map<String, dynamic> toJson() => {};
+
+  @override
+  bool operator ==(Object other) =>
+      other is Torn &&
+      other.side == side &&
+      other.isStub == isStub &&
+      other.depth == depth &&
+      other.teeth == teeth &&
+      other.radius == radius &&
+      other.notch == notch;
+
+  @override
+  int get hashCode => Object.hash(side, isStub, depth, teeth, radius, notch);
+}
+
 /// The sun, for a box of about this [size].
 StarShapeBorder sun(double size) => StarShapeBorder(
   corners: size < 40 ? 8 : 12,

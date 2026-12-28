@@ -1,4 +1,3 @@
-import 'package:animated_styled_ui/src/lets_go.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/page.dart';
@@ -94,9 +93,8 @@ Future<T?> openSheet<T>({
   final navigator = Navigator.of(context, rootNavigator: true);
   final page = PageStyles.of(context, to: navigator.context);
   final Style(:motion, :hidden) = lookOf(pageOf(context));
-  late final _SheetRoute<T> route;
   return navigator.push(
-    route = _SheetRoute(
+    RawBottomSheetRoute(
       snapSizes: heightFractions,
       enableDrag: enableDrag,
       motion: rawMotionOf(motion),
@@ -104,43 +102,24 @@ Future<T?> openSheet<T>({
       barrierColor: barrierColor,
       barrierDismissible: barrierDismissible,
       semanticLabel: semanticLabel ?? title,
-      builder: (context, details) => route.notice(
-        LikePage(
-          styles: page,
-          child: _SheetBox(
-            details: details,
-            lookOf: lookOf,
-            title: title,
-            titleStyle: titleStyle,
-            handleStyle: handleStyle,
-            isScrollable: isScrollable,
-            hasHandle: hasHandle,
-            hasCloseButton: hasCloseButton,
-            onTapBeside: barrierDismissible ? details.close : null,
-            child: Builder(builder: builder),
-          ),
+      builder: (context, details) => LikePage(
+        styles: page,
+        child: _SheetBox(
+          details: details,
+          lookOf: lookOf,
+          title: title,
+          titleStyle: titleStyle,
+          handleStyle: handleStyle,
+          isScrollable: isScrollable,
+          hasHandle: hasHandle,
+          hasCloseButton: hasCloseButton,
+          onTapBeside: barrierDismissible ? details.close : null,
+          child: Builder(builder: builder),
         ),
       ),
+      useSafeArea: true,
     ),
   );
-}
-
-class _SheetRoute<T> extends RawBottomSheetRoute<T> with LetsGo<T> {
-  _SheetRoute({
-    required super.snapSizes,
-    required super.enableDrag,
-    required super.motion,
-    required super.closeMotion,
-    required super.barrierColor,
-    required super.barrierDismissible,
-    required super.semanticLabel,
-    required super.builder,
-  }) : super(useSafeArea: true);
-
-  // Once it is closed, this would close the page below.
-  @override
-  Future<bool> requestClose(RawOpenChangeReason reason) async =>
-      isActive && await super.requestClose(reason);
 }
 
 Style _lookOf(BuildContext context, Style? own) {

@@ -24,12 +24,16 @@ import 'package:ui_core/ui_core.dart';
 /// ```
 ///
 /// A tap beside it or the escape key also closes it.
+///
+/// The surface opens beside its button. Or the button itself [morphs] into the
+/// surface, as a [StyledPopover.floating] does.
 class StyledPopover extends StatelessWidget {
   /// Creates a button with a surface.
   const StyledPopover({
     super.key,
     required this.builder,
     this.placement = const RawPopoverPlacement(gap: 6),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.popoverStyle,
@@ -38,6 +42,7 @@ class StyledPopover extends StatelessWidget {
     this.focusNode,
     required Widget this.child,
   }) : _kind = ButtonKind.normal,
+       icon = null,
        buttonBuilder = null;
 
   /// Creates a surface with a button that looks like a
@@ -46,6 +51,7 @@ class StyledPopover extends StatelessWidget {
     super.key,
     required this.builder,
     this.placement = const RawPopoverPlacement(gap: 6),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.popoverStyle,
@@ -54,6 +60,7 @@ class StyledPopover extends StatelessWidget {
     this.focusNode,
     required Widget this.child,
   }) : _kind = ButtonKind.secondary,
+       icon = null,
        buttonBuilder = null;
 
   /// Creates a surface with a button that looks like a [StyledButton.plain].
@@ -61,6 +68,7 @@ class StyledPopover extends StatelessWidget {
     super.key,
     required this.builder,
     this.placement = const RawPopoverPlacement(gap: 6),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.popoverStyle,
@@ -69,6 +77,7 @@ class StyledPopover extends StatelessWidget {
     this.focusNode,
     required Widget this.child,
   }) : _kind = ButtonKind.plain,
+       icon = null,
        buttonBuilder = null;
 
   /// Creates a surface with a button that looks like a [StyledIconButton]. The
@@ -77,6 +86,7 @@ class StyledPopover extends StatelessWidget {
     super.key,
     required this.builder,
     this.placement = const RawPopoverPlacement(gap: 6),
+    this.morphs,
     this.enabled = true,
     this.style,
     this.popoverStyle,
@@ -85,7 +95,38 @@ class StyledPopover extends StatelessWidget {
     this.focusNode,
     required Widget icon,
   }) : _kind = ButtonKind.icon,
+       icon = null,
        child = icon,
+       buttonBuilder = null;
+
+  /// Creates a surface with a button that looks like a [StyledButton.floating],
+  /// such as a small form for something new.
+  ///
+  /// The button turns into the surface. It is for the lower right corner of a
+  /// page, so the surface grows upwards and to the left. At another place, it
+  /// needs another [placement].
+  const StyledPopover.floating({
+    super.key,
+    required this.builder,
+    this.placement = const RawPopoverPlacement(
+      side: RawPopoverSide.above,
+      align: RawPopoverAlign.end,
+      gap: 6,
+    ),
+    this.morphs = true,
+    this.enabled = true,
+    this.style,
+    this.popoverStyle,
+    this.isScrollable = true,
+    this.semanticLabel,
+    this.focusNode,
+    required Widget this.icon,
+    this.child,
+  }) : assert(
+         child != null || semanticLabel != null,
+         'A button with only an icon needs a semanticLabel.',
+       ),
+       _kind = ButtonKind.floating,
        buttonBuilder = null;
 
   /// Creates a surface that anything can open.
@@ -93,6 +134,7 @@ class StyledPopover extends StatelessWidget {
     super.key,
     required this.builder,
     this.placement = const RawPopoverPlacement(gap: 6),
+    this.morphs,
     this.enabled = true,
     this.popoverStyle,
     this.isScrollable = true,
@@ -101,6 +143,7 @@ class StyledPopover extends StatelessWidget {
   }) : _kind = ButtonKind.plain,
        style = null,
        focusNode = null,
+       icon = null,
        child = null;
 
   final ButtonKind _kind;
@@ -111,13 +154,23 @@ class StyledPopover extends StatelessWidget {
   /// Where the surface opens, if there is enough space.
   final RawPopoverPlacement placement;
 
+  /// Whether the button itself turns into the surface, instead of having it
+  /// beside it. If you leave it out, [StyledThemeData.popupsMorph] says that.
+  ///
+  /// The surface then starts with the shape, the color and the size of the
+  /// button, and covers it. The [placement] says to which side it grows: one
+  /// that is below the button keeps its top edge.
+  ///
+  /// A button of your own fades into the surface.
+  final bool? morphs;
+
   /// Whether the surface can open.
   final bool enabled;
 
   /// What the button looks like, on top of [StyledThemeData.button],
-  /// [StyledThemeData.secondaryButton], [StyledThemeData.plainButton] or
-  /// [StyledThemeData.iconButton]. While the surface is open, it is in the
-  /// state [WidgetState.selected].
+  /// [StyledThemeData.secondaryButton], [StyledThemeData.plainButton],
+  /// [StyledThemeData.iconButton] or [StyledThemeData.floatingButton]. While the
+  /// surface is open beside it, it is in the state [WidgetState.selected].
   final Style? style;
 
   /// What the surface looks like, on top of [StyledThemeData.popover]. Its
@@ -135,6 +188,9 @@ class StyledPopover extends StatelessWidget {
   /// Lets you give the button the focus.
   final FocusNode? focusNode;
 
+  /// The icon of a [StyledPopover.floating].
+  final Widget? icon;
+
   /// What is in the button.
   final Widget? child;
 
@@ -145,6 +201,7 @@ class StyledPopover extends StatelessWidget {
   Widget build(BuildContext context) => PopupButton(
     isMenu: false,
     placement: placement,
+    morphs: morphs,
     kind: _kind,
     style: style,
     semanticLabel: semanticLabel,
@@ -156,6 +213,7 @@ class StyledPopover extends StatelessWidget {
     popupStyle: popoverStyle,
     popupBuilder: (context, info) => builder(context, info.close),
     buttonBuilder: buttonBuilder,
+    icon: icon,
     child: child,
   );
 }

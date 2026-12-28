@@ -11,6 +11,7 @@ import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:animated_styled_ui/src/reader.dart';
+import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/tone.dart';
 import 'package:animated_styled_ui/src/tone_icon.dart';
@@ -270,7 +271,7 @@ class _StyledBannerState extends State<StyledBanner> {
     final fontSize =
         (title == null ? null : titleLook.textStyle?.fontSize) ??
         look.textStyle?.fontSize ??
-        DefaultTextStyle.of(context).style.fontSize ??
+        lettersOf(context).fontSize ??
         14;
     Widget changing(Object? value, Widget child) => Changing(
       value: value,

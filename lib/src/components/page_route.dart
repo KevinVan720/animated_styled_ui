@@ -102,7 +102,29 @@ class _Transition extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => _Opening(open: animation, child: child);
+  ) => _Opening(open: _Resting(animation, route), child: child);
+}
+
+/// Stays open while a finger moves the page. When that begins, the route has gone
+/// on already, but nobody has built the page again.
+@immutable
+class _Resting extends Animation<double> with AnimationWithParentMixin<double> {
+  const _Resting(this.parent, this.route);
+
+  @override
+  final Animation<double> parent;
+  final PageRoute<Object?> route;
+
+  @override
+  double get value =>
+      route.navigator?.userGestureInProgress ?? false ? 1 : parent.value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Resting && other.parent == parent && other.route == route;
+
+  @override
+  int get hashCode => Object.hash(parent, route);
 }
 
 /// A page on its way in or out.

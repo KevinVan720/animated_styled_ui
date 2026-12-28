@@ -242,6 +242,8 @@ class StyledBreadcrumb extends StatelessWidget {
     final label = RawWidgetsLocalizations.of(context).moreButtonTooltip;
     return StyledMenuButton.custom(
       semanticLabel: label,
+      // This is only a text among others.
+      morphs: false,
       items: [
         for (final StyledCrumb(:label, :onPressed) in crumbs)
           StyledMenuItem(label: label, onPressed: onPressed),

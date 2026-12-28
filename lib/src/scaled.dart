@@ -3,29 +3,48 @@ import 'dart:math' show min;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// Something in the middle of a space, which gets as small as it has to be
-/// there.
+/// Something in a space, which gets as small as it has to be there.
 ///
 /// This is like a [FittedBox], but it also works if there is no space at all,
 /// for example while something opens.
 class Scaled extends SingleChildRenderObjectWidget {
   /// Creates a space that scales its [child].
-  const Scaled({super.key, this.canGrow = false, required super.child});
+  const Scaled({
+    super.key,
+    this.alignment = Alignment.center,
+    this.canGrow = false,
+    required super.child,
+  });
+
+  /// Where it is in the space, if that is larger.
+  final AlignmentGeometry alignment;
 
   /// Whether it also gets as large as the space.
   final bool canGrow;
 
+  Alignment _alignmentIn(BuildContext context) =>
+      alignment.resolve(Directionality.maybeOf(context));
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderScaled(canGrow);
+      _RenderScaled(_alignmentIn(context), canGrow);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderScaled).canGrow = canGrow;
+      (renderObject as _RenderScaled)
+        ..alignment = _alignmentIn(context)
+        ..canGrow = canGrow;
 }
 
 class _RenderScaled extends RenderProxyBox {
-  _RenderScaled(this._canGrow);
+  _RenderScaled(this._alignment, this._canGrow);
+
+  Alignment _alignment;
+  set alignment(Alignment value) {
+    if (value == _alignment) return;
+    _alignment = value;
+    markNeedsLayout();
+  }
 
   bool _canGrow;
   set canGrow(bool value) {
@@ -79,13 +98,7 @@ class _RenderScaled extends RenderProxyBox {
             _canGrow ? double.infinity : 1.0,
             min(space.width / size.width, space.height / size.height),
           );
-    return (
-      Offset(
-        (space.width - size.width * scale) / 2,
-        (space.height - size.height * scale) / 2,
-      ),
-      scale,
-    );
+    return (_alignment.alongOffset(space - size * scale as Offset), scale);
   }
 
   Matrix4 get _transform =>

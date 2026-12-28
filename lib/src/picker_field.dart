@@ -13,6 +13,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -313,6 +314,7 @@ abstract class PickerFieldState<W extends PickerField, V extends Object>
         labelStyle: widget.labelStyle,
         helperStyle: widget.helperStyle,
         child: PopupButton(
+          morphs: false,
           isMenu: false,
           placement: _placement,
           positionDelegate: _placeOf,
@@ -352,7 +354,7 @@ abstract class PickerFieldState<W extends PickerField, V extends Object>
     final space = _SegmentSpace.of(
       context,
       _Segment.lookIn(context, base, widget.segmentStyle, const {}),
-      DefaultTextStyle.of(context).style.merge(look.textStyle),
+      lettersOf(context).merge(look.textStyle),
     );
     final EdgeInsets(:left, :top, :right, :bottom) = paddingOf(context, look);
     final isMirrored = Directionality.of(context) == TextDirection.rtl;

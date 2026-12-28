@@ -39,9 +39,15 @@ void main() {
     'progress bar': () => const StyledProgressBar(value: 0.5),
     'meter': () => const StyledMeter(value: 0.5),
     'sparkline': () => const StyledSparkline(values: [1, 3, 2]),
+    'row of sound bars': () => const StyledSoundBars(
+      levels: [0.2, 0.9, 0.4],
+      position: Duration(seconds: 1),
+      duration: Duration(seconds: 3),
+    ),
     'separator': () => const StyledSeparator(),
     'banner': () => const StyledBanner(message: 'Saved'),
     'list tile': () => const StyledListTile(title: Text('Garden')),
+    'code block': () => const StyledCodeBlock('flutter run'),
   };
   for (final MapEntry(key: name, value: part) in wide.entries) {
     testWidgets('A $name fills its width', (tester) async {
@@ -74,6 +80,11 @@ void main() {
       const StyledMeter(value: 0.5),
       const StyledProgressBar(value: 0.5),
       const StyledSparkline(values: [1, 3, 2]),
+      const StyledSoundBars(
+        levels: [0.2, 0.9, 0.4],
+        position: Duration(seconds: 1),
+        duration: Duration(seconds: 3),
+      ),
     ]) {
       double width() => tester.getSize(find.byWidget(bar)).width;
       await tester.pumpWidget(app(Row(children: [bar])));

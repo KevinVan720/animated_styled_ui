@@ -4,7 +4,8 @@ import 'package:flutter/widgets.dart';
 import '../shapes.dart';
 import 'shades.dart';
 
-/// Everything is round, until it is chosen or held. Then it grows petals.
+/// Everything is round, until it is chosen or held. Then it grows petals. And
+/// what opens grows out of its button.
 StyledThemeData bloom(Shades shades) {
   final Shades(:strong, :isDark) = shades;
   final surface = isDark ? shades.at(0.22, 0.15) : white;
@@ -27,6 +28,7 @@ StyledThemeData bloom(Shades shades) {
       duration: Duration(milliseconds: 420),
       bounce: 0.5,
     ),
+    popupsMorph: true,
     fields: Style(
       color: surface,
       side: BorderSide(color: line, width: 1.5),
@@ -41,9 +43,10 @@ StyledThemeData bloom(Shades shades) {
       pressed: Style(shape: Petals(depth: 5), scale: 0.97),
     ),
     secondaryButton: Style(color: tint, textStyle: onTint),
+    // The one flower that is always there, until it turns into its menu.
     floatingButton: const Style(
-      shape: Petals(depth: 0, length: 18),
-      hovered: Style(shape: Petals(depth: 5, length: 18)),
+      shape: Petals(depth: 5, length: 18),
+      hovered: Style(shape: Petals(depth: 6.5, length: 18)),
       pressed: Style(shape: Petals(depth: 8, length: 18)),
     ),
     iconButton: Style(
@@ -208,6 +211,11 @@ StyledThemeData bloom(Shades shades) {
       selected: Style(shape: Petals(count: 6)),
     ),
     messageBubble: Style(color: tint, shape: _box(20)),
+    soundBar: const Style(width: 4),
+    workMark: const Style(
+      shape: Petals(depth: 0, count: 8),
+      selected: Style(shape: Petals(depth: 2.2, count: 8)),
+    ),
     media: Style(shape: _box(24)),
     avatar: Style(color: tint, textStyle: onTint),
     progressBar: Style(height: 10, color: tint, shape: _pill),
@@ -222,6 +230,13 @@ StyledThemeData bloom(Shades shades) {
     meter: Style(height: 10, color: tint, shape: _pill),
     gaugeTrack: Style(color: tint),
     skeleton: Style(color: tint, shape: _pill),
+    codeBlock: Style(shape: _box(20)),
+    arrivingCursor: const Style(
+      width: 11,
+      height: 11,
+      margin: EdgeInsetsDirectional.only(start: 3),
+      shape: Petals(depth: 1.6, count: 6),
+    ),
   );
 }
 

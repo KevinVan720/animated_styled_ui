@@ -17,6 +17,7 @@ export 'package:ui_core/ui_core.dart'
         RawChatMessage,
         RawChatRunPosition,
         RawChatStatus,
+        RawCodeLine,
         RawDateRange,
         RawDensity,
         RawForm,
@@ -24,6 +25,7 @@ export 'package:ui_core/ui_core.dart'
         RawFormState,
         RawGlyph,
         RawGlyphs,
+        RawLineChange,
         RawMotionMode,
         RawMotionScope,
         RawPopoverAlign,
@@ -34,7 +36,8 @@ export 'package:ui_core/ui_core.dart'
         RawTapTargets,
         RawTimeOfDay,
         RawToastClosedReason,
-        RawWidgetsLocalizations;
+        RawWidgetsLocalizations,
+        RawWorkState;
 
 // The whole app
 export 'src/components/app.dart' show StyledApp;
@@ -176,3 +179,13 @@ export 'src/components/scatter_chart.dart'
     show StyledChartPoint, StyledScatterChart, StyledScatterSeries;
 export 'src/components/sparkline.dart' show StyledSparkline;
 export 'src/components/stat.dart' show StyledStat;
+
+// Chats, and what changes
+export 'src/components/animated_rows.dart' show StyledAnimatedRows;
+export 'src/components/arriving_text.dart' show StyledArrivingText;
+export 'src/components/code_block.dart' show StyledCodeBlock;
+export 'src/components/counter.dart' show StyledCounter;
+export 'src/components/follow_end.dart' show StyledFollowEnd;
+export 'src/components/sound_bars.dart' show StyledSoundBars;
+export 'src/components/swap.dart' show StyledSwap;
+export 'src/components/work_mark.dart' show StyledWorkMark;

@@ -1,6 +1,7 @@
 import 'dart:math' show max, sqrt1_2;
 
 import 'package:animated_styled_ui/src/changing.dart';
+import 'package:animated_styled_ui/src/in_text.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
@@ -124,7 +125,9 @@ class _StyledBadgeState extends State<StyledBadge> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GrowsWithText(builder: _build);
+
+  Widget _build(BuildContext context) {
     final StyledBadge(:tone, :style, :child) = widget;
     final isGoing = widget.count == 0;
     final base = BaseLook.of(context);

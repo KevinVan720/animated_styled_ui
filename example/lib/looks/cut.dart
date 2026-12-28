@@ -179,6 +179,11 @@ StyledThemeData cut(Shades shades) {
     ),
     timelineMark: Style(shape: _cut(3)),
     messageBubble: Style(color: tint, shape: _cut(6)),
+    soundBar: Style(width: 4, shape: _cut(1.5)),
+    workMark: Style(
+      shape: _cut(4),
+      selected: Style(shape: _cut(6)),
+    ),
     media: Style(shape: _cut(8)),
     avatar: Style(color: tint, shape: _cut(5)),
     badge: Style(shape: _cut(4)),
@@ -197,6 +202,8 @@ StyledThemeData cut(Shades shades) {
     ),
     heatmapCell: Style(shape: _cut(3)),
     gaugeTrack: Style(color: tint),
+    codeBlock: Style(shape: _cut(7)),
+    arrivingCursor: Style(width: 8, height: 8, shape: _cut(2.4)),
   );
 }
 

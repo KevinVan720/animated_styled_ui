@@ -10,9 +10,9 @@ flutter run
 
 | Page | Shows | Code |
 | --- | --- | --- |
-| Shapes | Boxes that turn into other shapes: the weather of a day, a menu that grows out of its button, somebody who types | [scenes](lib/scenes) |
-| Components | Every component, in groups | [gallery](lib/gallery) |
-| Sign up | A form that checks what somebody types, and a button that shows how far it is | [sign_up_page.dart](lib/sign_up_page.dart) |
+| Shapes | Boxes that turn into other shapes: the weather of a day, a button that becomes its menu, a ticket to tear off | [scenes](lib/scenes) |
+| Chat | Somebody who cuts out shapes. Ask, speak or pick one, and see what changes in its code | [chat](lib/chat) |
+| Components | Every component, in groups, and a form that checks what somebody types | [gallery](lib/gallery) |
 | Player | Covers that dance to their song, a slider with waves, and a sheet | [player_page.dart](lib/player_page.dart) |
 | Theme | A color, corners and a motion for the whole app | [theme_page.dart](lib/theme_page.dart) |
 

@@ -32,21 +32,6 @@ const _phones = {
 
 const _open = ValueKey('open');
 
-/// Whether [DesignListContentCheck] knows how many rows of a list this version
-/// of Flutter builds ahead of time. From 3.52 on, a high list builds more of
-/// them than ui_core_test 2.5.0 expects. Then even a list on a plain page isn't
-/// right for it.
-Future<bool> _knowsHowFarListsBuild(WidgetTester tester) async {
-  final onPage = DesignListContentCheck(
-    limitsHeight: true,
-    open: (content) => tester.pumpWidget(app(isCentered: false, content)),
-  );
-  final report = await onPage.check(tester);
-  return !report.problems.any(
-    (problem) => problem.contains('rows where a screen holds'),
-  );
-}
-
 Widget _button(String label, VoidCallback onPressed) =>
     StyledButton(onPressed: onPressed, child: Text(label));
 
@@ -194,9 +179,6 @@ void main() {
           'isScrollable: $isScrollable',
           (tester) async {
             tester.resize(size);
-            if (!isScrollable && !await _knowsHowFarListsBuild(tester)) {
-              return markTestSkipped('The check expects an older Flutter.');
-            }
             final check = DesignListContentCheck(
               // It scrolls all of its content, or the list scrolls.
               limitsHeight: !isScrollable,

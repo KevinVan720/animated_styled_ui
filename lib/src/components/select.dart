@@ -186,6 +186,7 @@ class _StyledSelectState<T extends Object> extends State<StyledSelect<T>> {
     );
     Style menuLook(RawPopoverSide? side) =>
         optionsLook(context, side: side, own: widget.menuStyle);
+    final motion = rawMotionOf(menuLook(null).motion);
     final isDisabled = widget.onChanged == null;
     return Place(
       look: fieldLook({if (isDisabled) WidgetState.disabled}),
@@ -272,7 +273,9 @@ class _StyledSelectState<T extends Object> extends State<StyledSelect<T>> {
             presentation: RawSelectPresentation.popover(
               // A tap beside it should not do anything else, too.
               consumeOutsideTaps: true,
-              motion: rawMotionOf(menuLook(null).motion),
+              motion: motion,
+              // With this, the page can be used again as soon as it goes away.
+              closeMotion: motion,
               surfaceBuilder: (context, info, menu) => InPopup(
                 close: info.close,
                 child: Part.opening(

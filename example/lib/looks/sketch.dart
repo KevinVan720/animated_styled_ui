@@ -169,6 +169,19 @@ StyledThemeData sketch(Shades shades) {
       ),
     ),
     messageBubble: mark.merge(Style(color: paper, selected: chosen)),
+    soundBar: mark.merge(
+      Style(
+        width: 7,
+        color: paper,
+        selected: Style(color: strong, side: strongLine, painter: hatched),
+      ),
+    ),
+    workMark: mark.merge(
+      Style(
+        painter: hatched,
+        textStyle: TextStyle(color: pen),
+      ),
+    ),
     timelineMark: mark,
     media: Style(side: line, painter: const HandDrawn()),
     banner: Style(side: line, painter: const HandDrawn()),
@@ -201,6 +214,7 @@ StyledThemeData sketch(Shades shades) {
       painter: const HandDrawn(),
     ),
     chartMark: mark.merge(const Style(painter: hatched)),
+    codeBlock: box,
   );
 }
 
@@ -219,12 +233,17 @@ class HandDrawn extends StylePainter {
     // There are more lines while it is hovered, and even more while it is
     // pressed.
     final gap = 5 - 1.2 * box.hovered - 1.2 * box.pressed;
+    // A color that comes out of nothing gets stronger, and so do its lines.
+    final strength = min(1.0, color.a * 4);
     canvas
       ..save()
       ..clipPath(box.path)
-      ..drawPath(box.path, Paint()..color = color.withValues(alpha: 0.08));
+      ..drawPath(
+        box.path,
+        Paint()..color = color.withValues(alpha: 0.08 * strength),
+      );
     final pen = Paint()
-      ..color = color.withValues(alpha: 0.4)
+      ..color = color.withValues(alpha: 0.4 * strength)
       ..strokeWidth = 1.1;
     for (var x = gap / 2; x < width + height; x += gap) {
       canvas.drawLine(Offset(x, -1), Offset(x - height, height + 1), pen);

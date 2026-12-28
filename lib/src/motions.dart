@@ -84,6 +84,12 @@ StyleMotion motionIn(BuildContext context, StyleMotion motion) =>
 StyleMotion slideIn(BuildContext context, StyleMotion? motion) =>
     canSlide(context) ? motion ?? const StyleMotion.spring() : StyleMotion.none;
 
+/// The later one of two times.
+///
+/// The clock of a device can be set back. Nothing should run backwards then: a
+/// spring would soon be far away.
+Duration laterOf(Duration a, Duration b) => a > b ? a : b;
+
 /// Whether something can move to another place.
 bool canSlide(BuildContext context) => _modeOf(context) == RawMotionMode.full;
 
@@ -232,7 +238,8 @@ class Glide extends ChangeNotifier {
   /// Starts to move, but only tells it to its listeners in the next frame. So
   /// this can also be called while something is laid out.
   ///
-  /// If the [places] [areNew], they are there at once.
+  /// If the [places] [areNew], they are there at once, and so are all others on a
+  /// page that is behind another one.
   void moveTo(
     List<double> places,
     EdgeInsets padding,
@@ -241,7 +248,9 @@ class Glide extends ChangeNotifier {
   }) {
     final goal = [...places, ..._sidesOf(padding)];
     if (listEquals(goal, _goal)) return;
-    if (motion == StyleMotion.none || goal.length != _values.length) {
+    if (motion == StyleMotion.none ||
+        goal.length != _values.length ||
+        _ticker.muted) {
       return _jumpTo(goal);
     }
     final stay = areNew ? places.length : 0;
@@ -295,7 +304,7 @@ class Glide extends ChangeNotifier {
   }
 
   void _onTick(Duration elapsed) {
-    _now = elapsed;
+    _now = laterOf(_now, elapsed);
     final time = _time;
     if (_ways.every((way) => way.isDone(time))) {
       _jumpTo(_goal);

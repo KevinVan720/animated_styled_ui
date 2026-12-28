@@ -8,6 +8,26 @@ import 'package:flutter/widgets.dart';
 /// top.
 typedef Extent = ({Size size, double baseline});
 
+/// The style of the texts around this [context], for whatever only has to know
+/// how large they are. Their color can be another one.
+///
+/// While they fade to that, nothing has to be measured again in every frame.
+TextStyle lettersOf(BuildContext context) {
+  final last = RestingTextStyle.of(context);
+  final now = context.getInheritedWidgetOfExactType<DefaultTextStyle>()?.style;
+  // On its way, a style says something about everything.
+  TextStyle full(TextStyle style) => style.copyWith(
+    inherit: true,
+    fontSize: style.fontSize ?? kDefaultFontSize,
+    letterSpacing: style.letterSpacing ?? 0,
+    wordSpacing: style.wordSpacing ?? 0,
+  );
+  return now == null ||
+          full(now).compareTo(full(last)) != RenderComparison.layout
+      ? last
+      : DefaultTextStyle.of(context).style;
+}
+
 /// What a [Text] with this [style] looks like on this device, for whatever has
 /// to measure it.
 ///
@@ -34,10 +54,7 @@ Extent? textExtentOf(
   final painter = TextPainter(
     text: TextSpan(
       text: text,
-      style: shownStyleOf(
-        context,
-        DefaultTextStyle.of(context).style.merge(look.textStyle),
-      ),
+      style: shownStyleOf(context, lettersOf(context).merge(look.textStyle)),
     ),
     textDirection: Directionality.of(context),
     textScaler: scaler ?? MediaQuery.textScalerOf(context),

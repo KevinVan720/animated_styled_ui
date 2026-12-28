@@ -41,8 +41,22 @@ class Scene extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 6,
             children: [
-              Heading(title),
-              Text(about),
+              // A text that changes can need more space than before.
+              AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: AlignmentDirectional.topStart,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 6,
+                  children: [
+                    Fitting(child: Heading(title)),
+                    Text(about),
+                  ],
+                ),
+              ),
               if (child case final child?)
                 Padding(padding: const EdgeInsets.only(top: 14), child: child),
             ],
@@ -61,4 +75,19 @@ extension SceneColors on BuildContext {
   Color get onAccent => accent.computeLuminance() > 0.3
       ? const Color(0xFF17171B)
       : const Color(0xFFFFFFFF);
+}
+
+/// Makes a text smaller if the letters of the device are too large for a box
+/// whose size is part of the picture.
+class Fitting extends StatelessWidget {
+  const Fitting({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: child,
+  );
 }

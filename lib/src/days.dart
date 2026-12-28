@@ -8,6 +8,7 @@ import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/reader.dart';
+import 'package:animated_styled_ui/src/text_size.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/turning.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
@@ -119,7 +120,7 @@ class Days extends StatelessWidget {
 
   /// How large a day is. It grows along with its number.
   static double _sizeOfDay(BuildContext context) {
-    final fontSize = DefaultTextStyle.of(context).style.fontSize ?? 14;
+    final fontSize = lettersOf(context).fontSize ?? 14;
     return max(36, MediaQuery.textScalerOf(context).scale(fontSize) * 1.5);
   }
 
@@ -499,7 +500,7 @@ class _Fitting extends StatelessWidget {
 }
 
 /// The number of a day, with a line below it for today, and a dot for whatever
-/// is special about it. Both have the color of the number.
+/// is special about it.
 class _Number extends StatelessWidget {
   const _Number(this.text, {required this.isToday, required this.isMarked});
 
@@ -511,16 +512,8 @@ class _Number extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = DefaultTextStyle.of(context).style.color;
-    Widget mark(double width, double height) => SizedBox(
-      width: width,
-      height: height,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
-      ),
-    );
     final marks = [
-      if (isToday) mark(12, 2),
+      if (isToday) const _Mark(width: 12, height: 2),
       if (isMarked case final isMarked?)
         MovingBox(
           style: Style(
@@ -529,7 +522,7 @@ class _Number extends StatelessWidget {
           ),
           startsHidden: false,
           hidden: !isMarked,
-          child: mark(4, 4),
+          child: const _Mark(width: 4, height: 4),
         ),
     ];
     if (marks.isEmpty) return Center(child: _Fitting(Text(text)));
@@ -551,6 +544,25 @@ class _Number extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Something below the number of a day, in the color of that.
+class _Mark extends StatelessWidget {
+  const _Mark({required this.width, required this.height});
+
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: height,
+    child: DecoratedBox(
+      decoration: ShapeDecoration(
+        color: DefaultTextStyle.of(context).style.color,
+        shape: const StadiumBorder(),
+      ),
+    ),
+  );
 }
 
 /// What connects the days of a range in one week.

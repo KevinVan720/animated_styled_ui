@@ -84,6 +84,59 @@ final overlayDemos = [
     ),
   ),
   Demo(
+    'Button that becomes a popup',
+    'It grows into its menu, or into anything else, and back again.',
+    (context) => Items([
+      StyledMenuButton.floating(
+        icon: const Icon(Icons.add),
+        semanticLabel: 'New',
+        items: [
+          for (final (icon, label) in const [
+            (Icons.edit_outlined, 'Note'),
+            (Icons.photo_camera_outlined, 'Photo'),
+            (Icons.mic_none, 'Recording'),
+          ])
+            StyledMenuItem(
+              label: label,
+              icon: Icon(icon),
+              onPressed: () => say(context, 'A new ${label.toLowerCase()}.'),
+            ),
+        ],
+      ),
+      StyledPopover.floating(
+        icon: const Icon(Icons.star_outline),
+        semanticLabel: 'Rate',
+        popoverStyle: const Style(width: 230),
+        builder: (context, close) => Kept(
+          0.0,
+          builder: (stars, onChanged) => Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 14,
+            children: [
+              const Text('How do you like it?'),
+              StyledRating(value: stars, onChanged: onChanged),
+              StyledButton(
+                onPressed: stars == 0 ? null : close,
+                child: const Text('Send'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      StyledMenuButton.secondary(
+        morphs: true,
+        items: [
+          for (final language in ['English', 'Deutsch', 'Italiano'])
+            StyledMenuItem(
+              label: language,
+              onPressed: () => say(context, language),
+            ),
+        ],
+        child: const Text('Language'),
+      ),
+    ]),
+  ),
+  Demo(
     'Tooltip',
     'A few words about something, for a mouse or a long press.',
     (context) => StyledTooltip(

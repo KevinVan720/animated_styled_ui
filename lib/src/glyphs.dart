@@ -41,6 +41,9 @@ class StyledGlyph extends StatelessWidget {
   /// The role of an icon for a file, such as in a `StyledFileUpload`.
   static const file = RawGlyph('file');
 
+  /// The role of an icon for a copy, such as in a `StyledCodeBlock`.
+  static const copy = RawGlyph('copy');
+
   /// What it stands for.
   final RawGlyph role;
 
@@ -108,6 +111,7 @@ const drawnGlyphs = RawGlyphs({
   RawGlyph.error: _error,
   StyledGlyph.picture: _picture,
   StyledGlyph.file: _file,
+  StyledGlyph.copy: _copy,
   tableGlyph: _table,
 });
 
@@ -307,6 +311,13 @@ Widget _file(BuildContext context) => const _Drawing(
   lines: [
     [5, 3, 14, 3, 19, 8, 19, 21, 5, 21, 5, 3],
     [13.5, 3.5, 13.5, 8.5, 18.5, 8.5],
+  ],
+);
+
+Widget _copy(BuildContext context) => const _Drawing(
+  lines: [
+    [9, 7, 19, 7, 19, 21, 9, 21, 9, 7],
+    [5, 17, 5, 3, 15, 3],
   ],
 );
 

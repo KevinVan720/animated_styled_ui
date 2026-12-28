@@ -1,8 +1,6 @@
 import 'package:animated_styled_ui/src/in_front.dart';
-import 'package:animated_styled_ui/src/keeps_page.dart';
 import 'package:animated_styled_ui/src/popup_content.dart';
 import 'package:animated_styled_ui/src/press_once.dart';
-import 'package:animated_styled_ui/src/typing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -56,48 +54,13 @@ class AroundPopup extends StatelessWidget {
   }
 }
 
-/// Around something that has a popup, such as a page with a context menu.
-///
-/// Flutter takes the arrow keys there, in case the popup is open. So in a text
-/// field, nobody could move the cursor with them.
-class InPopupArea extends StatelessWidget {
-  /// Lets the arrow keys move the cursor of a text field in there.
-  const InPopupArea({super.key, required this.outside, required this.child});
-
-  /// Something around the popup.
-  final BuildContext outside;
-
-  /// What has the popup.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    includeSemantics: false,
-    onKeyEvent: (_, event) => isTyping && _arrows.contains(event.logicalKey)
-        ? _handOn(
-            Focus.maybeOf(outside, scopeOk: true, createDependency: false),
-            event,
-          )
-        : KeyEventResult.ignored,
-    child: child,
-  );
-
-  static final _arrows = {
-    LogicalKeyboardKey.arrowLeft,
-    LogicalKeyboardKey.arrowUp,
-    LogicalKeyboardKey.arrowRight,
-    LogicalKeyboardKey.arrowDown,
-  };
-}
-
 /// What a popup shows.
 ///
 /// If the button of the popup gets hidden, for example because an item of its
 /// menu goes to another part of the app, the popup closes. Usually, nothing
-/// moves any more that is hidden, so it is gone at once then. With ui_core 3.13
-/// alone it would stay for good, and take every tap in the whole app.
+/// moves any more that is hidden, so it is gone at once then. With ui_core 3.17
+/// alone, a tooltip would stay, and in an [IndexedStack], a closed popup would
+/// still take the next tap in the app.
 ///
 /// If something in here has a popup of its own, that closes with a press beside
 /// it in here, as it does on a page. For ui_core, both are one.
@@ -188,13 +151,10 @@ class _InPopupState extends State<InPopup> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final content = Listener(
-      onPointerDown: _onPress,
-      child: PopupContent(child: widget.child),
-    );
-    return widget.close == null ? content : KeepsPage(child: content);
-  }
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _onPress,
+    child: PopupContent(child: widget.child),
+  );
 }
 
 /// Gives a key to this [node] and to what is around it, but to nothing before
