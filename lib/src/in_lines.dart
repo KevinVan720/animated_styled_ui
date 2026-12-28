@@ -4,6 +4,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -91,6 +92,7 @@ class _InLinesState extends State<InLines> with SingleTickerProviderStateMixin {
       ..removeAll(there);
     // Whoever wants less motion doesn't see anything over something else.
     if (!canSlide(context)) _gone.clear();
+    _gone.removeWhere(PartKey.isUnique);
     _shown = [
       for (final child in _shown)
         if (_gone.contains(child.key)) child,

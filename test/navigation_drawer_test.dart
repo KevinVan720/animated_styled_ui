@@ -19,6 +19,55 @@ StyledDestination _place(String label, {bool enabled = true}) =>
 void main() {
   final drawer = find.byType(StyledNavigationDrawer);
 
+  testWidgets('What is new is at the end of a row', (tester) async {
+    Widget view(Widget? badge, {Style? style}) => app(
+      isCentered: false,
+      StyledNavigationDrawer(
+        sections: [
+          StyledNavigationSection(
+            destinations: [
+              StyledDestination(
+                label: 'Inbox',
+                icon: const Icon(IconData(0x2302)),
+                badge: badge,
+                semanticLabel: 'Inbox, 3 new',
+              ),
+              _place('Sent'),
+            ],
+          ),
+        ],
+        selectedIndex: 0,
+        onDestinationSelected: (_) {},
+        itemStyle: style,
+      ),
+    );
+    const badge = StyledBadge(count: 3);
+    await tester.pumpWidget(view(badge));
+    final row = tester.getRect(drawer);
+    expect(
+      tester.getRect(find.byType(StyledBadge)).right,
+      moreOrLessEquals(row.right - 8 - 12, epsilon: 1.1),
+    );
+    expect(
+      tester.getRect(find.text('Inbox')).left,
+      tester.getRect(find.text('Sent')).left,
+    );
+    expect(tester.heard(RegExp('^Inbox, 3 new')), isNotNull);
+
+    // A look that has everything in the middle keeps it there.
+    const middle = Style(childAlignment: Alignment.center);
+    await tester.pumpWidget(view(null, style: middle));
+    await tester.pumpAndSettle();
+    final without = tester.getRect(find.text('Inbox')).center.dx;
+    expect(without, greaterThan(row.center.dx));
+    await tester.pumpWidget(view(badge, style: middle));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Inbox')).center.dx,
+      inInclusiveRange(without - 16, without),
+    );
+  });
+
   Widget view({
     List<String> labels = const ['Family', 'Work'],
     int first = 0,

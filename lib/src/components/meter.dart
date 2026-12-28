@@ -125,6 +125,9 @@ class StyledMeter extends StatelessWidget {
 
   /// The text at the end of the first line, such as "165 of 256 GB". Without
   /// this, it is the sum of all [parts].
+  ///
+  /// If an app has its own text for that, this can be empty. Without a
+  /// [labelText] and a [legend], there is only the bar then.
   final String? valueText;
 
   /// Called with the place of the part that somebody points at, or with null if

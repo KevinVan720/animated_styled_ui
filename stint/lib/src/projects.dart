@@ -1,372 +1,214 @@
 part of '../stint_styled.dart';
 
-/// The third place: the projects of each client, and the team.
-extension _Projects on _WorkspaceState {
-  Widget projectPlace() => _Places(
-    navigator: projectNavigator,
-    model: model,
-    builder: (context, width) {
-      final isWide = width >= _wide;
-      if (model.projectView == ProjectView.team) return _team(width);
-      return RawListDetail<String>(
-        sideBySide: isWide,
-        selectedItem: model.openedProject,
-        onSelectedItemChanged: (id) {
-          if (id == null) model.openProject(null);
-        },
-        listWidth: 400,
-        listBuilder: (_) => StintPane.list(child: _projectList(isTree: isWide)),
-        detailRouteBuilder: (builder) => StyledPageRoute(builder: builder),
-        detailBuilder: (_, id) => StintPane.detail(
-          child: _ProjectPage(
-            workspace: this,
-            id: id,
-            onBack: isWide ? null : () => model.openProject(null),
+/// A card for each project, or the team.
+class _ProjectsPage extends StatelessWidget {
+  const _ProjectsPage({required this.host});
+
+  final _WorkspaceState host;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = host.c, words = host.w;
+    return _Page(
+      title: words.projects,
+      actions: [
+        // On a phone, the button beside the bar does this, too.
+        if (!context.isPhone)
+          StyledButton.secondary(
+            icon: const Icon(LucideIcons.plus),
+            onPressed: host.newProject,
+            child: Text(words.newProject),
           ),
-        ),
-        emptyDetailBuilder: (_) => _NothingOpen(
-          maxWidth: _ProjectPage.maxWidth,
-          title: words.projects,
-          isShown: model.state == DataState.ready,
-          icon: LucideIcons.folderOpen,
-          text: words.chooseProject,
-          hint: words.chooseProjectHelp,
-        ),
-      );
-    },
-  );
-
-  Widget _tabs() => StyledTabBar(
-    key: projectTabs,
-    selectedIndex: model.projectView.index,
-    onChanged: (index) => model.showProjects(ProjectView.values[index]),
-    tabs: [
-      StyledTab(label: words.projects),
-      StyledTab(label: words.team),
-    ],
-  );
-
-  /// A tree beside the project that is open, or a list for each client.
-  Widget _projectList({required bool isTree}) => _Page(
-    title: words.projects,
-    actions: [commandButton],
-    child: _Stack(
-      children: [
-        _tabs(),
-        loaded(
-          () => isTree
-              ? StyledTree<String>(
-                  semanticLabel: words.projectsByClient,
-                  roots: [
-                    for (final client in model.clientsWithWork) client.id,
-                  ],
-                  initiallyExpanded: {for (final client in clients) client.id},
-                  childrenOf: (node) => [
-                    for (final plan in model.projectsFor(node)) plan.project,
-                  ],
-                  labelOf: model.nodeName,
-                  iconOf: (node) => Icon(
-                    model.projectsFor(node).isEmpty
-                        ? LucideIcons.folder
-                        : LucideIcons.building2,
-                  ),
-                  selected: model.openedProject,
-                  onActivate: (node) {
-                    // A client opens and closes by itself.
-                    if (model.projectsFor(node).isEmpty) {
-                      model.openProject(node);
-                    }
-                  },
-                )
-              : _Stack(
-                  children: [
-                    for (final client in model.clientsWithWork)
-                      StyledListSection(
-                        headerText: model.clientName(client.id),
-                        children: [
-                          for (final plan in model.projectsFor(client.id))
-                            _projectRow(plan),
-                        ],
-                      ),
-                  ],
-                ),
-        ),
+        ?host.searchAct,
       ],
-    ),
-  );
+      tabs: _Views(
+        key: host.projectTabs,
+        StudioViews(
+          label: words.projects,
+          names: [words.projects, words.team],
+          open: c.projectView.index,
+          onChanged: (index) => c.showProjects(ProjectView.values[index]),
+        ),
+      ),
+      body: WhenReady(
+        host,
+        builder: (context) => switch (c.projectView) {
+          ProjectView.projects => _ProjectCards(),
+          ProjectView.team => TeamList(),
+        },
+      ),
+    );
+  }
+}
 
-  Widget _projectRow(ProjectPlan plan) => StyledListTile(
-    title: Text(model.projectName(plan.project)),
-    subtitle: Text(
-      words.metaLine([
-        words.stageName(plan.stage),
-        words.usedOfBudget(model.minutesOn(plan.project), plan.budget),
-      ]),
-    ),
-    trailing: MediaQuery.textScalerOf(context).scale(1) > 1.3
-        ? null
-        : _People(model: model, plan: plan, max: 3),
-    showArrow: true,
-    onPressed: () => model.openProject(plan.project),
-  );
+class _ProjectCards extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.crew.c, words = c.words, kit = context.kit;
+    final plans = [
+      for (final project in c.everyProject) ?c.data.plans[project.id],
+    ];
+    if (plans.isEmpty) {
+      return kit.empty(
+        context,
+        title: words.nothingHere,
+        act: words.newProject,
+        sign: StudioSign.project,
+        onAct: context.host.newProject,
+      );
+    }
+    final (delivered, open) = (
+      [
+        for (final plan in plans)
+          if (plan.delivered) plan,
+      ],
+      [
+        for (final plan in plans)
+          if (!plan.delivered) plan,
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final letters = _lettersIn(context, constraints);
+        final columns = letters >= 1000
+            ? 3
+            : letters >= 620
+            ? 2
+            : 1;
+        return _Stack([
+          if (columns == 1)
+            kit.list(context, rows: [for (final plan in open) ProjectRow(plan)])
+          else
+            _Grid(
+              columns: columns,
+              children: [for (final plan in open) _ProjectCard(plan)],
+            ),
+          if (delivered.isNotEmpty)
+            kit.list(
+              context,
+              title: words.stageName(ProjectStage.delivered),
+              rows: [for (final plan in delivered) ProjectRow(plan)],
+            ),
+        ]);
+      },
+    );
+  }
+}
 
-  /// The tabs stay where they are above the projects, so that the mouse that
-  /// has pressed one is still on it.
-  Widget _team(double width) => _Page(
-    title: words.projects,
-    actions: [commandButton],
-    staysAtStart: true,
-    child: TabbedPage(
-      place: width,
-      spacing: 20,
-      measure: 1080,
-      tabs: _tabs(),
-      body: loaded(
-        () => StyledListSection(
+/// Boxes in columns. All in one row are as high as the highest of them.
+class _Grid extends StatelessWidget {
+  const _Grid({required this.columns, required this.children});
+
+  final int columns;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => _Stack(spacing: 16, [
+    for (var first = 0; first < children.length; first += columns)
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
-            for (final person in team)
-              StyledListTile(
-                leading: ExcludeSemantics(
-                  child: StyledAvatar(name: words.text(person.name), size: 40),
-                ),
-                title: Text(words.text(person.name)),
-                subtitle: Text(
-                  '${words.metaLine([model.roleOf(person.id), words.weekHours(model.weekMinutesOf(person.id))])}\n${_nowOf(model, person.id)}',
-                ),
+            for (var index = first; index < first + columns; index++)
+              Expanded(
+                child:
+                    children.elementAtOrNull(index) ?? const SizedBox.shrink(),
               ),
           ],
         ),
       ),
-    ),
-  );
+  ]);
 }
 
-/// What somebody works on now.
-String _nowOf(StintController model, String person) =>
-    switch (model.currentTask(person)) {
-      final task? => model.words.nowOn(model.words.text(task.title)),
-      null => model.words.noTimerRunning,
-    };
+/// A project: how far it is, its hours, until when, and who works on it.
+class _ProjectCard extends StatelessWidget {
+  const _ProjectCard(this.plan);
 
-/// Who works on a project, with the one who leads it first.
-class _People extends StatelessWidget {
-  const _People({required this.model, required this.plan, this.max = 4});
-
-  final StintController model;
   final ProjectPlan plan;
-  final int max;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: model.words.peopleOn(model.peopleOn(plan.project)),
-    child: ExcludeSemantics(
-      child: StyledAvatarGroup(
-        max: max,
-        avatars: [
-          for (final person in plan.members)
-            StyledAvatar(name: model.personName(person)),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ProjectPage extends StatelessWidget {
-  const _ProjectPage({
-    required this.workspace,
-    required this.id,
-    required this.onBack,
-  });
-
-  /// How wide what it shows can become.
-  static const double maxWidth = 720;
-
-  final _WorkspaceState workspace;
-  final String id;
-  final VoidCallback? onBack;
-
-  StintController get model => workspace.model;
-  StintWords get words => model.words;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: workspace.budget,
-    builder: (context, _) {
-      final plan = model.data.plans[id];
-      if (plan == null) return const SizedBox.shrink();
-      return PopScope<Object?>(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) model.openProject(null);
-        },
-        child: _Page(
-          title: model.projectName(id),
-          subtitle: model.clientName(plan.client),
-          onBack: onBack,
-          actions: [if (onBack != null) workspace.commandButton],
-          maxWidth: maxWidth,
-          child: _Stack(
-            spacing: 28,
-            children: [
-              _stage(plan),
-              _budget(context, plan),
-              _hours(),
-              _members(plan),
-              _Section(
-                title: words.tasks,
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(words.openTaskCount(model.openTasksIn(id))),
-                    StyledButton.secondary(
-                      icon: const Icon(LucideIcons.listChecks),
-                      onPressed: () => model.showProjectTasks(id),
-                      child: Text(words.showTasks),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-
-  Widget _stage(ProjectPlan plan) => _Stack(
-    spacing: 14,
-    children: [
-      StyledStepProgress(
-        currentStep: plan.stage.index,
-        steps: [
-          for (final stage in ProjectStage.values)
-            StyledStep(label: words.stageName(stage)),
-        ],
-      ),
-      if (plan.stage.next case final next?)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: StyledButton.secondary(
-            icon: const Icon(LucideIcons.arrowRightDir),
-            onPressed: () => model.advanceStage(id),
-            child: Text(words.moveTo(next)),
-          ),
-        ),
-    ],
-  );
-
-  Widget _budget(BuildContext context, ProjectPlan plan) {
-    final used = model.minutesOn(id);
-    final budget = workspace.budget;
-    return _Stack(
-      spacing: 16,
-      children: [
-        _Halves(
-          isWide: MediaQuery.widthOf(context) >= 600,
-          flex: const (2, 3),
-          first: StyledTextField(
-            controller: budget.showing(id),
-            labelText: words.budget,
-            suffixText: words.hoursUnit,
-            keyboardType: TextInputType.number,
-            errorText: budget.error,
-            onChanged: budget.changed,
-          ),
-          second: StyledDateRangePicker(
-            labelText: words.dates,
-            values: RawDateRange(plan.start, plan.end),
-            firstDate: DateTime(2026),
-            lastDate: DateTime(2027, 12, 31),
-            currentDate: studyToday,
-            onChanged: (range) {
-              // Until somebody has chosen both days, the old ones stay.
-              if (range case RawDateRange(:final start, end: final end?)) {
-                model.setDates(id, start, end);
-              }
-            },
-          ),
-        ),
-        StyledMeter(
-          labelText: words.hoursUsed,
-          value: used / 60,
-          max: plan.budget / 60,
-          high: plan.budget / 60 * 0.9,
-          optimum: 0,
-          valueFormat: RawChartValueFormat.custom(
-            (_, _, _) => words.usedOfBudget(used, plan.budget),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _hours() {
-    final chart = model.chartOf(id);
-    return _Section(
-      title: words.hoursToDate,
-      child: StyledAreaChart(
-        semanticLabel: words.hoursToDate,
-        height: 220,
-        labels: chart.labels,
-        series: [
-          StyledChartSeries(label: words.hoursSeries, values: chart.hours),
-          StyledChartSeries(label: words.budget, values: chart.budget),
-        ],
-        valueFormat: RawChartValueFormat.custom(
-          (hours, _, _) => words.wholeHours((hours * 60).round()),
-        ),
-      ),
-    );
-  }
-
-  Widget _members(ProjectPlan plan) => _Section(
-    title: words.team,
-    child: Wrap(
-      spacing: 24,
-      runSpacing: 12,
-      children: [
-        for (final (index, person) in plan.members.indexed)
-          StyledHoverCard(
-            key: ValueKey('person-$person'),
-            builder: (context) => _facts(person),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
+  Widget build(BuildContext context) {
+    final crew = context.crew, c = crew.c, words = c.words;
+    final kit = context.kit, text = kit.text(context), id = plan.project;
+    final used = c.minutesOn(id), needs = crew.needsIn(id);
+    final isOver = used > plan.budget;
+    return StyledCard(
+      onPressed: () => context.host.openRoom(id),
+      style: const Style(padding: EdgeInsets.all(16)),
+      child: Semantics(
+        label: [
+          c.projectName(id),
+          words.stageName(plan.stage),
+          words.usedOfBudget(used, plan.budget),
+          if (needs > 0) words.waitingForYou(needs),
+        ].join(words.listSeparator),
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
               children: [
-                ExcludeSemantics(
-                  child: StyledAvatar(name: model.personName(person), size: 32),
-                ),
-                Flexible(
-                  child: Text(
-                    words.metaLine([
-                      model.personName(person),
-                      if (index == 0) words.lead,
-                    ]),
+                _ProjectMark(id, size: 40),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(c.projectName(id), style: text.name),
+                      Facts([c.clientName(plan.client)]),
+                    ],
                   ),
+                ),
+                if (needs > 0) kit.badge(needs, words.waitingForYou(needs)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Text(words.stageName(plan.stage), style: text.row),
+                ),
+                Text(words.usedOfBudget(used, plan.budget), style: text.small),
+              ],
+            ),
+            const SizedBox(height: 8),
+            StyledProgressBar(
+              value: plan.budget == 0
+                  ? 0
+                  : (used / plan.budget).clamp(0.0, 1.0),
+              fillStyle: Style(
+                color: isOver ? text.bad : _ProjectMark.signOf(context, id).$2,
+              ),
+            ),
+            const Spacer(),
+            const SizedBox(height: 16),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${words.due} ${words.shortDate(plan.end)}',
+                    style: text.quiet,
+                  ),
+                ),
+                StyledAvatarGroup(
+                  avatars: [
+                    for (final who in ['maya', ...crew.roomOf(id).members])
+                      if (agentOf(who) == null)
+                        _avatarOf(context, who, size: 26),
+                  ],
                 ),
               ],
             ),
-          ),
-      ],
-    ),
-  );
-
-  /// Who somebody is, and what they are doing now.
-  Widget _facts(String person) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 4,
-    children: [
-      Text(
-        model.personName(person),
-        style: const TextStyle(fontWeight: FontWeight.w600),
+          ],
+        ),
       ),
-      _Note(model.roleOf(person)),
-      Text(_nowOf(model, person)),
-      _Note(words.weekHours(model.weekMinutesOf(person))),
-    ],
-  );
+    );
+  }
 }

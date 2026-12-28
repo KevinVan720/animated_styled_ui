@@ -1,7 +1,9 @@
 import 'dart:math' show max, min;
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/shell_navigation.dart';
+import 'package:animated_styled_ui/src/with_mark.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -727,6 +729,340 @@ void main() {
         await tester.pumpAndSettle();
         expect(place(), without);
       }
+    });
+  });
+
+  group('Several things that somebody can do', () {
+    final button = find.byType(StyledMenuButton);
+    final popup = find.byType(GrowingPopup);
+    late List<String> log;
+    setUp(() => log = []);
+
+    StyledShellAction several({bool isEmpty = false, Style? menuStyle}) =>
+        StyledShellAction.menu(
+          icon: const Icon(IconData(0x2b)),
+          label: 'New',
+          menuStyle: menuStyle,
+          items: [
+            if (!isEmpty)
+              for (final name in ['Letter', 'Folder'])
+                StyledMenuItem(label: name, onPressed: () => log.add(name)),
+          ],
+        );
+
+    testWidgets('are in a menu that grows out of the button', (tester) async {
+      for (final direction in TextDirection.values) {
+        for (final size in [_phone, _tablet, _desktop]) {
+          final reason = '$size, ${direction.name}';
+          tester.resize(size);
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: view(direction: direction, action: several()),
+            ),
+          );
+          final closed = tester.getRect(button);
+          expect(find.text('New'), findsNWidgets(size == _desktop ? 1 : 0));
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          // It covers the button, and grows away from the edge that this is at.
+          final box = find
+              .descendant(of: popup, matching: find.byType(StyledContainer))
+              .first;
+          final menu = tester.getRect(box);
+          final isBar = size == _phone;
+          final isAtLeft = isBar == (direction == TextDirection.rtl);
+          expect(
+            isAtLeft ? menu.left : menu.right,
+            moreOrLessEquals(
+              isAtLeft ? closed.left : closed.right,
+              epsilon: 0.5,
+            ),
+            reason: reason,
+          );
+          expect(
+            isBar ? menu.bottom : menu.top,
+            moreOrLessEquals(isBar ? closed.bottom : closed.top, epsilon: 0.5),
+            reason: reason,
+          );
+          expect((Offset.zero & size).expandToInclude(menu).size, size);
+          await tester.tap(find.text('Folder'));
+          await tester.pumpAndSettle();
+          expect(popup, findsNothing);
+          expect(tester.getRect(button), closed, reason: reason);
+        }
+      }
+      expect(log, List.filled(6, 'Folder'));
+    });
+
+    testWidgets('open smoothly', (tester) async {
+      for (final size in [_phone, _tablet, _desktop]) {
+        tester.resize(size);
+        await tester.pumpWidget(view(action: several()));
+        await tester.pumpAndSettle();
+        final opening = await film(tester, () => tester.tap(button));
+        expectSmooth(opening, 'It opens at $size');
+        await tester.pumpAndSettle();
+        final closing = await film(
+          tester,
+          () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+        );
+        expectSmooth(closing, 'It closes at $size');
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('open with the keyboard, too', (tester) async {
+      for (final size in [_phone, _tablet, _desktop]) {
+        void expectFocus(String name) => expect(
+          tester.heard(name),
+          isSemantics(isFocused: true),
+          reason: '$size',
+        );
+        tester.resize(size);
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: view(action: several()),
+          ),
+        );
+        await tester.pressKey(LogicalKeyboardKey.tab);
+        // In a bar, it is after the pages.
+        if (size == _phone) await tester.pressKey(LogicalKeyboardKey.tab);
+        expectFocus('New');
+        await tester.pressKey(LogicalKeyboardKey.enter);
+        expectFocus('Letter');
+        await tester.pressKey(LogicalKeyboardKey.arrowDown);
+        await tester.pressKey(LogicalKeyboardKey.enter);
+        expect(popup, findsNothing);
+        expectFocus('New');
+      }
+      expect(log, List.filled(3, 'Folder'));
+    });
+
+    testWidgets('have a name in a tooltip until the menu opens', (
+      tester,
+    ) async {
+      tester.resize(_tablet);
+      await tester.pumpWidget(view(action: several()));
+      expect(
+        tester.heard('New'),
+        isSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+      await tester.hover(button);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('New'), findsOne);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('New'), findsNothing);
+      expect(find.text('Letter'), findsOne);
+    });
+
+    testWidgets('can be none, and have their own look', (tester) async {
+      tester.resize(_phone);
+      await tester.pumpWidget(view(action: several(isEmpty: true)));
+      expect(tester.heard('New'), isSemantics(isEnabled: false));
+      await tester.pumpWidget(
+        view(
+          action: several(menuStyle: const Style(color: green)),
+        ),
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widgetList<StyledContainer>(
+              find.descendant(
+                of: popup,
+                matching: find.byType(StyledContainer),
+              ),
+            )
+            .map((container) => container.style.color),
+        contains(green),
+      );
+    });
+
+    testWidgets('can open again after the window gets wider', (tester) async {
+      tester.resize(_tablet);
+      await tester.pumpWidget(view(action: several()));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      // Like all other menus, it closes then.
+      await become(tester, _desktop);
+      expect(popup, findsNothing);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Letter'));
+      await tester.pumpAndSettle();
+      expect(log, ['Letter']);
+    });
+  });
+
+  group('What is new in a part of the app', () {
+    const mark = Key('mark');
+    List<StyledDestination> places({Widget? badge}) => [
+      _places[0],
+      StyledDestination(
+        label: _places[1].label,
+        icon: _places[1].icon,
+        badge: badge,
+      ),
+      _places[2],
+    ];
+    const badge = SizedBox(key: mark, width: 24, height: 18);
+    Rect markOf(WidgetTester tester) => tester.getRect(find.byKey(mark));
+
+    testWidgets('is on its icon, and in a drawer at the end of the row', (
+      tester,
+    ) async {
+      for (final direction in TextDirection.values) {
+        for (final size in [_phone, _tablet, _desktop]) {
+          tester.resize(size);
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: view(
+                direction: direction,
+                destinations: places(badge: badge),
+              ),
+            ),
+          );
+          final isLtr = direction == TextDirection.ltr;
+          final icon = tester.getRect(find.byWidget(_places[1].icon));
+          final label = rectOf(tester, 'Find'), mark = markOf(tester);
+          expect(
+            OnIcon.of(tester.element(find.byKey(const Key('mark')))),
+            size != _desktop,
+          );
+          if (size == _desktop) {
+            final row = tester.getRect(
+              find.ancestor(
+                of: find.text('Find'),
+                matching: find.byType(ShellItem),
+              ),
+            );
+            expect(mark.center.dy, label.center.dy);
+            expect(isLtr ? row.right - mark.right : mark.left - row.left, 12);
+            expect(
+              isLtr ? label.left - icon.right : icon.left - label.right,
+              8,
+            );
+          } else {
+            // The label and the icon are where they are without it.
+            expect(
+              icon.center.dx,
+              moreOrLessEquals(label.center.dx, epsilon: 0.6),
+            );
+            final corner = isLtr ? icon.topRight : icon.topLeft;
+            expect(mark.contains(corner), isTrue, reason: '$mark $corner');
+            // It grows away from the icon.
+            expect(
+              isLtr ? mark.right - icon.right : icon.left - mark.left,
+              greaterThan(10),
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets('goes from there to there', (tester) async {
+      for (final direction in TextDirection.values) {
+        tester.resize(_tablet);
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: view(
+              direction: direction,
+              destinations: places(badge: badge),
+            ),
+          ),
+        );
+        for (final size in [_desktop, _tablet]) {
+          double end() {
+            final Rect(:left, :right) = markOf(tester);
+            return direction == TextDirection.ltr ? right : size.width - left;
+          }
+
+          tester.view.physicalSize = size;
+          await tester.pump();
+          final across = [end()], down = [markOf(tester).top];
+          for (var i = 0; i < 60; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            across.add(end());
+            down.add(markOf(tester).top);
+          }
+          expect((across.last - across.first).abs(), greaterThan(100));
+          for (final way in [across, down]) {
+            final all = way.last - way.first;
+            for (var i = 1; i < way.length; i++) {
+              final step = way[i] - way[i - 1];
+              expect(
+                all.abs() < 10 ? step / 10 : step / all,
+                inInclusiveRange(-0.05, 0.3),
+                reason: '$size, ${direction.name}: $way',
+              );
+            }
+          }
+          await tester.pumpAndSettle();
+        }
+      }
+    });
+
+    testWidgets('comes and goes smoothly', (tester) async {
+      for (final size in [_phone, _tablet, _desktop]) {
+        tester.resize(size);
+        await tester.pumpWidget(view(destinations: places()));
+        await tester.pumpAndSettle();
+        final before = rectOf(tester, 'Find');
+        for (final badge in [const StyledBadge(count: 3), null]) {
+          final change = await film(
+            tester,
+            () => tester.pumpWidget(view(destinations: places(badge: badge))),
+          );
+          expectSmooth(change, '$badge at $size');
+          await tester.pumpAndSettle();
+          expect(rectOf(tester, 'Find'), before);
+          expect(
+            find.byType(StyledBadge),
+            findsNWidgets(badge == null ? 0 : 1),
+          );
+        }
+      }
+    });
+
+    testWidgets('takes no space without a number', (tester) async {
+      tester.resize(_desktop);
+      const long = 'What everybody has written in all of these years';
+      Size sizeWith(Widget? badge) => tester.getSize(find.text(long));
+      final sizes = <Size>[];
+      for (final badge in [
+        null,
+        const StyledBadge(count: 0),
+        const StyledBadge(count: 12),
+      ]) {
+        await tester.pumpWidget(
+          view(
+            destinations: [
+              StyledDestination(
+                label: long,
+                icon: _places[0].icon,
+                badge: badge,
+              ),
+              _places[1],
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        sizes.add(sizeWith(badge));
+      }
+      expect(sizes[1], sizes[0]);
+      expect(sizes[2].width, lessThan(sizes[0].width - 20));
     });
   });
 

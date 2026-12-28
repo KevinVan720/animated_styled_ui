@@ -196,6 +196,79 @@ void main() {
     expect(tester.getTopLeft(find.text('3')).dx, 40);
   });
 
+  testWidgets('One that is somewhere else now leaves only a gap', (
+    tester,
+  ) async {
+    for (final direction in Axis.values) {
+      for (final isBefore in [true, false]) {
+        final only = GlobalKey();
+        final kept = Keeper(
+          0,
+          key: only,
+          builder: (value, _) => Text('$value'),
+        );
+        Widget view({required bool isHere}) => app(
+          isCentered: false,
+          Stack(
+            children: [
+              if (!isHere && isBefore) kept,
+              Align(
+                key: const Key('row'),
+                alignment: Alignment.topLeft,
+                child: ComeAndGo(
+                  direction: direction,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isHere)
+                      SizedBox(
+                        key: PartKey(only),
+                        width: 40,
+                        height: 40,
+                        child: kept,
+                      ),
+                    const SizedBox(
+                      key: PartKey('last'),
+                      width: 40,
+                      height: 40,
+                      child: Text('last'),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isHere && !isBefore) kept,
+            ],
+          ),
+        );
+        double place() {
+          final Offset(:dx, :dy) = tester.getTopLeft(find.text('last'));
+          return direction == Axis.horizontal ? dx : dy;
+        }
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(view(isHere: true));
+        (only.currentState! as KeeperState<int>).set(7);
+        expect(place(), 40);
+        await tester.pumpWidget(view(isHere: false));
+        expect(tester.kept<int>(), 7);
+        final way = [place()];
+        while (tester.binding.hasScheduledFrame) {
+          await tester.pump(const Duration(milliseconds: 16));
+          way.add(place());
+        }
+        expect(way.first, 40);
+        expect(way.last, 0);
+        for (var i = 1; i < way.length; i++) {
+          expect(way[i] - way[i - 1], inInclusiveRange(-12, 1));
+        }
+        // And back.
+        await tester.pumpWidget(view(isHere: true));
+        expect(tester.kept<int>(), 7);
+        await tester.pumpAndSettle();
+        expect(place(), 40);
+      }
+    }
+  });
+
   testWidgets('Without motion, there are no gaps', (tester) async {
     await tester.pumpWidget(row([1, 2, 3], disableAnimations: true));
     await tester.pumpWidget(row([1, 3], disableAnimations: true));

@@ -136,6 +136,8 @@ Widget _shell(
   ValueChanged<int> onChanged, {
   bool hasRail = false,
   bool hasDrawer = false,
+  bool hasMenu = false,
+  bool hasBadge = false,
 }) => SizedBox(
   width: 340,
   height: 240,
@@ -143,14 +145,27 @@ Widget _shell(
     minWidthForRail: hasRail ? 0 : double.infinity,
     minWidthForDrawer: hasDrawer ? 0 : double.infinity,
     header: const Text('Letters'),
-    action: StyledShellAction(
-      icon: const Icon(IconData(0x2b)),
-      label: 'Write',
-      onPressed: () {},
-    ),
-    destinations: const [
-      StyledDestination(label: 'Home', icon: Icon(IconData(0x2302))),
-      StyledDestination(label: 'Search', icon: Icon(IconData(0x2315))),
+    action: hasMenu
+        ? StyledShellAction.menu(
+            icon: const Icon(IconData(0x2b)),
+            label: 'New',
+            items: [
+              StyledMenuItem(label: 'Letter', onPressed: () {}),
+              StyledMenuItem(label: 'List', onPressed: () {}),
+            ],
+          )
+        : StyledShellAction(
+            icon: const Icon(IconData(0x2b)),
+            label: 'Write',
+            onPressed: () {},
+          ),
+    destinations: [
+      const StyledDestination(label: 'Home', icon: Icon(IconData(0x2302))),
+      StyledDestination(
+        label: 'Search',
+        icon: const Icon(IconData(0x2315)),
+        badge: hasBadge ? const StyledBadge(count: 3) : null,
+      ),
     ],
     selectedIndex: value,
     onDestinationSelected: onChanged,
@@ -174,6 +189,26 @@ final navigation = Group(
     'app shell with a drawer': () => Keeper(
       0,
       builder: (value, onChanged) => _shell(value, onChanged, hasDrawer: true),
+    ),
+    'app shell with a menu, and a badge in its bar': () => Keeper(
+      0,
+      builder: (value, _) =>
+          _shell(0, (_) {}, hasMenu: true, hasBadge: value == 0),
+    ),
+    'app shell with a menu, and a badge in its rail': () => Keeper(
+      0,
+      builder: (value, _) =>
+          _shell(0, (_) {}, hasRail: true, hasMenu: true, hasBadge: value == 0),
+    ),
+    'app shell with a menu, and a badge in its drawer': () => Keeper(
+      0,
+      builder: (value, _) => _shell(
+        0,
+        (_) {},
+        hasDrawer: true,
+        hasMenu: true,
+        hasBadge: value == 0,
+      ),
     ),
     'app shell that gets a rail': () => Keeper(
       0,
@@ -439,6 +474,9 @@ final navigation = Group(
     'app shell with a bar': (tapOn('Search'), tapOn('Home')),
     'app shell with a rail': (tapOn('Search'), tapOn('Home')),
     'app shell with a drawer': (tapOn('Search'), tapOn('Home')),
+    'app shell with a menu, and a badge in its bar': (_show(1), _show(0)),
+    'app shell with a menu, and a badge in its rail': (_show(1), _show(0)),
+    'app shell with a menu, and a badge in its drawer': (_show(1), _show(0)),
     'app shell that gets a rail': (_show(1), _show(0)),
     'app shell that gets a drawer': (_show(1), _show(0)),
     'tabs': (tapOn('Albums'), tapOn('Songs')),

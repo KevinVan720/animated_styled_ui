@@ -1,16 +1,16 @@
-import 'dart:math' show max, sqrt1_2;
+import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/in_text.dart';
 import 'package:animated_styled_ui/src/look.dart';
-import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/room.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/tone.dart';
+import 'package:animated_styled_ui/src/with_mark.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart' show RawWidgetsLocalizations;
 
@@ -136,21 +136,22 @@ class _StyledBadgeState extends State<StyledBadge> {
     final fill = tone == StyledTone.neutral
         ? BaseLook.blend(base.tint(0.12), base.page)
         : base.toneColor(tone);
+    final isOnSomething = child != null || OnIcon.of(context);
     var look = lookOf(
       context,
       base: base,
       plain: Style(
         color: fill,
         // So it can be told apart from what is behind it.
-        side: child == null
-            ? null
-            : BorderSide(
+        side: isOnSomething
+            ? BorderSide(
                 color: base.page,
                 width: 2,
                 strokeAlign: BorderSide.strokeAlignOutside,
-              ),
+              )
+            : null,
         motion: base.motion,
-        hidden: Style(opacity: 0, scale: child == null ? 0 : 0.5),
+        hidden: Style(opacity: 0, scale: isOnSomething ? 0.5 : 0),
       ).merge(_numberLook(base, fill)),
       part: (theme) => theme.badge,
       own: style,
@@ -193,16 +194,18 @@ class _StyledBadgeState extends State<StyledBadge> {
             ),
           );
     if (child == null) {
-      return Room(isOpen: !isGoing, motion: look.motion, child: mark);
+      // On an icon, it takes no space.
+      return Room(
+        isOpen: isOnSomething || !isGoing,
+        motion: isOnSomething ? StyleMotion.none : look.motion,
+        child: mark,
+      );
     }
-    final corner = (look.selfAlignment ?? AlignmentDirectional.topEnd).resolve(
-      Directionality.of(context),
-    );
-    return Gliding(
-      places: [corner.x, corner.y],
+    return WithMark(
+      corner: look.selfAlignment ?? AlignmentDirectional.topEnd,
       motion: look.motion,
-      builder: (context, corner) =>
-          _Corner(corner: corner, children: [child, ?mark]),
+      mark: mark,
+      child: child,
     );
   }
 
@@ -218,118 +221,7 @@ class _StyledBadgeState extends State<StyledBadge> {
     return look.merge(Style(minWidth: max(minWidth ?? 0, height)));
   }
 
-  /// The [_Corner] puts it into its place.
+  /// The [WithMark] puts it into its place.
   Style _atCorner(Style look) =>
       lookInside(look).merge(Style(margin: look.margin));
-}
-
-/// Puts a mark at the corner of something else, without taking any space.
-class _Corner extends MultiChildRenderObjectWidget {
-  const _Corner({required this.corner, required super.children});
-
-  /// Which corner that is, as the two numbers of an [Alignment].
-  final Glide corner;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderCorner(corner);
-
-  /// The corner is always the same one, but it may have changed without telling
-  /// it.
-  @override
-  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      renderObject.markNeedsLayout();
-}
-
-class _CornerParentData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderCorner extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _CornerParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _CornerParentData> {
-  _RenderCorner(this._corner);
-
-  final Glide _corner;
-
-  RenderBox get _child => firstChild!;
-
-  @override
-  void setupParentData(RenderObject child) {
-    if (child.parentData is! _CornerParentData) {
-      child.parentData = _CornerParentData();
-    }
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _corner.addListener(markNeedsLayout);
-  }
-
-  @override
-  void detach() {
-    _corner.removeListener(markNeedsLayout);
-    super.detach();
-  }
-
-  @override
-  double computeMinIntrinsicWidth(double height) =>
-      _child.getMinIntrinsicWidth(height);
-
-  @override
-  double computeMaxIntrinsicWidth(double height) =>
-      _child.getMaxIntrinsicWidth(height);
-
-  @override
-  double computeMinIntrinsicHeight(double width) =>
-      _child.getMinIntrinsicHeight(width);
-
-  @override
-  double computeMaxIntrinsicHeight(double width) =>
-      _child.getMaxIntrinsicHeight(width);
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) =>
-      _child.getDryLayout(constraints);
-
-  @override
-  double? computeDryBaseline(
-    BoxConstraints constraints,
-    TextBaseline baseline,
-  ) => _child.getDryBaseline(constraints, baseline);
-
-  @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
-      _child.getDistanceToActualBaseline(baseline);
-
-  @override
-  void performLayout() {
-    _child.layout(constraints, parentUsesSize: true);
-    size = _child.size;
-    final mark = childAfter(_child);
-    if (mark == null) return;
-    mark.layout(const BoxConstraints(), parentUsesSize: true);
-    (mark.parentData! as _CornerParentData).offset = _placeOf(mark.size);
-  }
-
-  /// The middle of a dot is on the edge of a round child. A longer mark starts
-  /// at the same place, and grows away from the child.
-  Offset _placeOf(Size mark) {
-    final [x, y] = _corner.values;
-    final corner = Alignment(x, y);
-    final inset = size.shortestSide / 2 * (1 - sqrt1_2);
-    final end = mark.shortestSide / 2;
-    return corner.withinRect((Offset.zero & size).deflate(inset)) -
-        corner.withinRect(Offset.zero & mark) +
-        Offset(x * (mark.width - end), y * (mark.height - end));
-  }
-
-  /// A tap on the mark is one on what it belongs to.
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      _child.hitTest(result, position: position);
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
 }

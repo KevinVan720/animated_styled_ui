@@ -1,8 +1,11 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 import 'dart:ui' show clampDouble, lerpDouble;
 
+import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:animated_styled_ui/src/text_size.dart';
+import 'package:animated_styled_ui/src/with_mark.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -20,8 +23,9 @@ class ColumnWidth {
   bool isGiven = false;
 }
 
-/// An icon with a label that is below it or beside it. If that changes, both
-/// move to their new places.
+/// An icon with a label that is below it or beside it, and maybe with a badge
+/// on the icon or at the end of the row. If that changes, all of them move to
+/// their new places.
 ///
 /// Both are for a column that says how wide it is while the labels are beside
 /// the icons. So this only ever asks for the width that it needs below each
@@ -37,6 +41,7 @@ class TurningLabel extends StatelessWidget {
     required this.motion,
     required this.icon,
     required this.label,
+    this.badge,
   });
 
   /// Whether the [label] is beside the [icon], and not below it.
@@ -57,6 +62,9 @@ class TurningLabel extends StatelessWidget {
 
   /// The name of what the icon means.
   final String label;
+
+  /// What is new there, such as a number.
+  final Widget? badge;
 
   /// How large an icon is with a label below it, and how much the letters of
   /// that can grow. There is little space for them.
@@ -103,13 +111,23 @@ class TurningLabel extends StatelessWidget {
                 beside,
               ),
             ),
-            child: _IconAndLabel(
-              beside: beside,
-              column: column,
-              alignment: alignment.resolve(Directionality.of(context)),
+            child: ComeAndGo(
+              direction: Axis.horizontal,
+              makesSpace: isBeside,
+              motion: motion,
+              builder: (context, badge) => _IconAndLabel(
+                beside: beside,
+                column: column,
+                alignment: alignment.resolve(Directionality.of(context)),
+                children: [
+                  icon,
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ...badge,
+                ],
+              ),
               children: [
-                icon,
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (badge case final badge?)
+                  KeyedSubtree(key: const PartKey('badge'), child: badge),
               ],
             ),
           ),
@@ -190,7 +208,8 @@ class _RenderIconAndLabel extends RenderBox
   }
 
   RenderBox get _icon => firstChild!;
-  RenderBox get _label => lastChild!;
+  RenderBox get _label => childAfter(_icon)!;
+  RenderBox? get _badge => childAfter(_label);
 
   @override
   void setupParentData(RenderObject child) {
@@ -201,12 +220,19 @@ class _RenderIconAndLabel extends RenderBox
   double _on(double below, double beside) =>
       lerpDouble(below, beside, _beside)!;
 
-  double _heightOf(double icon, double label) =>
-      _on(icon + _gapBelow + label, max(icon, label));
+  double _heightOf(Size icon, Size label, Size badge) => _on(
+    icon.height + _gapBelow + label.height,
+    max(max(icon.height, label.height), badge.height),
+  );
 
   /// How wide the label can be.
-  double _spaceFor(double width, double icon) =>
-      max(0, _on(width, width - icon - _gapBeside));
+  double _spaceFor(double width, Size icon, Size badge) =>
+      max(0, _on(width, width - icon.width - _gapBeside - _endFor(badge)));
+
+  /// How much of the row its badge needs. Without anything in it, a badge isn't
+  /// wide.
+  static double _endFor(Size badge) =>
+      badge.width + min(_gapBeside, badge.width);
 
   @override
   double computeMinIntrinsicWidth(double height) => max(
@@ -228,38 +254,51 @@ class _RenderIconAndLabel extends RenderBox
   double computeMaxIntrinsicHeight(double width) =>
       computeMinIntrinsicHeight(width);
 
-  (Size icon, Size label, Size all) _layout(
+  ({Size icon, Size label, Size badge, Size all}) _layout(
     BoxConstraints limits,
     ChildLayouter layout,
   ) {
-    final icon = layout(_icon, BoxConstraints(maxWidth: limits.maxWidth));
+    final most = BoxConstraints(maxWidth: limits.maxWidth);
+    final icon = layout(_icon, most);
+    final badge = switch (_badge) {
+      final badge? => layout(badge, most),
+      null => Size.zero,
+    };
     final label = layout(
       _label,
-      BoxConstraints(maxWidth: _spaceFor(limits.maxWidth, icon.width)),
+      BoxConstraints(maxWidth: _spaceFor(limits.maxWidth, icon, badge)),
     );
     final size = Size(
       limits.hasBoundedWidth ? limits.maxWidth : max(icon.width, label.width),
-      _heightOf(icon.height, label.height),
+      _heightOf(icon, label, badge),
     );
-    return (icon, label, limits.constrain(size));
+    return (
+      icon: icon,
+      label: label,
+      badge: badge,
+      all: limits.constrain(size),
+    );
   }
 
   @override
   Size computeDryLayout(BoxConstraints constraints) =>
-      _layout(constraints, ChildLayoutHelper.dryLayoutChild).$3;
+      _layout(constraints, ChildLayoutHelper.dryLayoutChild).all;
 
-  /// The place of the icon and that of the label.
-  (Offset, Offset) _places(Size icon, Size label, Size all) {
+  /// The places of the icon, the label and the badge.
+  (Offset, Offset, Offset) _places(
+    ({Size icon, Size label, Size badge, Size all}) sizes,
+  ) {
+    final (:icon, :label, :badge, :all) = sizes;
     // To the side, they move sooner. So the label is never in front of the
     // icon.
     final rest = 1 - _beside, aside = 1 - rest * rest * rest;
     // Seen from where a text starts.
     final x = _direction == TextDirection.rtl ? -_alignment.x : _alignment.x;
     final width = icon.width + _gapBeside + label.width;
-    final start = max(0.0, all.width - width) * (x + 1) / 2;
+    final start = max(0.0, all.width - _endFor(badge) - width) * (x + 1) / 2;
     final middle = (all.width - column.spare) / 2;
-    final top = (all.height - _heightOf(icon.height, label.height)) / 2;
-    final line = max(icon.height, label.height);
+    final top = (all.height - _heightOf(icon, label, badge)) / 2;
+    final line = max(max(icon.height, label.height), badge.height);
     Offset at(Size size, Offset below, Offset beside) {
       final left = lerpDouble(below.dx, beside.dx, aside)!;
       return Offset(
@@ -279,6 +318,12 @@ class _RenderIconAndLabel extends RenderBox
         Offset(middle - label.width / 2, icon.height + _gapBelow),
         Offset(start + icon.width + _gapBeside, (line - label.height) / 2),
       ),
+      at(
+        badge,
+        Offset(middle - icon.width / 2, 0) +
+            WithMark.placeOf(badge, on: icon, corner: Alignment.topRight),
+        Offset(all.width - badge.width, (line - badge.height) / 2),
+      ),
     );
   }
 
@@ -287,15 +332,13 @@ class _RenderIconAndLabel extends RenderBox
     BoxConstraints constraints,
     TextBaseline baseline,
   ) {
-    final (icon, label, all) = _layout(
-      constraints,
-      ChildLayoutHelper.dryLayoutChild,
-    );
+    final sizes = _layout(constraints, ChildLayoutHelper.dryLayoutChild);
+    final space = _spaceFor(constraints.maxWidth, sizes.icon, sizes.badge);
     final line = _label.getDryBaseline(
-      BoxConstraints(maxWidth: _spaceFor(constraints.maxWidth, icon.width)),
+      BoxConstraints(maxWidth: space),
       baseline,
     );
-    return line == null ? null : line + _places(icon, label, all).$2.dy;
+    return line == null ? null : line + _places(sizes).$2.dy;
   }
 
   @override
@@ -307,14 +350,12 @@ class _RenderIconAndLabel extends RenderBox
 
   @override
   void performLayout() {
-    final (icon, label, all) = _layout(
-      constraints,
-      ChildLayoutHelper.layoutChild,
-    );
-    size = all;
-    final (iconPlace, labelPlace) = _places(icon, label, all);
+    final sizes = _layout(constraints, ChildLayoutHelper.layoutChild);
+    size = sizes.all;
+    final (iconPlace, labelPlace, badgePlace) = _places(sizes);
     (_icon.parentData! as _ParentData).offset = iconPlace;
     (_label.parentData! as _ParentData).offset = labelPlace;
+    (_badge?.parentData as _ParentData?)?.offset = badgePlace;
   }
 
   @override

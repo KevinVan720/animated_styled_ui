@@ -1,22 +1,24 @@
+import 'dart:math';
+
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui_example/looks/looks.dart';
-import 'package:flutter/foundation.dart';
+import 'package:animated_styled_ui_example/play_pause.dart';
+import 'package:animated_styled_ui_example/shapes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:stint_core/stint_core.dart';
+import 'package:stint_core/studio.dart';
 import 'package:ui_core/ui_core.dart';
 
-part 'src/detail.dart';
+part 'src/composer.dart';
+part 'src/kit.dart';
 part 'src/look_picker.dart';
-part 'src/parts.dart';
+part 'src/marks.dart';
+part 'src/pages.dart';
 part 'src/projects.dart';
-part 'src/report.dart';
-part 'src/settings.dart';
-part 'src/tasks.dart';
 part 'src/time.dart';
 part 'src/today.dart';
-part 'src/week_summary.dart';
 part 'src/words.dart';
 part 'src/workspace.dart';
 
@@ -80,14 +82,14 @@ class _StintStyledState extends State<StintStyled> {
               meta: isMac,
               control: !isMac,
             ): VoidCallbackIntent(
-              () => _workspace.currentState?.showCommands(),
+              () => _workspace.currentState?.openSearch(),
             ),
             SingleActivator(
               LogicalKeyboardKey.keyS,
               meta: isMac,
               control: !isMac,
             ): VoidCallbackIntent(
-              () => _workspace.currentState?.saveWithKeyboard(),
+              () => _workspace.currentState?.save(),
             ),
           },
         },
@@ -100,7 +102,15 @@ class _StintStyledState extends State<StintStyled> {
               final scale => TextScaler.linear(scale),
             },
           ),
-          child: StintTapTargets(settings: settings, child: child!),
+          child: StintTapTargets(
+            settings: settings,
+            // Every page and everything that opens over it is built from this.
+            child: StudioScope(
+              crew: _model.crew,
+              host: _workspace,
+              child: child!,
+            ),
+          ),
         ),
         home: _Workspace(key: _workspace, model: _model),
       );

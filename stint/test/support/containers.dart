@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stint_core/stint_core.dart';
 
-/// Checks every page of an edition, at 390 and 1440, light and dark, for a
+/// Checks every page of an edition, at 390 and 1440, day and night, for a
 /// look container set inside another of the look's containers, the double
 /// frame a reader sees as a box in a box, and for a container that insets
 /// its children on some sides but not on others, so that its edges run
@@ -26,6 +26,7 @@ void checkContainers({
     (Place.tasks, false, 'empty'),
     (Place.time, false, ''),
     (Place.time, false, 'empty'),
+    (Place.assistant, false, ''),
     (Place.settings, false, ''),
   ];
   for (final size in const [Size(390, 844), Size(1440, 960)]) {
@@ -60,7 +61,10 @@ void checkContainers({
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            // The mark of an agent at work turns for as long as it works.
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 50));
+            }
             for (final element
                 in find.byWidgetPredicate((w) => kind(w) != null).evaluate()) {
               final widget = element.widget, name = kind(widget)!;

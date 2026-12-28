@@ -15,11 +15,12 @@ class StyledDestination with Diagnosticable {
     required this.icon,
     this.selectedIcon,
     required this.label,
+    this.badge,
     this.semanticLabel,
     this.enabled = true,
   });
 
-  /// Its icon. For a number on it, put that into a `StyledBadge`.
+  /// Its icon.
   final Widget icon;
 
   /// Another icon while it is open.
@@ -28,8 +29,12 @@ class StyledDestination with Diagnosticable {
   /// Its name, which is also what a screen reader says.
   final String label;
 
+  /// What is new there, such as a `StyledBadge` with a number. It is at the
+  /// corner of the [icon], and in a drawer, at the end of the row.
+  final Widget? badge;
+
   /// What a screen reader says in place of the [label], for example with the
-  /// number of new messages.
+  /// number of the [badge].
   final String? semanticLabel;
 
   /// Whether somebody can open it.
@@ -52,7 +57,7 @@ extension DestinationItem on StyledDestination {
     semanticLabel: semanticLabel,
     icon: icon,
     selectedIcon: selectedIcon,
-    badge: null,
+    badge: badge,
     child: null,
     enabled: enabled,
   );

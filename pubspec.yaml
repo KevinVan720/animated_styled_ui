@@ -1,6 +1,6 @@
 name: animated_styled_ui
 description: A complete design system without a look of its own. 113 components only need your styles, move smoothly from any style to any other, and work with a keyboard and a screen reader.
-version: 1.1.0
+version: 1.2.0
 repository: https://github.com/KevinVan720/animated_styled_ui
 issue_tracker: https://github.com/KevinVan720/animated_styled_ui/issues
 topics:

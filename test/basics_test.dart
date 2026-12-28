@@ -492,6 +492,87 @@ void main() {
       expect(tester.kept<Set<int>>(), <int>{});
     });
 
+    testWidgets('goes on in the next line if there is no space', (
+      tester,
+    ) async {
+      Widget inBox(double width) => app(
+        SizedBox(
+          width: width,
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: StyledToggleGroup(
+              options: const {
+                1: Text('Bold'),
+                2: Text('Italic'),
+                3: Text('Big'),
+              },
+              values: const {1},
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      final toggles = find.byType(StyledToggleGroup<int>);
+      Offset placeOf(String name) => tester.getTopLeft(find.text(name));
+      await tester.pumpWidget(inBox(400));
+      final line = tester.getSize(toggles);
+      expect(placeOf('Big').dy, placeOf('Bold').dy);
+
+      await tester.pumpWidget(inBox(line.width - 10));
+      final way = [placeOf('Big')];
+      final heights = [tester.getSize(toggles).height];
+      while (tester.binding.hasScheduledFrame) {
+        await tester.pump(const Duration(milliseconds: 16));
+        way.add(placeOf('Big'));
+        heights.add(tester.getSize(toggles).height);
+      }
+      expect(way.last.dx, placeOf('Bold').dx);
+      expect(heights.last, line.height * 2 + 4);
+      final all = (way.last - way.first).distance;
+      expect(all, greaterThan(40));
+      for (var i = 1; i < way.length; i++) {
+        expect((way[i] - way[i - 1]).distance, lessThan(all * 0.3));
+        expect((heights[i] - heights[i - 1]).abs(), lessThan(16));
+      }
+      // Each of them has its own place for a finger.
+      final [bold, italic, big] = [
+        for (final name in ['Bold', 'Italic', 'Big'])
+          tester.getRect(
+            find
+                .ancestor(
+                  of: find.text(name),
+                  matching: find.byType(StyledContainer),
+                )
+                .first,
+          ),
+      ];
+      expect(bold.overlaps(italic) || bold.overlaps(big), isFalse);
+    });
+
+    testWidgets('has all toggles in the middle of a column', (tester) async {
+      for (final width in [null, 400.0]) {
+        await tester.pumpWidget(
+          app(
+            SizedBox(
+              width: width,
+              child: StyledToggleGroup(
+                direction: Axis.vertical,
+                options: const {1: Text('A'), 2: Text('A longer one')},
+                values: const {1},
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        );
+        final group = tester.getRect(find.byType(StyledToggleGroup<int>));
+        if (width != null) expect(group.width, width);
+        for (final name in ['A', 'A longer one']) {
+          final middle = tester.getCenter(find.text(name)).dx;
+          expect(middle, moreOrLessEquals(group.center.dx), reason: name);
+        }
+      }
+    });
+
     testWidgets('is one stop of the tab key', (tester) async {
       await tester.pumpWidget(group());
       await tester.pressKey(LogicalKeyboardKey.tab);
