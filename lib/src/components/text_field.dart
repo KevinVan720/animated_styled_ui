@@ -41,6 +41,7 @@ class StyledTextField extends StatefulWidget {
     this.focusNode,
     this.labelText,
     this.hintText,
+    this.suggestion,
     this.helperText,
     this.errorText,
     this.required = false,
@@ -95,6 +96,14 @@ class StyledTextField extends StatefulWidget {
 
   /// What is in the field while it is empty, such as an example.
   final String? hintText;
+
+  /// How the text could go on. This is all of it, with what is already there,
+  /// such as "See you on Monday" while somebody has typed "See you".
+  ///
+  /// The rest of it is behind the cursor, and looks like a hint. The tab key
+  /// takes it, and so does a tap on the small key beside it. If the text is
+  /// different, or if all of it is longer than the [maxLength], there is nothing.
+  final String? suggestion;
 
   /// What helps to fill it in. It is below the field.
   final String? helperText;
@@ -269,6 +278,7 @@ class _StyledTextFieldState extends State<StyledTextField>
           controller: controller,
           focusNode: focusNode,
           hintText: widget.hintText,
+          suggestion: widget.suggestion,
           prefixText: widget.prefixText,
           suffixText: widget.suffixText,
           hintStyle: widget.hintStyle,

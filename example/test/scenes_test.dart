@@ -1,6 +1,11 @@
+import 'dart:math';
+
+import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui_example/cover.dart';
 import 'package:animated_styled_ui_example/main.dart';
+import 'package:animated_styled_ui_example/scenes/garden.dart';
 import 'package:animated_styled_ui_example/scenes/island.dart';
+import 'package:animated_styled_ui_example/scenes/ticket.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -158,6 +163,143 @@ void main() {
     await wait(tester, 100);
     expect(find.text('A new photo'), findsOne);
     expect(find.text('Books to give back'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  /// Somebody slides the thumb to the end of the track.
+  Future<void> pay(WidgetTester tester) async {
+    final track = tester.getRect(find.byType(StyledSlideToConfirm));
+    await tester.timedDragFrom(
+      track.centerLeft + const Offset(26, 0),
+      Offset(track.width, 0),
+      const Duration(milliseconds: 400),
+    );
+  }
+
+  for (final isStill in [false, true]) {
+    final how = isStill ? 'without motion' : 'with all motion';
+    testWidgets('Somebody buys a ticket, tears it off, and buys another one, '
+        '$how', (tester) async {
+      await open(tester, isStill: isStill);
+      final tear = find.bySemanticsLabel('Tear off the stub');
+      final again = find.bySemanticsLabel('Buy another ticket');
+      for (var i = 0; i < 2; i++) {
+        expect(tear, findsNothing);
+        await pay(tester);
+        await wait(tester, 500);
+        expect(tear, findsNothing);
+        await wait(tester, 2500);
+        expect(find.byType(StyledSlideToConfirm), findsNothing);
+        expect(find.text('Vienna'), findsOne);
+
+        // The paper is strong enough for a short pull.
+        await tester.drag(tear, const Offset(50, 0));
+        await wait(tester, 600);
+        expect(again, findsNothing);
+        if (i == 0) {
+          await tester.drag(tear, const Offset(90, 0));
+        } else {
+          await tester.tap(tear);
+        }
+        await wait(tester, 1000);
+        expect(tear, findsNothing);
+        expect(find.textContaining('Have a good trip!'), findsOne);
+        await tester.tap(again);
+        await wait(tester, 1500);
+      }
+      expect(find.text('Vienna'), findsNothing);
+      expect(find.byType(StyledSlideToConfirm), findsOne);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('A ticket fits its box with letters of any size', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await open(tester);
+    final scene = find.byType(TicketScene), size = tester.getSize(scene);
+    await pay(tester);
+    await wait(tester, 3000);
+    expect(find.text('Vienna'), findsOne);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(scene).width, size.width);
+  });
+
+  testWidgets('A seed grows as soon as it is among the flowers', (
+    tester,
+  ) async {
+    await open(tester);
+    Finder inGarden(Finder finder) =>
+        find.descendant(of: find.byType(GardenScene), matching: finder);
+    final seed = inGarden(find.text('Cosmos'));
+
+    /// How large the largest box of the plant is. While its card moves, there
+    /// are two of it.
+    List<double> sizes() => [
+      for (final name in seed.evaluate())
+        [
+          for (final box
+              in find
+                  .descendant(
+                    of: find
+                        .ancestor(
+                          of: find.byElementPredicate((it) => it == name),
+                          matching: find.byType(Column),
+                        )
+                        .first,
+                    matching: find.byType(StyledContainer),
+                  )
+                  .evaluate())
+            box.size!.shortestSide,
+        ].reduce(max),
+    ];
+
+    expect(sizes(), [17]);
+    final start = tester.getCenter(seed);
+    final flower = tester.getCenter(inGarden(find.text('Poppy')));
+    final finger = await tester.startGesture(start);
+    await wait(tester, 700);
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy((flower - start) / 10);
+      await wait(tester, 50);
+    }
+    expect(sizes(), [17, 17]);
+    await finger.up();
+    // It only grows once, and does that in both of them at the same time. At
+    // the end, it bounces a little.
+    var largest = 0.0;
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = sizes();
+      expect(now.reduce(max) - now.reduce(min), lessThan(0.1), reason: '$i');
+      expect(now.first, greaterThan(largest - 4), reason: '$i');
+      largest = max(largest, now.first);
+    }
+    expect(sizes(), [52]);
+    expect(tester.getCenter(seed).dx, closeTo(flower.dx, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A postcard opens, and goes back to where the last one is', (
+    tester,
+  ) async {
+    await open(tester);
+    final cards = find.byType(StyledThumbnail);
+    expect(cards, findsExactly(6));
+    expect(find.text('Dunes'), findsNothing);
+    await tester.tap(cards.first);
+    await wait(tester, 1500);
+    expect(find.text('Dunes'), findsOne);
+    expect(find.text('1 of 6 · The sand is still warm.'), findsOne);
+    await tester.flingFrom(
+      const Offset(800, 1300),
+      const Offset(-500, 0),
+      2000,
+    );
+    await wait(tester, 1500);
+    expect(find.text('The mountain'), findsOne);
+    await tester.tap(find.bySemanticsLabel('Close'));
+    await wait(tester, 1500);
+    expect(find.text('The mountain'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

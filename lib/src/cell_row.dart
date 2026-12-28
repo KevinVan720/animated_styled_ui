@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:flutter/foundation.dart';
@@ -112,7 +112,7 @@ class CellRow extends MultiChildRenderObjectWidget {
   const CellRow({
     super.key,
     required this.columns,
-    this.lead,
+    this.leads = const [],
     this.bleed = 0,
     required super.children,
   });
@@ -121,9 +121,9 @@ class CellRow extends MultiChildRenderObjectWidget {
   final ColumnSpaces columns;
 
   /// If there is something in front of the columns, such as a checkbox, that is
-  /// the first one of the [children]. This is how open the space for it is,
-  /// from 0 to 1.
-  final Animation<double>? lead;
+  /// what the first [children] are. This is how open the space for each of them
+  /// is, from 0 to 1.
+  final List<Animation<double>> leads;
 
   /// How much wider the cells are at both sides than their columns.
   final double bleed;
@@ -134,13 +134,13 @@ class CellRow extends MultiChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderCellRow(columns, lead, bleed, Directionality.of(context));
+      _RenderCellRow(columns, leads, bleed, Directionality.of(context));
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderCellRow)
       ..columns = columns
-      ..lead = lead
+      ..leads = leads
       ..bleed = bleed
       ..direction = Directionality.of(context);
   }
@@ -181,7 +181,7 @@ class _RenderCellRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _CellData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _CellData> {
-  _RenderCellRow(this._columns, this._lead, this._bleed, this._direction);
+  _RenderCellRow(this._columns, this._leads, this._bleed, this._direction);
 
   ColumnSpaces _columns;
   set columns(ColumnSpaces value) {
@@ -190,13 +190,25 @@ class _RenderCellRow extends RenderBox
     markNeedsLayout();
   }
 
-  Animation<double>? _lead;
-  set lead(Animation<double>? value) {
-    if (value == _lead) return;
-    if (attached) _lead?.removeListener(markNeedsLayout);
-    _lead = value;
-    if (attached) _lead?.addListener(markNeedsLayout);
+  List<Animation<double>> _leads;
+  set leads(List<Animation<double>> value) {
+    if (listEquals(value, _leads)) return;
+    if (attached) _unfollow();
+    _leads = value;
+    if (attached) _follow();
     markNeedsLayout();
+  }
+
+  void _follow() {
+    for (final lead in _leads) {
+      lead.addListener(markNeedsLayout);
+    }
+  }
+
+  void _unfollow() {
+    for (final lead in _leads) {
+      lead.removeListener(markNeedsLayout);
+    }
   }
 
   double _bleed;
@@ -221,12 +233,12 @@ class _RenderCellRow extends RenderBox
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _lead?.addListener(markNeedsLayout);
+    _follow();
   }
 
   @override
   void detach() {
-    _lead?.removeListener(markNeedsLayout);
+    _unfollow();
     super.detach();
   }
 
@@ -244,21 +256,28 @@ class _RenderCellRow extends RenderBox
   /// a little out of its column.
   static double spaceFor(double width) => _middleOf(width) + width / 2 + 8;
 
-  double _leadWidth(double width) => spaceFor(width) * _lead!.value;
+  /// How much space these take now, if each of them is so wide.
+  double _leadWidth(
+    List<RenderBox> firsts,
+    double Function(RenderBox child) widthOf,
+  ) => firsts.indexed.fold(0, (sum, first) {
+    final (index, child) = first;
+    return sum + spaceFor(widthOf(child)) * _leads[index].value;
+  });
 
-  /// The cells, and what is in front of them.
-  (RenderBox?, List<RenderBox>) get _parts {
+  /// What is in front of the cells, and the cells.
+  (List<RenderBox>, List<RenderBox>) get _parts {
     final children = getChildrenAsList();
-    return _lead == null || children.isEmpty
-        ? (null, children)
-        : (children.first, children.sublist(1));
+    final count = min(_leads.length, children.length);
+    return (children.sublist(0, count), children.sublist(count));
   }
 
   /// How wide it is if each cell has the width that it wants to have.
   double _widthFor(double Function(RenderBox child) widthOf) {
-    final (first, cells) = _parts;
-    var width = ColumnSpaces.gap * max(0, cells.length - 1);
-    if (first != null) width += _leadWidth(widthOf(first));
+    final (firsts, cells) = _parts;
+    var width =
+        ColumnSpaces.gap * max(0, cells.length - 1) +
+        _leadWidth(firsts, widthOf);
     var parts = 0.0, part = 0.0;
     for (final (index, cell) in cells.indexed) {
       final column = _columns.all[index];
@@ -278,13 +297,21 @@ class _RenderCellRow extends RenderBox
     double width,
     double Function(RenderBox child, double width) heightOf,
   ) {
-    final (first, cells) = _parts;
-    var height = 0.0, space = width;
-    if (first != null) {
-      height = _heightOf(heightOf(first, double.infinity)) * _lead!.value;
-      space -= _leadWidth(first.getMaxIntrinsicWidth(double.infinity));
+    final (firsts, cells) = _parts;
+    var height = 0.0;
+    for (final (index, first) in firsts.indexed) {
+      height = max(
+        height,
+        _heightOf(heightOf(first, double.infinity)) * _leads[index].value,
+      );
     }
-    final widths = _columns.widthsIn(space);
+    final widths = _columns.widthsIn(
+      width -
+          _leadWidth(
+            firsts,
+            (child) => child.getMaxIntrinsicWidth(double.infinity),
+          ),
+    );
     for (final (index, cell) in cells.indexed) {
       height = max(height, heightOf(cell, widths[index] + 2 * _bleed));
     }
@@ -294,10 +321,7 @@ class _RenderCellRow extends RenderBox
   @override
   double computeMinIntrinsicWidth(double height) =>
       _columns.least +
-      switch (_parts.$1) {
-        final first? => _leadWidth(first.getMinIntrinsicWidth(height)),
-        null => 0,
-      };
+      _leadWidth(_parts.$1, (child) => child.getMinIntrinsicWidth(height));
 
   @override
   double computeMaxIntrinsicWidth(double height) =>
@@ -346,12 +370,17 @@ class _RenderCellRow extends RenderBox
   @override
   void performLayout() {
     final width = _widthIn(constraints);
-    final (first, cells) = _parts;
+    final (firsts, cells) = _parts;
     var height = 0.0, start = 0.0;
-    if (first != null) {
+    final starts = <double>[];
+    for (final (index, first) in firsts.indexed) {
       first.layout(const BoxConstraints(), parentUsesSize: true);
-      height = _heightOf(first.size.height) * _lead!.value;
-      start = _leadWidth(first.size.width);
+      final Size(width: wide, height: high) = first.size;
+      final space = spaceFor(wide), open = _leads[index].value;
+      height = max(height, _heightOf(high) * open);
+      start += space * open;
+      // It comes from the start.
+      starts.add(start - space + _middleOf(wide) - wide / 2);
     }
     final widths = _columns.widthsIn(width - start);
     for (final (index, cell) in cells.indexed) {
@@ -371,10 +400,8 @@ class _RenderCellRow extends RenderBox
       );
     }
 
-    if (first != null) {
-      // It comes from the start.
-      final width = first.size.width;
-      place(first, start - spaceFor(width) + _middleOf(width) - width / 2);
+    for (final (index, first) in firsts.indexed) {
+      place(first, starts[index]);
     }
     for (final (index, cell) in cells.indexed) {
       final free = widths[index] + 2 * _bleed - cell.size.width;

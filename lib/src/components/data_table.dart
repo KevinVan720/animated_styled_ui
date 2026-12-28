@@ -1,18 +1,24 @@
 import 'dart:math' show max, min;
 
+import 'package:animated_styled_ui/src/arrow.dart';
 import 'package:animated_styled_ui/src/cell_row.dart';
 import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/components/checkbox.dart';
 import 'package:animated_styled_ui/src/components/table.dart';
+import 'package:animated_styled_ui/src/inner_button.dart';
+import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/moving_rows.dart';
 import 'package:animated_styled_ui/src/outer_button.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
 import 'package:animated_styled_ui/src/page_buttons.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/reader.dart';
+import 'package:animated_styled_ui/src/sideways.dart';
 import 'package:animated_styled_ui/src/table.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
@@ -138,6 +144,8 @@ class StyledDataSort {
 /// the next. Enter opens a row, and the space key selects it. With Shift, that
 /// selects everything since the last one, too.
 ///
+/// With a [detailBuilder], there can be more in a row than its cells show.
+///
 /// It is as wide as the space that it gets, and scrolls like a [StyledTable].
 /// Every row of a page is built at once. So with more than a hundred of them,
 /// give it a [pageSize].
@@ -151,6 +159,7 @@ class StyledDataTable<T> extends StatefulWidget {
     this.selected,
     this.onSelectedChanged,
     this.onRowPressed,
+    this.detailBuilder,
     this.sort,
     this.onSortChanged,
     this.pageSize,
@@ -183,6 +192,20 @@ class StyledDataTable<T> extends StatefulWidget {
   /// What a tap on a row does, such as opening it. Without this, it selects
   /// the row, if that is possible.
   final ValueChanged<T>? onRowPressed;
+
+  /// Builds what is inside a row, such as everything that needs no column. Then
+  /// the row has an arrow at its start that opens this below the cells. For a
+  /// row with nothing inside, this is null.
+  ///
+  /// ```dart
+  /// detailBuilder: (context, task) =>
+  ///     task.notes.isEmpty ? null : Text(task.notes),
+  /// ```
+  ///
+  /// The arrow keys to the end and to the start of a line do the same. A tap on
+  /// the row does it too, if the row does nothing else. What is open stays open
+  /// if somebody sorts the rows or goes to another page.
+  final Widget? Function(BuildContext context, T row)? detailBuilder;
 
   /// What the rows are sorted by at first. Without this, they have the order of
   /// the [rows].
@@ -267,7 +290,7 @@ class _SortKey implements Comparable<Object?> {
 // so nothing can scroll below the header. And a row that was edited loses its
 // state there.
 class _StyledDataTableState<T> extends State<StyledDataTable<T>>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _columns = <RawDataColumn<T>>[];
 
   /// Sorts the rows, and knows the page.
@@ -276,8 +299,8 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
   /// What everything looks like, until something around the table changes.
   TableLook? _look;
 
-  /// How open the space for the checkboxes is.
-  late final AnimationController _lead;
+  /// How open the space for the arrows and the one for the checkboxes is.
+  late final AnimationController _arrows, _checks;
 
   late final ScrollController _scroll;
 
@@ -292,6 +315,12 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
 
   /// Whether somebody has gone to another page.
   bool _hasTurned = false;
+
+  /// The rows with something inside that is open.
+  final _open = <Object>{};
+
+  void _toggleDetail(Object id) =>
+      setState(() => _open.remove(id) || _open.add(id));
 
   Object _idOf(T row) => widget.rowId?.call(row) ?? row as Object;
 
@@ -340,12 +369,16 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
     );
     _sortAs(widget.sort);
     _controller.goToPage(widget.page);
-    _lead =
-        AnimationController(vsync: this, value: widget.selected == null ? 0 : 1)
-          ..addStatusListener((status) {
-            if (status.isCompleted) setState(() {});
-          });
+    _arrows = _space(isOpen: widget.detailBuilder != null);
+    _checks = _space(isOpen: widget.selected != null);
   }
+
+  /// Something in front of the columns that can come and go.
+  AnimationController _space({required bool isOpen}) =>
+      AnimationController(vsync: this, value: isOpen ? 1 : 0)
+        ..addStatusListener((status) {
+          if (status.isCompleted) setState(() {});
+        });
 
   @override
   void didChangeDependencies() {
@@ -428,10 +461,14 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
         if (mounted) _scrollToStart();
       });
     }
-    if ((widget.selected == null) != (oldWidget.selected == null)) {
+    for (final (space, before, now) in [
+      (_arrows, oldWidget.detailBuilder, widget.detailBuilder),
+      (_checks, oldWidget.selected, widget.selected),
+    ]) {
+      if ((before == null) == (now == null)) continue;
       final motion = motionIn(context, BaseLook.of(context).slowMotion);
-      _lead.animateTo(
-        widget.selected == null ? 0 : 1,
+      space.animateTo(
+        now == null ? 0 : 1,
         duration: timeOf(motion),
         curve: curveOf(motion),
       );
@@ -458,7 +495,8 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
   @override
   void dispose() {
     _controller.dispose();
-    _lead.dispose();
+    _arrows.dispose();
+    _checks.dispose();
     _scroll.dispose();
     _current.dispose();
     super.dispose();
@@ -518,12 +556,22 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     final id = _current.value, keyboard = HardwareKeyboard.instance;
-    if (!_canSelect ||
-        event is KeyUpEvent ||
-        !(_nodes[id]?.hasPrimaryFocus ?? false)) {
+    if (event is KeyUpEvent || !(_nodes[id]?.hasPrimaryFocus ?? false)) {
       return KeyEventResult.ignored;
     }
     final hasCommand = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final opens = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => !isRtl,
+      LogicalKeyboardKey.arrowLeft => isRtl,
+      _ => null,
+    };
+    if (opens != null && !hasCommand && _hasDetail(id!)) {
+      if (_open.contains(id) == opens) return KeyEventResult.ignored;
+      _toggleDetail(id);
+      return KeyEventResult.handled;
+    }
+    if (!_canSelect) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.space && !hasCommand) {
       if (event is KeyDownEvent) _toggle(id!);
       return KeyEventResult.handled;
@@ -534,6 +582,11 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
     }
     return KeyEventResult.ignored;
   }
+
+  bool _hasDetail(Object id) => _controller.pageRows.any(
+    (row) =>
+        _idOf(row) == id && widget.detailBuilder?.call(context, row) != null,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -558,33 +611,40 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
     ]);
     final rows = _controller.pageRows, ids = _pageIds;
     final count = ids.where((id) => selected?.contains(id) ?? false).length;
-    final lead = _leadIn(context);
+    final (:arrows, :checks) = _spacesIn(context);
+    final arrowWidth = InnerButton.extentIn(context).width;
     final box = TableBox(
       look: look,
       // Then everybody can see that it is empty without any scrolling.
       least: rows.isEmpty ? 0 : look.leastFor(spaces),
-      lead: rows.isEmpty ? null : lead,
-      leadSpace: CellRow.leadSpaceFor(checkboxWidth(context)),
+      leads: [
+        if (rows.isNotEmpty) ...[
+          if (arrows != null) (arrows, arrowWidth),
+          if (checks != null) (checks, checkboxWidth(context)),
+        ],
+      ],
       controller: _scroll,
       semanticLabel: widget.semanticLabel,
       isFocusable: !_canSelect && widget.onRowPressed == null,
       header: HeaderRow(
         look: look,
         columns: spaces,
-        lead: lead,
-        first: lead == null
-            ? null
-            : _checkbox(
-                value: count == 0
-                    ? false
-                    : count == ids.length
-                    ? true
-                    : null,
-                onChanged: _canSelect && ids.isNotEmpty
-                    ? (_) => _select(ids, isOn: count < ids.length)
-                    : null,
-                label: words.selectAllButtonLabel,
-              ),
+        leads: [?arrows, ?checks],
+        firsts: [
+          if (arrows != null) SizedBox(width: arrowWidth),
+          if (checks != null)
+            _checkbox(
+              value: count == 0
+                  ? false
+                  : count == ids.length
+                  ? true
+                  : null,
+              onChanged: _canSelect && ids.isNotEmpty
+                  ? (_) => _select(ids, isOn: count < ids.length)
+                  : null,
+              label: words.selectAllButtonLabel,
+            ),
+        ],
         labels: [
           for (final (index, column) in columns.indexed)
             HeaderLabel(
@@ -664,13 +724,24 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
     );
   }
 
-  /// How open the space for the checkboxes is, if there are any.
-  Animation<double>? _leadIn(BuildContext context) {
-    // For somebody who wants less motion, nothing moves to the side for them.
-    if (!canSlide(context)) {
-      return widget.selected == null ? null : const AlwaysStoppedAnimation(1);
-    }
-    return widget.selected == null && _lead.value == 0 ? null : _lead;
+  /// How open the space for the arrows and the one for the checkboxes is, if
+  /// there are any.
+  ({Animation<double>? arrows, Animation<double>? checks}) _spacesIn(
+    BuildContext context,
+  ) {
+    Animation<double>? openOf(AnimationController space, Object? now) =>
+        // For somebody who wants less motion, nothing moves to the side.
+        !canSlide(context)
+        ? now == null
+              ? null
+              : kAlwaysCompleteAnimation
+        : now == null && space.value == 0
+        ? null
+        : space;
+    return (
+      arrows: openOf(_arrows, widget.detailBuilder),
+      checks: openOf(_checks, widget.selected),
+    );
   }
 
   Widget _checkbox({
@@ -678,7 +749,7 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
     required ValueChanged<bool>? onChanged,
     required String label,
   }) => FadeTransition(
-    opacity: _lead,
+    opacity: _checks,
     child: StyledCheckbox(
       value: value,
       onChanged: onChanged,
@@ -695,47 +766,93 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
   }) {
     final StyledDataTable<T>(:columns, :selected) = widget;
     final id = _idOf(row), isSelected = selected?.contains(id);
-    final canOpen = widget.onRowPressed != null, canSelect = _canSelect;
+    final canPress = widget.onRowPressed != null, canSelect = _canSelect;
     final texts = [for (final column in columns) column.textOf(row)];
-    final lead = _leadIn(context);
+    final (:arrows, :checks) = _spacesIn(context);
     final hasOwnCells = columns.any((column) => column.cellBuilder != null);
-    void open() => widget.onRowPressed!(row);
-    void toggle() => _toggle(id);
+    final detail = widget.detailBuilder?.call(context, row);
+    final isOpen = detail != null && _open.contains(id);
+    // Then a tap on the row does what its arrow does.
+    final opensDetail = detail != null && !canPress && !canSelect;
 
-    Widget part(BuildContext context, Set<WidgetState> states) => Part(
-      look: look.row(isLast: isLast, states: states),
-      states: states,
-      child: CellRow(
-        columns: spaces,
-        lead: lead,
-        children: [
-          if (lead != null)
-            // The keyboard uses the row for that. If a tap on the row does the
-            // same, everything else does, too.
-            ExcludeFocus(
-              child: ExcludeSemantics(
-                excluding: canSelect && !canOpen,
-                child: IgnorePointer(
-                  ignoring: canSelect && !canOpen,
-                  child: _checkbox(
-                    value: isSelected ?? false,
-                    onChanged: canSelect ? (_) => toggle() : null,
-                    label: texts.first,
-                  ),
+    Widget cells(BuildContext context) => CellRow(
+      columns: spaces,
+      leads: [?arrows, ?checks],
+      children: [
+        if (arrows != null)
+          FadeTransition(
+            opacity: arrows,
+            child: _DetailArrow(
+              isOpen: isOpen,
+              label: texts.first,
+              isOnlyShown: opensDetail,
+              onPressed: detail == null ? null : () => _toggleDetail(id),
+            ),
+          ),
+        if (checks != null)
+          // The keyboard uses the row for that. If a tap on the row does the
+          // same, everything else does, too.
+          ExcludeFocus(
+            child: ExcludeSemantics(
+              excluding: canSelect && !canPress,
+              child: IgnorePointer(
+                ignoring: canSelect && !canPress,
+                child: _checkbox(
+                  value: isSelected ?? false,
+                  onChanged: canSelect ? (_) => _toggle(id) : null,
+                  label: texts.first,
                 ),
               ),
             ),
-          for (final (index, column) in columns.indexed)
-            CellText(
-              column: spaces.all[index],
-              child: switch (column.cellBuilder) {
-                final build? => _OwnMoves(child: build(context, row)),
-                null => Text(texts[index]),
-              },
-            ),
-        ],
-      ),
+          ),
+        for (final (index, column) in columns.indexed)
+          CellText(
+            column: spaces.all[index],
+            child: switch (column.cellBuilder) {
+              final build? => _OwnMoves(child: build(context, row)),
+              null => Text(texts[index]),
+            },
+          ),
+      ],
     );
+    Style lookIn(Set<WidgetState> states) =>
+        look.row(isLast: isLast, states: states);
+
+    /// What somebody can do with the row.
+    Widget button(
+      FocusNode node,
+      Widget Function(BuildContext context, Set<WidgetState> states) builder, [
+      ValueChanged<Set<WidgetState>>? onStatesChanged,
+    ]) => canPress || opensDetail
+        ? OuterButton(
+            onPressed: canPress
+                ? () => widget.onRowPressed!(row)
+                : () => _toggleDetail(id),
+            selected: isSelected,
+            isOpen: opensDetail ? isOpen : null,
+            onStatesChanged: onStatesChanged,
+            focusNode: node,
+            builder: builder,
+          )
+        : canSelect
+        ? RawButton(
+            role: RawButtonRole.checkbox,
+            checked: isSelected,
+            selected: isSelected ?? false,
+            mergeSemantics: false,
+            onPressed: () => _toggle(id),
+            onStatesChanged: onStatesChanged,
+            focusNode: node,
+            builder: (context, states, _) => builder(context, states),
+          )
+        : Semantics(
+            container: true,
+            child: Builder(
+              builder: (context) => builder(context, {
+                if (isSelected ?? false) WidgetState.selected,
+              }),
+            ),
+          );
 
     return _DataRow(
       key: PartKey(id),
@@ -743,41 +860,46 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
       order: index,
       nodes: _nodes,
       current: _current,
-      // Nobody knows whether the own cells of an app stay the same.
-      from: hasOwnCells
+      // Nobody knows whether something that the app builds stays the same.
+      from: hasOwnCells || detail != null
           ? Object()
           : (
               row,
               look,
               spaces,
-              lead,
+              (arrows, checks),
               texts.join('\n'),
-              (isLast, isSelected, canOpen, canSelect),
+              (isLast, isSelected, canPress, canSelect),
             ),
-      builder: (node) => canOpen
-          ? OuterButton(
-              onPressed: open,
-              selected: isSelected,
-              focusNode: node,
-              builder: part,
-            )
-          : canSelect
-          ? RawButton(
-              role: RawButtonRole.checkbox,
-              checked: isSelected,
-              selected: isSelected ?? false,
-              mergeSemantics: false,
-              onPressed: toggle,
-              focusNode: node,
-              builder: (context, states, _) => part(context, states),
-            )
-          : Semantics(
-              container: true,
-              child: Builder(
-                builder: (context) => part(context, {
-                  if (isSelected ?? false) WidgetState.selected,
-                }),
+      builder: (node) => arrows == null
+          ? button(
+              node,
+              (context, states) => Part(
+                look: lookIn(states),
+                states: states,
+                child: cells(context),
               ),
+            )
+          : _OpeningRow(
+              look: lookIn,
+              base: look.base,
+              isSelected: isSelected ?? false,
+              isOpen: isOpen,
+              node: node,
+              button: button,
+              cells: cells,
+              detail: detail == null
+                  ? null
+                  : CellRow(
+                      columns: const ColumnSpaces([ColumnSpace()]),
+                      leads: [arrows, ?checks],
+                      children: [
+                        SizedBox(width: InnerButton.extentIn(context).width),
+                        if (checks != null)
+                          SizedBox(width: checkboxWidth(context)),
+                        _OwnMoves(child: detail),
+                      ],
+                    ),
             ),
     );
   }
@@ -853,6 +975,232 @@ class _DataRowState extends State<_DataRow> {
     ),
     child: _built,
   );
+}
+
+/// The arrow that opens a row, or an empty space in one that has nothing inside.
+/// With the keyboard, the row does that.
+class _DetailArrow extends StatelessWidget {
+  const _DetailArrow({
+    required this.isOpen,
+    required this.label,
+    required this.isOnlyShown,
+    required this.onPressed,
+  });
+
+  final bool isOpen;
+  final String label;
+
+  /// Whether a tap on the row does the same.
+  final bool isOnlyShown;
+
+  /// What a tap does. Without that, there is nothing to open.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = RawWidgetsLocalizations.of(context);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final look = InnerButton.lookIn(context);
+    // All rows are as high, with or without an arrow.
+    return SizedBox.square(
+      dimension: InnerButton.extentIn(context).width,
+      child: LazyContainer(
+        style: Style(motion: look.motion, hidden: look.hidden),
+        startsHidden: false,
+        hidden: onPressed == null,
+        child: onPressed == null
+            ? null
+            : ExcludeSemantics(
+                excluding: isOnlyShown,
+                child: IgnorePointer(
+                  ignoring: isOnlyShown,
+                  child: InnerButton(
+                    isFocusable: false,
+                    isOpen: isOpen,
+                    onPressed: onPressed,
+                    semanticLabel: [
+                      label,
+                      // VoiceOver doesn't know there what is open.
+                      if (isOnIPhone)
+                        isOpen
+                            ? words.expandedIconTapHint
+                            : words.collapsedIconTapHint,
+                    ].join(', '),
+                    icon: TurningArrow(
+                      isOpen: isOpen,
+                      closedTurns: isRtl ? 0.25 : -0.25,
+                      openTurns: 0,
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// A row that can have something inside, which opens below its cells.
+///
+/// All of that is one box, so what the row looks like is around both. But only
+/// the cells are the button.
+class _OpeningRow extends StatefulWidget {
+  const _OpeningRow({
+    required this.look,
+    required this.base,
+    required this.isSelected,
+    required this.isOpen,
+    required this.node,
+    required this.button,
+    required this.cells,
+    required this.detail,
+  });
+
+  final Style Function(Set<WidgetState> states) look;
+  final BaseLook base;
+  final bool isSelected, isOpen;
+
+  /// The focus of the row.
+  final FocusNode node;
+
+  /// Builds what somebody can tap on.
+  final Widget Function(
+    FocusNode node,
+    Widget Function(BuildContext context, Set<WidgetState> states) builder,
+    ValueChanged<Set<WidgetState>> onStatesChanged,
+  )
+  button;
+
+  final WidgetBuilder cells;
+
+  /// What is inside, if there is anything.
+  final Widget? detail;
+
+  @override
+  State<_OpeningRow> createState() => _OpeningRowState();
+}
+
+class _OpeningRowState extends State<_OpeningRow> {
+  /// The states of the button.
+  Set<WidgetState> _states = const {};
+
+  /// What is inside once somebody has opened it. If the app takes that away, it
+  /// closes first.
+  late Widget? _detail = widget.isOpen ? widget.detail : null;
+
+  /// Whether it is open from the start. Otherwise, it opens in front of
+  /// somebody, also if the app only has something inside later.
+  late bool _startsOpen = widget.isOpen;
+
+  /// Whether there is nothing to see of the detail any more.
+  bool _isShut = false;
+
+  /// The focus of everything in the detail.
+  final _inside = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  @override
+  void didUpdateWidget(_OpeningRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _startsOpen = false;
+    if (widget.isOpen) {
+      _isShut = false;
+    } else if (_inside.hasFocus) {
+      widget.node.requestFocus();
+    }
+    if (widget.isOpen || _detail != null) {
+      _detail = widget.detail ?? (_isShut ? null : _detail);
+    }
+  }
+
+  @override
+  void dispose() {
+    _inside.dispose();
+    super.dispose();
+  }
+
+  void _onEnd() {
+    if (widget.isOpen || _isShut) return;
+    setState(() {
+      _isShut = true;
+      _detail = widget.detail;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _OpeningRow(:base, :isOpen) = widget;
+    final states = {..._states, if (widget.isSelected) WidgetState.selected};
+    final look = widget.look(states);
+    final padding = paddingOf(context, look);
+    return Part(
+      look: lookInside(
+        look,
+        isWide: true,
+        hasHeight: false,
+        isAligned: false,
+      ).merge(Style(margin: look.margin, padding: EdgeInsets.zero)),
+      states: states,
+      ground: base.inside(look).page,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          widget.button(
+            widget.node,
+            (context, _) => Part(
+              look: Style(
+                height: look.height,
+                minHeight: look.minHeight,
+                maxHeight: look.maxHeight,
+                padding: look.padding,
+                childAlignment: look.childAlignment,
+                motion: look.motion,
+              ),
+              child: widget.cells(context),
+            ),
+            (states) => setState(() => _states = states),
+          ),
+          if (_detail case final detail?)
+            IgnorePointer(
+              ignoring: !isOpen,
+              child: ExcludeSemantics(
+                excluding: !isOpen,
+                child: MovingBox(
+                  hidden: !isOpen,
+                  startsHidden: !_startsOpen,
+                  onEnd: _onEnd,
+                  style: Style(
+                    clipBehavior: Clip.hardEdge,
+                    motion: motionIn(context, base.slowMotion),
+                    hidden: const Style(height: 0, opacity: 0),
+                  ),
+                  child: TickerMode(
+                    enabled: !_isShut,
+                    child: Focus(
+                      focusNode: _inside,
+                      includeSemantics: false,
+                      descendantsAreFocusable: isOpen,
+                      child: StaysInView(
+                        child: Padding(
+                          padding: padding.copyWith(
+                            top: 0,
+                            bottom: max(12, padding.bottom),
+                          ),
+                          child: Semantics(
+                            container: true,
+                            explicitChildNodes: true,
+                            child: detail,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Lets something in a cell, such as a `StyledSegmentedButton`, go from one of

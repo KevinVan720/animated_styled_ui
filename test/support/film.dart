@@ -90,10 +90,11 @@ Future<Film> film(
 }) async {
   final pixels = <Uint8List>[];
   Future<void> shoot() => tester.runAsync(() async {
-    final screen = tester.renderObject<RenderRepaintBoundary>(
-      find.byKey(_screen),
-    );
-    final image = await screen.toImage();
+    // This is what somebody sees now, also if something in there has just asked
+    // for the next frame.
+    final screen = tester.renderObject(find.byKey(_screen));
+    final layer = screen.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(screen.paintBounds);
     pixels.add((await image.toByteData())!.buffer.asUint8List());
     image.dispose();
   });

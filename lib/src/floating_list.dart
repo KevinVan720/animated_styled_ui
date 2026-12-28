@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/around_popup.dart';
 import 'package:animated_styled_ui/src/arrow.dart';
 import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/components/progress_ring.dart';
@@ -7,6 +8,7 @@ import 'package:animated_styled_ui/src/glyphs.dart';
 import 'package:animated_styled_ui/src/in_front.dart';
 import 'package:animated_styled_ui/src/inner_button.dart';
 import 'package:animated_styled_ui/src/look.dart';
+import 'package:animated_styled_ui/src/morphing.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
@@ -19,8 +21,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
 
-/// Lets the list of a [RawCombobox] or a [RawTagInput] open and close as
-/// smoothly as any other menu.
+/// Lets the list of a [RawCombobox], a [RawTagInput] or some [RawMentions] open
+/// and close as smoothly as any other menu.
 ///
 /// ```dart
 /// FloatingList(
@@ -78,7 +80,9 @@ class FloatingListState extends State<FloatingList> {
   BuildContext? _field;
 
   /// Whether the list is open, or about to be.
-  bool get isOpen => _flutterAround(_field)?.isShowing ?? false;
+  bool get isOpen =>
+      (_flutterAround(_field) ?? _box.currentState?._flutter)?.isShowing ??
+      false;
 
   /// Whether somebody can see the list, for what is not in the `fieldBuilder`.
   ValueListenable<bool> get isShown => _isShown;
@@ -89,6 +93,11 @@ class FloatingListState extends State<FloatingList> {
       context == null || !context.mounted
       ? null
       : context.findAncestorWidgetOfExactType<OverlayPortal>()?.controller;
+
+  /// Whether what is here is in a list that is closing. It is still built then
+  /// if something in it changes.
+  static bool isClosing(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<_Box>()?.isLeaving ?? false;
 
   /// Opens the list, if there is anything in it. The field needs the focus.
   ///
@@ -102,8 +111,14 @@ class FloatingListState extends State<FloatingList> {
 
   /// Closes the list.
   void close() {
-    // Without a list, this would close the dialog that the field is in.
-    if (isOpen) _invoke(const DismissIntent());
+    if (!isOpen) return;
+    if (_box.currentState?._atWord case final atWord?) {
+      // Like the escape key, this is about the word that is there now.
+      atWord.closeFor(RawOpenChangeReason.back);
+    } else {
+      // Without a list, this would close the dialog that the field is in.
+      _invoke(const DismissIntent());
+    }
   }
 
   /// Closes the list, or opens it. For that, the field gets the focus.
@@ -136,10 +151,34 @@ class FloatingListState extends State<FloatingList> {
     }
   }
 
-  /// The `surfaceBuilder` of the [RawCombobox] or the [RawTagInput].
+  /// The `surfaceBuilder` of ui_core's widget.
   Widget buildSurface(BuildContext context, Widget child) => PopupContent(
     child: _Box(key: _box, list: this, child: child),
   );
+
+  /// Ends that this hears of the presses in a popup around the field.
+  VoidCallback? _stopListening;
+
+  @override
+  void initState() {
+    super.initState();
+    _stopListening = InPopup.listen(context, _onPressInPopup);
+  }
+
+  /// With a press beside it in there, ui_core closes the list of mentions, but
+  /// it would come back with the next build.
+  void _onPressInPopup(PointerDownEvent press) {
+    if (_box.currentState?._atWord == null) return;
+    final hits = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(hits, press.position, press.viewId);
+    final isOnField = hits.path.any(
+      (hit) => switch (hit.target) {
+        RenderTapRegion(:final groupId) => groupId == EditableText,
+        _ => false,
+      },
+    );
+    if (!isOnField) close();
+  }
 
   void _onOpened() {
     if (!mounted) return;
@@ -170,6 +209,7 @@ class FloatingListState extends State<FloatingList> {
 
   @override
   void dispose() {
+    _stopListening?.call();
     _isShown.dispose();
     super.dispose();
   }
@@ -177,6 +217,7 @@ class FloatingListState extends State<FloatingList> {
   Widget _buildLayer(BuildContext context, OverlayChildLayoutInfo field) {
     _layer = context as Element;
     if (_box.currentState case final box? when box.isTaken) {
+      box._keepPlace(field.childPaintTransform);
       _leaving.add(
         _Box(key: _box, list: this, isLeaving: true, child: box.widget.child),
       );
@@ -198,6 +239,7 @@ class FloatingListState extends State<FloatingList> {
                   now.space,
                   now.side,
                   direction,
+                  now.place,
                 ),
                 child: PopupContent(child: box),
               ),
@@ -403,28 +445,38 @@ class ListStatus extends StatelessWidget {
 
 /// Puts a list where it was when it was open.
 class _BesideField extends SingleChildLayoutDelegate {
-  const _BesideField(this.field, this.space, this.side, this.direction);
+  const _BesideField(
+    this.field,
+    this.space,
+    this.side,
+    this.direction,
+    this.place,
+  );
 
   final Size field;
   final BoxConstraints space;
   final RawPopoverSide side;
   final TextDirection direction;
+  final Offset? place;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) => space;
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) => Offset(
-    direction == TextDirection.ltr ? 0 : field.width - childSize.width,
-    side == RawPopoverSide.below ? field.height : -childSize.height,
-  );
+  Offset getPositionForChild(Size size, Size childSize) =>
+      place ??
+      Offset(
+        direction == TextDirection.ltr ? 0 : field.width - childSize.width,
+        side == RawPopoverSide.below ? field.height : -childSize.height,
+      );
 
   @override
   bool shouldRelayout(_BesideField oldDelegate) =>
       field != oldDelegate.field ||
       space != oldDelegate.space ||
       side != oldDelegate.side ||
-      direction != oldDelegate.direction;
+      direction != oldDelegate.direction ||
+      place != oldDelegate.place;
 }
 
 /// The box around the list.
@@ -458,6 +510,19 @@ class _BoxState extends State<_Box> {
   /// Where it is, and how much space there is.
   RawPopoverSide side = RawPopoverSide.below;
   BoxConstraints space = const BoxConstraints();
+
+  /// Where it is if it isn't at the edge of the field, but at a word in there.
+  RawPopoverInfo? _atWord;
+
+  /// The same, as seen from the field. The list stays there while it closes.
+  Offset? place;
+
+  void _keepPlace(Matrix4 fieldInOverlay) {
+    final toField = Matrix4.tryInvert(fieldInOverlay);
+    if (_atWord?.surfaceRect.value case final now? when toField != null) {
+      place = MatrixUtils.transformPoint(toField, now.topLeft);
+    }
+  }
 
   bool _isThere = false;
   bool _isGoing = false;
@@ -536,11 +601,16 @@ class _BoxState extends State<_Box> {
     final _Box(:list, :isLeaving) = widget;
     if (!isLeaving) {
       _flutter = FloatingListState._flutterAround(context);
-      // It is at that end of the space above or below the field.
-      final end = context.findAncestorWidgetOfExactType<Align>()?.alignment;
-      side = end == AlignmentDirectional.bottomStart
-          ? RawPopoverSide.above
-          : RawPopoverSide.below;
+      if (RawMentions.placeOf(context) case final atWord?) {
+        _atWord = atWord;
+        side = atWord.side;
+      } else {
+        // It is at that end of the space above or below the field.
+        final end = context.findAncestorWidgetOfExactType<Align>()?.alignment;
+        side = end == AlignmentDirectional.bottomStart
+            ? RawPopoverSide.above
+            : RawPopoverSide.below;
+      }
       _isThere = !list.widget.isWaiting;
     }
     // Flutter may be about to take it away, or has already done that.
@@ -553,7 +623,7 @@ class _BoxState extends State<_Box> {
     }
     final look = list.widget.look(context, side);
     final isAbove = side == RawPopoverSide.above;
-    return _Space(
+    final space = _Space(
       box: this,
       isAbove: isAbove,
       child: Padding(
@@ -575,6 +645,13 @@ class _BoxState extends State<_Box> {
           ),
         ),
       ),
+    );
+    if (_atWord == null) return space;
+    // A [ListField] would know when somebody taps on something else.
+    return TextFieldTapRegion(
+      enabled: !isLeaving,
+      onTapOutside: (_) => list.close(),
+      child: space,
     );
   }
 
@@ -629,6 +706,16 @@ class _RenderSpace extends RenderShiftedBox {
       _isAbove ? size.height - child.size.height : 0,
     );
   }
+
+  // Nothing is ever on one line with a list.
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => null;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => null;
 }
 
 /// What is in the box. Something else fades in, and the height moves along.
@@ -721,7 +808,8 @@ class _ContentState extends State<_Content>
     height: _height,
     isAbove: widget.isAbove,
     isChanging: _old.isNotEmpty,
-    motion: slideIn(context, widget.motion),
+    // No option is cut off on the way.
+    motion: steady(slideIn(context, widget.motion)),
     child: Stack(
       clipBehavior: Clip.none,
       children: [
@@ -791,7 +879,10 @@ class _RenderSmoothHeight extends RenderShiftedBox {
 
   @override
   void performLayout() {
-    final child = this.child!..layout(constraints, parentUsesSize: true);
+    // The box around it is still on its way, too. It wants this to be as high as
+    // it is itself, but that says nothing about the options.
+    final child = this.child!
+      ..layout(constraints.copyWith(minHeight: 0), parentUsesSize: true);
     final Size(:width, :height) = child.size;
     final jumps = _isNew || _look.motion == StyleMotion.none;
     final now = jumps ? height : _height.values.single;

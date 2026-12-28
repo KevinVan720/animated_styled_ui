@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -88,4 +88,4 @@ jobs:
       - run: >
           flutter test --platform chrome
           $(grep -L "TestOn('vm')" test/*_test.dart
-          | awk 'NR % 3 == ${{ matrix.part }} - 1')
+          | awk 'NR % 4 == ${{ matrix.part }} - 1')

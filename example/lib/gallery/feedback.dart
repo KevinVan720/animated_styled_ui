@@ -64,6 +64,34 @@ final feedbackDemos = [
     ),
   ),
   Demo(
+    'Meter with parts',
+    'What takes up all the space.',
+    (context) => Kept(
+      48.0,
+      builder: (photos, onChanged) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          StyledMeter.parts(
+            [
+              RawMeterPart('Photos', photos),
+              const RawMeterPart('Apps', 31),
+              const RawMeterPart('Music', 9),
+            ],
+            total: 128,
+            freeLabel: 'Free',
+            labelText: 'Storage',
+            valueFormat: const RawChartValueFormat(suffix: ' GB'),
+          ),
+          StyledButton.secondary(
+            onPressed: () => onChanged(photos > 20 ? 6 : 48),
+            child: Text(photos > 20 ? 'Delete old photos' : 'Bring them back'),
+          ),
+        ],
+      ),
+    ),
+  ),
+  Demo(
     'Banner',
     'A message in the page that stays while it matters.',
     (context) => Kept(

@@ -3,12 +3,14 @@ import 'package:flutter/widgets.dart';
 
 import 'scenes/day.dart';
 import 'scenes/flower.dart';
+import 'scenes/garden.dart';
 import 'scenes/island.dart';
 import 'scenes/loading.dart';
 import 'scenes/menu.dart';
 import 'scenes/mood.dart';
 import 'scenes/parts.dart';
 import 'scenes/places.dart';
+import 'scenes/postcards.dart';
 import 'scenes/ticket.dart';
 
 /// Shapes that say something: each of them turns into another one when
@@ -22,29 +24,38 @@ class ShapesPage extends StatelessWidget {
       [
         DayScene(),
         MenuScene(),
+        PostcardsScene(),
         IslandScene(),
+        TicketScene(),
+        GardenScene(),
         MoodScene(),
         FlowerScene(),
         PlacesScene(),
         PartsScene(),
-        TicketScene(),
         LoadingScene(),
       ],
     ],
     [
-      [DayScene(), MenuScene(), PartsScene(), TicketScene()],
       [
-        IslandScene(),
+        DayScene(),
+        MenuScene(),
+        TicketScene(),
         MoodScene(),
-        FlowerScene(),
         PlacesScene(),
         LoadingScene(),
       ],
+      [
+        PostcardsScene(),
+        IslandScene(),
+        GardenScene(),
+        FlowerScene(),
+        PartsScene(),
+      ],
     ],
     [
-      [DayScene(), MenuScene(), LoadingScene()],
-      [IslandScene(), PlacesScene(), PartsScene()],
-      [MoodScene(), FlowerScene(), TicketScene()],
+      [DayScene(), MenuScene(), TicketScene(), LoadingScene()],
+      [PostcardsScene(), PlacesScene(), PartsScene()],
+      [GardenScene(), MoodScene(), IslandScene(), FlowerScene()],
     ],
   ];
 

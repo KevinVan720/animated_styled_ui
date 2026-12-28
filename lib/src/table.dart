@@ -250,8 +250,7 @@ class TableBox extends StatefulWidget {
     super.key,
     required this.look,
     required this.least,
-    this.lead,
-    this.leadSpace = 0,
+    this.leads = const [],
     this.controller,
     this.semanticLabel,
     this.isFocusable = true,
@@ -265,11 +264,9 @@ class TableBox extends StatefulWidget {
   /// How wide all of it is at least, without what is in front of the columns.
   final double least;
 
-  /// How much space there is in front of the columns, and how open that is.
-  final double leadSpace;
-
-  /// See [CellRow.lead].
-  final Animation<double>? lead;
+  /// The spaces in front of the columns: how open each of them is, and how wide
+  /// something in it is.
+  final List<(Animation<double> open, double width)> leads;
 
   /// Scrolls the rows.
   final ScrollController? controller;
@@ -324,11 +321,15 @@ class _TableBoxState extends State<TableBox> {
             controller: _sideways,
             axis: Axis.horizontal,
             child: ListenableBuilder(
-              listenable: widget.lead ?? kAlwaysDismissedAnimation,
+              listenable: Listenable.merge([
+                for (final (open, _) in widget.leads) open,
+              ]),
               builder: (context, child) => Sideways(
                 controller: _sideways,
-                least:
-                    widget.least + widget.leadSpace * (widget.lead?.value ?? 0),
+                least: widget.leads.fold(widget.least, (sum, lead) {
+                  final (open, width) = lead;
+                  return sum + CellRow.leadSpaceFor(width) * open.value;
+                }),
                 child: child!,
               ),
               child: Column(
@@ -359,8 +360,8 @@ class HeaderRow extends StatelessWidget {
     super.key,
     required this.look,
     required this.columns,
-    this.lead,
-    this.first,
+    this.leads = const [],
+    this.firsts = const [],
     required this.labels,
   });
 
@@ -370,11 +371,11 @@ class HeaderRow extends StatelessWidget {
   /// How much space the columns get.
   final ColumnSpaces columns;
 
-  /// What is in front of the first name, and how open that is.
-  final Widget? first;
+  /// What is in front of the first name.
+  final List<Widget> firsts;
 
-  /// How open the space for the [first] one is.
-  final Animation<double>? lead;
+  /// How open the space for each of the [firsts] is.
+  final List<Animation<double>> leads;
 
   /// The name of each column, a [HeaderLabel].
   final List<Widget> labels;
@@ -385,9 +386,9 @@ class HeaderRow extends StatelessWidget {
     ground: look.base.inside(look.header).page,
     child: CellRow(
       columns: columns,
-      lead: lead,
+      leads: leads,
       bleed: look.bleed,
-      children: [?first, ...labels],
+      children: [...firsts, ...labels],
     ),
   );
 }

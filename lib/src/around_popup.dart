@@ -79,6 +79,19 @@ class InPopup extends StatefulWidget {
   /// What there is to see.
   final Widget child;
 
+  /// Calls [onPress] for each press in the popup around this [context], before
+  /// ui_core closes anything because of it. This gives back what ends that, or
+  /// null if it isn't in a popup.
+  static VoidCallback? listen(
+    BuildContext context,
+    PointerDownEventListener onPress,
+  ) {
+    final popup = context.findAncestorStateOfType<_InPopupState>();
+    if (popup == null) return null;
+    popup._listeners.add(onPress);
+    return () => popup._listeners.remove(onPress);
+  }
+
   @override
   State<InPopup> createState() => _InPopupState();
 }
@@ -87,6 +100,7 @@ class _InPopupState extends State<InPopup> {
   /// The popup that this one comes from, and those that come from this one.
   _InPopupState? _outer;
   final _inner = <_InPopupState>[];
+  final _listeners = <PointerDownEventListener>[];
 
   @override
   void initState() {
@@ -108,6 +122,9 @@ class _InPopupState extends State<InPopup> {
   void _tell() => widget.onInner?.call(_inner.length);
 
   void _onPress(PointerDownEvent event) {
+    for (final onPress in [..._listeners]) {
+      onPress(event);
+    }
     for (final popup in [..._inner]) {
       if (!popup._isOnButton(event.position)) popup.widget.close!();
     }

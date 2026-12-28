@@ -1,8 +1,7 @@
-import 'package:animated_styled_ui/src/beside.dart';
-import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/filled_bar.dart';
 import 'package:animated_styled_ui/src/look.dart';
+import 'package:animated_styled_ui/src/meter_parts.dart';
 import 'package:animated_styled_ui/src/meters.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
@@ -34,6 +33,8 @@ import 'package:ui_core/ui_core.dart';
 /// is no red part.
 ///
 /// It is as wide as it can be. With [Style.width], you can limit that.
+///
+/// For something with several parts, there is a [StyledMeter.parts].
 class StyledMeter extends StatelessWidget {
   /// Creates a meter.
   const StyledMeter({
@@ -51,7 +52,84 @@ class StyledMeter extends StatelessWidget {
     this.labelStyle,
     this.semanticLabel,
     this.semanticValue,
-  }) : assert(min <= max, 'The min of a meter is at most its max.');
+  }) : assert(min <= max, 'The min of a meter is at most its max.'),
+       parts = null,
+       total = null,
+       freeLabel = null,
+       legend = false,
+       valueText = null,
+       onActivePartChanged = null;
+
+  /// Creates a meter for something with several [parts]. Each one has its own
+  /// color.
+  ///
+  /// ```dart
+  /// StyledMeter.parts(
+  ///   const [
+  ///     RawMeterPart('Photos', 84),
+  ///     RawMeterPart('Videos', 61),
+  ///     RawMeterPart('Music', 20),
+  ///   ],
+  ///   total: 256,
+  ///   labelText: 'Storage',
+  ///   valueText: '165 of 256 GB',
+  ///   freeLabel: 'Free',
+  ///   valueFormat: const RawChartValueFormat(suffix: ' GB'),
+  /// )
+  /// ```
+  ///
+  /// The names of the parts are below the bar. If somebody points at a part or
+  /// at its name, or goes to it with the arrow keys, all others fade.
+  ///
+  /// If the numbers change, the labels say which part is still the same one.
+  /// Then it also keeps its color.
+  const StyledMeter.parts(
+    List<RawMeterPart> this.parts, {
+    super.key,
+    this.total,
+    this.freeLabel,
+    this.legend = true,
+    this.onActivePartChanged,
+    this.labelText,
+    this.valueText,
+    this.valueFormat,
+    this.style,
+    this.fillStyle,
+    this.labelStyle,
+    this.semanticLabel,
+  }) : value = 0,
+       min = 0,
+       max = 1,
+       low = null,
+       high = null,
+       optimum = null,
+       semanticValue = null;
+
+  /// The parts of a [StyledMeter.parts], from the start of the bar.
+  ///
+  /// Without a [RawMeterPart.color], a part has the next one of
+  /// [StyledThemeData.chartColors].
+  final List<RawMeterPart>? parts;
+
+  /// How much all of the bar is. Without this, or if it is less than all
+  /// [parts] together, there is nothing left after them.
+  final double? total;
+
+  /// What the rest of the [total] is called, such as "Free". Then this is
+  /// another part that somebody can point at.
+  final String? freeLabel;
+
+  /// Whether the names and numbers of all [parts] are below the bar. Without
+  /// them, the first line is about the part that somebody points at.
+  final bool legend;
+
+  /// The text at the end of the first line, such as "165 of 256 GB". Without
+  /// this, it is the sum of all [parts].
+  final String? valueText;
+
+  /// Called with the place of the part that somebody points at, or with null if
+  /// nobody does any more. What is left of the [total] is behind the last one.
+  final ValueChanged<int?>? onActivePartChanged;
 
   /// How much it is, from [min] to [max]. If it is even less or more, the bar
   /// is empty or full, and the text still says how much it is. For a number like
@@ -78,7 +156,7 @@ class StyledMeter extends StatelessWidget {
   final String? labelText;
 
   /// Writes the [value], for example with a unit. Otherwise, it is a
-  /// percentage.
+  /// percentage. With several [parts], this writes each of their numbers.
   final RawChartValueFormat? valueFormat;
 
   /// What the track looks like, on top of [StyledThemeData.meter].
@@ -90,9 +168,15 @@ class StyledMeter extends StatelessWidget {
   /// [StyledThemeData.meterFill]. With a color, it always has this one.
   ///
   /// In the red part, it is in the state [WidgetState.error].
+  ///
+  /// With several [parts], this is what each of them looks like. But its color
+  /// is up to the part. It is in the state [WidgetState.hovered] while somebody
+  /// points at it.
   final Style? fillStyle;
 
-  /// What the two texts look like, on top of [StyledThemeData.fieldLabel].
+  /// What the two texts look like, on top of [StyledThemeData.fieldLabel]. The
+  /// names below several [parts] have this on top of
+  /// [StyledThemeData.chartLabel].
   final Style? labelStyle;
 
   /// What a screen reader calls it, if there is no [labelText].
@@ -104,6 +188,7 @@ class StyledMeter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (parts != null) return MeterParts(this);
     final text = readingOf(
       context,
       value,
@@ -137,23 +222,10 @@ class StyledMeter extends StatelessWidget {
           part: (theme) => theme.meter,
           own: style,
         );
-        Widget label(Widget text, FontWeight weight) => Part(
-          look: lookOf(
-            context,
-            base: base,
-            plain: Style(
-              padding: const EdgeInsets.only(bottom: 6),
-              textStyle: TextStyle(
-                fontSize: 13,
-                fontWeight: weight,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              motion: base.motion,
-            ),
-            part: (theme) => theme.fieldLabel,
-            own: labelStyle,
-          ),
-          child: text,
+        final texts = MeterTexts.of(
+          context,
+          style: labelStyle,
+          motion: track.motion,
         );
         return Place(
           look: track,
@@ -162,26 +234,10 @@ class StyledMeter extends StatelessWidget {
           child: ComeAndGo(
             children: [
               if (labelText case final name?)
-                Beside(
+                MeterLine(
                   key: const PartKey('texts'),
-                  texts: label(
-                    Changing(
-                      value: name,
-                      alignment: AlignmentDirectional.topStart,
-                      motion: track.motion,
-                      child: Text(name),
-                    ),
-                    FontWeight.w600,
-                  ),
-                  button: label(
-                    Changing(
-                      value: text,
-                      order: value,
-                      motion: track.motion,
-                      child: Text(text),
-                    ),
-                    FontWeight.w400,
-                  ),
+                  label: texts.label(name),
+                  value: texts.value(text, order: value),
                 ),
               FilledBar(
                 key: const PartKey('bar'),
@@ -206,6 +262,10 @@ class StyledMeter extends StatelessWidget {
       ..add(DoubleProperty('low', low, defaultValue: null))
       ..add(DoubleProperty('high', high, defaultValue: null))
       ..add(DoubleProperty('optimum', optimum, defaultValue: null))
-      ..add(StringProperty('labelText', labelText, defaultValue: null));
+      ..add(StringProperty('labelText', labelText, defaultValue: null))
+      ..add(IterableProperty<RawMeterPart>('parts', parts, defaultValue: null))
+      ..add(DoubleProperty('total', total, defaultValue: null))
+      ..add(StringProperty('freeLabel', freeLabel, defaultValue: null))
+      ..add(StringProperty('valueText', valueText, defaultValue: null));
   }
 }

@@ -134,10 +134,15 @@ class _StyledCarouselState extends State<StyledCarousel> {
   /// Whether the pages move, so that everybody sees where a new one comes from.
   bool _isMoving = false;
 
-  /// How many pages the [RawCarousel] has. If that changes, it ends a swipe,
-  /// and it doesn't tell anybody if the current page is gone. So it only gets a
-  /// new number when the pages are at rest, on one that is still there.
+  /// How many pages the [RawCarousel] has. If that changes, it can end a move,
+  /// and a screen reader doesn't hear of it if the current page is gone. So it
+  /// only gets a new number when the pages are at rest, on one that stays.
   late int _count = widget.itemCount;
+
+  /// Whether the pages have just got a new number in a loop. There, they only
+  /// go to their new places a frame later. Until then, the current one is at
+  /// every place, so that nobody sees another one.
+  bool _isNewCount = false;
 
   int get _last => max(0, widget.itemCount - 1);
 
@@ -158,10 +163,17 @@ class _StyledCarouselState extends State<StyledCarousel> {
       _ownController = null;
     }
     if (_isAtRest && _controller.page <= _last) {
-      _count = widget.itemCount;
+      _updateCount();
     } else {
       _updateCountSoon();
     }
+  }
+
+  void _updateCount() {
+    if (_count == widget.itemCount) return;
+    _count = widget.itemCount;
+    _isNewCount = widget.loop;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _isNewCount = false);
   }
 
   void _updateCountSoon() {
@@ -169,10 +181,8 @@ class _StyledCarouselState extends State<StyledCarousel> {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (!mounted || !_isAtRest) return;
-        // If the first page comes after the last one, it does that itself.
-        final isLoop = widget.loop && widget.itemCount > 1;
-        if (_controller.page > _last && !isLoop) _controller.jumpToPage(_last);
-        setState(() => _count = widget.itemCount);
+        if (_controller.page > _last) _controller.jumpToPage(_last);
+        setState(_updateCount);
       })
       ..ensureVisualUpdate();
   }
@@ -209,15 +219,18 @@ class _StyledCarouselState extends State<StyledCarousel> {
       focusable: false,
       focusNode: _node,
       itemCount: _count,
-      itemBuilder: (context, index) => _OneOf(
-        _count,
-        child: _Page(
-          dotsNode: _dotsNode,
-          child: index < itemCount
-              ? itemBuilder(context, index)
-              : const SizedBox.shrink(),
-        ),
-      ),
+      itemBuilder: (context, place) {
+        final index = _isNewCount ? _controller.page : place;
+        return _OneOf(
+          _count,
+          child: _Page(
+            dotsNode: _dotsNode,
+            child: index < itemCount
+                ? itemBuilder(context, index)
+                : const SizedBox.shrink(),
+          ),
+        );
+      },
       slideLabel: (index, _) =>
           index < itemCount ? words.carouselSlideLabel(index, itemCount) : '',
       layoutBuilder: (context, pages, details) => _Column(
@@ -318,7 +331,12 @@ class _RenderOneOf extends RenderProxyBox {
 
 /// Lets a text field or a menu in a page have the arrow keys, which go to other
 /// pages otherwise.
+///
+/// The pages would then take the focus from a button in one of them. It keeps
+/// that as long as it is there, and the dots get it after that.
 class _PagesNode extends FocusNode {
+  _PagesNode() : super(canRequestFocus: false);
+
   @override
   FocusOnKeyEventCallback? get onKeyEvent {
     final onKey = super.onKeyEvent;

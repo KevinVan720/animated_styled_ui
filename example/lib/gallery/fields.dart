@@ -18,6 +18,12 @@ const _cities = {
 
 const _labels = ['Bug', 'Design', 'Docs', 'Idea', 'Later', 'Urgent'];
 
+const _answers = [
+  'Thank you for your message!',
+  'Sorry, I have to go.',
+  'See you on Monday.',
+];
+
 Future<Map<String, String>> _findCities(String text) async {
   await Future<void>.delayed(const Duration(milliseconds: 800));
   if (text.contains('x')) throw Exception('The server is asleep.');
@@ -64,6 +70,27 @@ final fieldDemos = [
         ),
       ],
     ),
+  ),
+  Demo(
+    'Text field that suggests something',
+    'How a text could go on. The tab key or a tap takes that.',
+    (context) => Kept(
+      'Thank you',
+      builder: (text, onChanged) => StyledTextField(
+        labelText: 'Answer',
+        helperText: 'It knows how to say thank you, sorry and see you.',
+        initialValue: 'Thank you',
+        onChanged: onChanged,
+        suggestion: _answers
+            .where((it) => text.isNotEmpty && it.startsWith(text))
+            .firstOrNull,
+      ),
+    ),
+  ),
+  Demo(
+    'Mentions',
+    'People after an @, and more things to add after a slash.',
+    (context) => const _Comment(),
   ),
   Demo(
     'Search field',
@@ -358,3 +385,80 @@ final fieldDemos = [
     ),
   ),
 ];
+
+/// A text with people in it.
+class _Comment extends StatefulWidget {
+  const _Comment();
+
+  @override
+  State<_Comment> createState() => _CommentState();
+}
+
+class _CommentState extends State<_Comment> {
+  final _text = RawMentionsController(
+    text: 'Ask @Grace before ',
+    mentions: const [RawMention(start: 4, text: '@Grace', sign: '@')],
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => StyledMentions(
+    triggers: [
+      RawMentionTrigger(
+        '@',
+        label: 'People',
+        options: [
+          for (final (name, job) in const [
+            ('Ada', 'Mathematics'),
+            ('Grace', 'Ships'),
+            ('Alan', 'Riddles'),
+            ('Radia', 'Bridges'),
+          ])
+            RawMentionOption(
+              '@$name',
+              title: name,
+              subtitle: job,
+              leading: StyledAvatar(
+                name: name,
+                style: const Style(width: 28, height: 28),
+              ),
+            ),
+        ],
+      ),
+      RawMentionTrigger(
+        '/',
+        label: 'Add',
+        options: [
+          RawMentionOption.list(
+            'A day',
+            leading: const Icon(Icons.calendar_today_outlined, size: 18),
+            options: [
+              for (final day in ['today', 'tomorrow', 'Friday'])
+                RawMentionOption(
+                  day,
+                  title: '${day[0].toUpperCase()}${day.substring(1)}',
+                ),
+            ],
+          ),
+          RawMentionOption.action(
+            'A photo',
+            leading: const Icon(Icons.image_outlined, size: 18),
+            onSelected: () => say(context, 'Which one?'),
+          ),
+        ],
+      ),
+    ],
+    child: StyledTextField(
+      labelText: 'Comment',
+      helperText: 'Type @ or /.',
+      controller: _text,
+      minLines: 3,
+      maxLines: 6,
+    ),
+  );
+}

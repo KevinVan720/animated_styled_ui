@@ -13,6 +13,7 @@ import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/moving_list.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
+import 'package:animated_styled_ui/src/option_list.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/popup.dart';
 import 'package:animated_styled_ui/src/reader.dart';
@@ -245,14 +246,7 @@ class StyledCommandPalette extends StatefulWidget {
 typedef _Row = ({StyledCommand command, GlobalKey key});
 
 class _StyledCommandPaletteState extends State<StyledCommandPalette> {
-  /// What somebody types, and what ui_core looks for. These are only different
-  /// for a moment in [_startAgain].
   final _text = TextEditingController();
-  final _search = TextEditingController();
-
-  /// The command that the enter key does.
-  GlobalKey? _active;
-
   final _list = GlobalKey<MovingListState>();
   final _empty = GlobalKey();
 
@@ -279,44 +273,18 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
     if (!listEquals(before, _rows.keys.toList())) {
       _list.currentState?.remember();
     }
-    _checkActive();
   }
 
   @override
   void dispose() {
     _text.dispose();
-    _search.dispose();
     super.dispose();
-  }
-
-  /// If there are other commands now, the enter key could do another one than
-  /// before, or none at all: ui_core only knows the number of the active one.
-  void _checkActive() {
-    final before = _active;
-    // If somebody has scrolled it away, nobody can know.
-    if (before != null && before.currentContext == null) return;
-    _active = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final now = _active;
-      if (mounted && (now == null || before != null && now != before)) {
-        _startAgain();
-      }
-    });
-  }
-
-  /// Makes the first command the active one, as a new text does.
-  void _startAgain() {
-    _list.currentState?.remember(toTop: true);
-    _search
-      ..text = '$_query '
-      ..text = _query;
   }
 
   void _onText() {
     if (_text.text == _query) return;
     _query = _text.text;
     _list.currentState?.remember(toTop: true);
-    _search.text = _query;
   }
 
   List<RawCommand> _toRaw() {
@@ -363,7 +331,7 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
     child: OwnPlaces(
       child: RawCommandPalette(
         commands: _commands,
-        controller: _search,
+        controller: _text,
         autofocus: widget.autofocus,
         maxHeight: double.infinity,
         semanticLabel: widget.semanticLabel,
@@ -376,13 +344,14 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
         ),
         groupBuilder: (context, group) => MovingListRow(
           key: _rows[(group, null, 0)]!,
-          child: _GroupTitle(group, style: widget.groupStyle),
+          // ui_core says that it is a title, but not its level.
+          child: Semantics(
+            headingLevel: usualHeadingLevel,
+            child: OptionsTitle(group, style: widget.groupStyle),
+          ),
         ),
         itemBuilder: (context, raw, states) {
           final (:command, :key) = raw.data! as _Row;
-          if (raw.enabled && states.contains(WidgetState.focused)) {
-            _active = key;
-          }
           return MovingListRow(
             key: key,
             child: _CommandRow(
@@ -518,33 +487,6 @@ class _FieldState extends State<_Field> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle(this.title, {required this.style});
-
-  final String title;
-  final Style? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final base = BaseLook.of(context);
-    return Part(
-      look: lookOf(
-        context,
-        base: base,
-        plain: Style(
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
-          textStyle: TextStyle(color: base.paleText, fontSize: 12),
-          motion: base.motion,
-        ),
-        part: (theme) => theme.commandGroup,
-        own: style,
-      ),
-      // ui_core says that it is a title, but not its level.
-      child: Semantics(headingLevel: usualHeadingLevel, child: Text(title)),
     );
   }
 }

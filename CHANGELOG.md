@@ -1,3 +1,36 @@
+## [1.1.0] - 12/28/2026
+
+- **Four new components**, so there are 113 now:
+  - A `StyledSlideToConfirm` is for a step that should never happen by accident, like a
+    payment. Somebody slides its thumb to the end, and sees that it goes on and that it
+    is done. A `StyledHoldToConfirm` is a button to hold for the same.
+  - `StyledMentions` around a text field opens a list of people after an "@", or one of
+    things to do after a "/". Each mention is one piece of the text.
+  - A `StyledBoard` has cards in columns, which somebody can move with a mouse, a finger
+    or the keyboard.
+  - `showStyledImageViewer` shows pictures in front of the whole app, to go through and
+    to look closer. With a `StyledThumbnail`, a picture opens out of its place on the
+    page and goes back there, also if it has the shape of a star.
+- **Rows that open:** with a `detailBuilder`, a row of a `StyledDataTable` can show more
+  than its cells.
+- **Meters with several parts:** `StyledMeter.parts` shows how much of something each
+  part takes, such as the photos on a phone.
+- **How a text could go on:** a `StyledTextField` can show a `suggestion` behind the
+  cursor, and the tab key takes it.
+- **Fixed:**
+  - In an app that is read from right to left, the whole page was gone if the app
+    changed to its dark theme. This needs animated_styled_widget 1.0.1.
+  - The list of a combobox gets shorter in one go now, also if somebody types while it
+    still opens.
+  - A screen reader doesn't say a tooltip any more that is only the name of its button
+    again.
+  - If an app only takes days from long ago, a typed year of two digits is one of those,
+    too. So 27 can be 1727.
+  - If an app changes the commands of a palette that is open, the enter key still does
+    the same one. Before, it was the first one again.
+  - A carousel that loops stays at its page if other pages come or go.
+- This works with ui_core 3.18, which has many fixes of its own.
+
 ## [1.0.0] - 12/27/2026
 
 The first stable version:

@@ -16,6 +16,8 @@ const _tasks = [
   (3, 'Print it', 2),
 ];
 
+const _columns = ['To do', 'Done'];
+
 /// Everything that shows many things, or lets somebody move them.
 final lists = Group(
   onPage: {
@@ -54,6 +56,62 @@ final lists = Group(
             sortKey: (task) => task.$3,
           ),
         ],
+      ),
+    ),
+    'opening data table': () => StyledDataTable<_Task>(
+      semanticLabel: 'Tasks',
+      rows: _tasks,
+      rowId: (task) => task.$1,
+      selected: const {2},
+      onSelectedChanged: (_) {},
+      detailBuilder: (context, task) => task.$1 == 3
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('It takes ${task.$3} hours.'),
+                StyledButton.secondary(
+                  onPressed: () {},
+                  child: const Text('Start'),
+                ),
+              ],
+            ),
+      columns: [StyledDataColumn(label: 'Task', textOf: (task) => task.$2)],
+    ),
+    'board': () => Keeper(
+      const {
+        'To do': ['Book a hotel', 'Pack'],
+        'Done': ['Buy tickets'],
+      },
+      builder: (cards, onChanged) => SizedBox(
+        height: 230,
+        child: StyledBoard<String>(
+          semanticLabel: 'Our trip',
+          columns: [
+            for (final column in _columns)
+              RawBoardColumn(
+                id: column,
+                label: column,
+                items: cards[column]!,
+                trailing: StyledIconButton(
+                  onPressed: () {},
+                  semanticLabel: 'Add to $column',
+                  icon: const StyledGlyph(RawGlyph.add),
+                ),
+              ),
+          ],
+          labelOf: (card) => card,
+          itemBuilder: (context, card) => Text(card),
+          columnWidth: 160,
+          onMove: (move) {
+            final now = {
+              for (final column in _columns) column: [...cards[column]!],
+            };
+            now[move.from.column]!.removeAt(move.from.index);
+            now[move.to.column]!.insert(move.to.index, move.item);
+            onChanged(now);
+          },
+        ),
       ),
     ),
     'scroll area': () => SizedBox(
@@ -232,6 +290,20 @@ final lists = Group(
         'data table': ['Write the text', '12'],
       },
     ),
+    // See board_test.dart for the spaces between and around them.
+    'boardColumn': ThemePart('board'),
+    'boardHeader': ThemePart(
+      'board',
+      usual: Style(textStyle: TextStyle(fontSize: 14)),
+      texts: ['To do', 'Done'],
+    ),
+    'boardItem': ThemePart(
+      'board',
+      usual: Style(padding: EdgeInsets.all(12)),
+      texts: ['Book a hotel', 'Pack', 'Buy tickets'],
+    ),
+    // See board_test.dart, because it is only there for somebody with a card.
+    'boardSlot': ThemePart('board', kind: PartKind.color, isBox: false),
     'scrollbar': ThemePart(
       'scroll area',
       kind: PartKind.mark,
@@ -275,8 +347,11 @@ final lists = Group(
       hasMargin: true,
     ),
   },
+  scales: const {'board'},
   moves: {
     'data table': (tapOn('Hours'), tapOn('Task')),
+    'opening data table': (tapOn('Draw a map'), tapOn('Draw a map')),
+    'board': (_send('Pack', 'Done'), _send('Pack', 'To do')),
     'carousel': (tapAt(230, 290), tapAt(190, 290)),
     'reorderable list': (_moveIt('Move down'), _moveIt('Move up')),
     'tree': (tapOn('Files'), tapOn('Files')),
@@ -289,6 +364,13 @@ Doing _moveIt(String action) =>
     (tester) async => tester.semantics.customAction(
       find.semantics.byLabel('Call Ada'),
       CustomSemanticsAction(label: action),
+    );
+
+/// Moves a card to another column like somebody who uses a screen reader.
+Doing _send(String card, String column) =>
+    (tester) async => tester.semantics.customAction(
+      find.semantics.byLabel(card),
+      CustomSemanticsAction(label: 'Move to $column'),
     );
 
 /// Opens a row with the keyboard.

@@ -23,6 +23,21 @@ Doing _ask(String text) => (tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 };
 
+Widget _suggestingField(TextEditingController controller) => StyledTextField(
+  labelText: 'Answer',
+  controller: controller,
+  suggestion: ' for the map',
+);
+
+const _people = RawMentionTrigger(
+  '@',
+  label: 'People',
+  options: [
+    RawMentionOption('@Ada', title: 'Ada', subtitle: 'Printing'),
+    RawMentionOption('@Bo', title: 'Bo', subtitle: 'Design'),
+  ],
+);
+
 /// Everything that somebody fills in, except for the pickers.
 final fields = Group(
   size: const Size(300, 200),
@@ -154,6 +169,9 @@ final fields = Group(
       prefixText: 'https://',
       suffixText: '.com',
     ),
+    'text field that suggests something': () =>
+        const Prefilled('Thank you', builder: _suggestingField),
+    'mentions': () => const _Comment(),
     'search field': () => const StyledSearchField(hintText: 'Search recipes'),
     'search field with a text': () =>
         const Prefilled('soup', builder: _searchField),
@@ -320,6 +338,24 @@ final fields = Group(
       part: 'menu',
       text: 'Kyoto',
     ),
+    'list of mentions': Opening(
+      (tester) async {
+        final controller = tester
+            .widget<EditableText>(find.byType(EditableText))
+            .controller;
+        await tester.tap(find.byType(EditableText));
+        await tester.pump();
+        await tester.enterText(
+          find.byType(EditableText),
+          '${controller.text}\n@',
+        );
+        // It opens after the frame in which the field has the sign.
+        await tester.pump();
+      },
+      opener: 'mentions',
+      part: 'menu',
+      text: 'Bo',
+    ),
     'list with a new option': Opening(
       _type('A'),
       opener: 'empty multi-select',
@@ -441,6 +477,8 @@ final fields = Group(
       },
       hasMargin: true,
     ),
+    // See mentions_test.dart, because this is a part of the text.
+    'mention': ThemePart('mentions', kind: PartKind.color, isBox: false),
     'fieldLabel': ThemePart(
       'text field',
       usual: Style(
@@ -512,3 +550,35 @@ final fields = Group(
     'file on its way': (tapAt(358, 261), tapOn('Choose')),
   },
 );
+
+/// A comment with somebody in it.
+class _Comment extends StatefulWidget {
+  const _Comment();
+
+  @override
+  State<_Comment> createState() => _CommentState();
+}
+
+class _CommentState extends State<_Comment> {
+  final _controller = RawMentionsController(
+    text: 'Ask @Ada first',
+    mentions: const [RawMention(start: 4, text: '@Ada', sign: '@')],
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => StyledMentions(
+    triggers: const [_people],
+    child: StyledTextField(
+      labelText: 'Comment',
+      controller: _controller,
+      minLines: 2,
+      maxLines: null,
+    ),
+  );
+}

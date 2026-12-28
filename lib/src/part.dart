@@ -273,15 +273,16 @@ class IconsLikeText extends StatelessWidget {
   /// texts are.
   final Widget child;
 
-  static double _sizeFor(double fontSize) => (fontSize * 1.3).roundToDouble();
+  /// How large an icon is beside a text of this size.
+  static double sizeFor(double fontSize) => (fontSize * 1.3).roundToDouble();
 
-  /// How large an icon is beside a text of this size that can grow.
+  /// The same for a text that can grow, on this device.
   static double sizeIn(BuildContext context, double fontSize) =>
-      MediaQuery.textScalerOf(context).scale(_sizeFor(fontSize));
+      MediaQuery.textScalerOf(context).scale(sizeFor(fontSize));
 
   @override
   Widget build(BuildContext context) {
-    final size = _sizeFor(DefaultTextStyle.of(context).style.fontSize ?? 14);
+    final size = sizeFor(DefaultTextStyle.of(context).style.fontSize ?? 14);
     return IconTheme(
       data: IconTheme.of(context)
           .copyWith(size: size, applyTextScaling: canGrow),

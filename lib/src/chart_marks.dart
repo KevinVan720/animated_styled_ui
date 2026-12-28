@@ -239,15 +239,23 @@ BorderSide? borderOf(Style look) => switch ((look.side, look.shape)) {
   _ => null,
 };
 
-/// What [paintMark] draws of something that lies beside others: first the
-/// shadows of all of them, and then the boxes. So no shadow falls on another
-/// one.
+/// What [paintMark] draws, if that isn't everything.
 enum MarkPart {
   /// Its shadows. If a [Style.painter] draws it, they are with the [box].
   shadows,
 
   /// Everything else.
   box,
+
+  /// What is behind its content: the shadows, and what it is filled with.
+  behind,
+
+  /// What is in front of its content: the border.
+  lines;
+
+  /// For marks beside each other: first the shadows of all of them, and then
+  /// the boxes. So no shadow falls on another mark.
+  static const besideOthers = [shadows, box];
 }
 
 /// Draws a box with this [look] at a place in a chart: its shadows, what it is
@@ -304,9 +312,9 @@ void paintMark(
     canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, visible));
   }
   canvas.translate(rect.left, rect.top);
-  (painter ?? const StylePainter())
-    ..paint(canvas, box)
-    ..paintOver(canvas, box);
+  final draw = painter ?? const StylePainter();
+  if (only != MarkPart.lines) draw.paint(canvas, box);
+  if (only != MarkPart.behind) draw.paintOver(canvas, box);
   canvas.restore();
 }
 

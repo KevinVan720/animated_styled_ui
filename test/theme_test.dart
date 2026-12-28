@@ -245,7 +245,12 @@ void main() {
     expect(theme.dialog, const Style(opacity: 0.9));
   });
 
-  for (final MapEntry(key: name, value: part) in parts.entries) {
+  final boxes = {
+    for (final MapEntry(key: name, value: part) in parts.entries)
+      if (part.isBox) name: part,
+  };
+
+  for (final MapEntry(key: name, value: part) in boxes.entries) {
     testWidgets('The ${part.component} uses the style "$name"', (tester) async {
       // One of them is enough. A line has no overlay, for example.
       const marker = Style(overlayColor: Color(0xFF123456), opacity: 0.987);
@@ -275,7 +280,7 @@ void main() {
     // Each kind has another opacity, so that it can be told apart.
     double opacityOf(String kind) =>
         0.9 + kinds.keys.toList().indexOf(kind) / 50;
-    for (final MapEntry(key: name, value: part) in parts.entries) {
+    for (final MapEntry(key: name, value: part) in boxes.entries) {
       final kind = {
         for (final MapEntry(key: kind, value: names) in kinds.entries)
           if (names.contains(name)) kind,

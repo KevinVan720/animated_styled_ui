@@ -1,10 +1,17 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:animated_styled_ui/animated_styled_ui.dart' show RawViewerImage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+
+/// Two pictures to look at in front of the whole app.
+final hills = [
+  RawViewerImage(Drawn(), title: 'Blue hill', caption: 'In May'),
+  RawViewerImage(Drawn(color: yellow), title: 'Yellow hill'),
+];
 
 /// A picture for tests: a [color] with a hill in front of it.
 class Drawn extends ImageProvider<Drawn> {

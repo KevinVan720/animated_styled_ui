@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/about_as_large.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
@@ -59,10 +60,15 @@ class MovingListState extends State<MovingList>
     for (final row in _rows) {
       row.remember();
     }
-    if (toTop && _rows.isNotEmpty) {
+    if (_rows.isNotEmpty) {
       final list = RenderAbstractViewport.maybeOf(_rows.first);
-      if (list is RenderViewportBase) list.offset.jumpTo(0);
+      if (list is RenderViewportBase) _listenTo(list.offset);
+      if (toTop) _scroll?.jumpTo(0);
     }
+    _start();
+  }
+
+  void _start() {
     (context.findRenderObject() as _RenderRows?)?.remember();
     _rest
       ..moveTo(const [1], EdgeInsets.zero, StyleMotion.none)
@@ -71,8 +77,30 @@ class MovingListState extends State<MovingList>
     WidgetsBinding.instance.addPostFrameCallback((_) => _isChanging = false);
   }
 
+  ViewportOffset? _scroll;
+
+  void _listenTo(ViewportOffset? scroll) {
+    if (scroll == _scroll) return;
+    _scroll?.removeListener(_onScroll);
+    _scroll = scroll?..addListener(_onScroll);
+  }
+
+  /// ui_core can go to a row just after a change. Those that are on their way
+  /// then go on from where they are.
+  void _onScroll() {
+    if (!_rest.isMoving ||
+        _scroll?.userScrollDirection != ScrollDirection.idle) {
+      return;
+    }
+    for (final row in _rows) {
+      row.goOn();
+    }
+    _start();
+  }
+
   @override
   void dispose() {
+    _listenTo(null);
     _rest.dispose();
     super.dispose();
   }
@@ -129,21 +157,14 @@ class _Rows extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderRows).aboutSize = aboutSize;
+      (renderObject as _RenderRows).about = aboutSize;
 }
 
-class _RenderRows extends RenderProxyBox {
-  _RenderRows(this._list, this._aboutSize);
+class _RenderRows extends RenderAboutAsLarge {
+  _RenderRows(this._list, super.about);
 
   final MovingListState _list;
   Glide get _rest => _list._rest;
-
-  Size _aboutSize;
-  set aboutSize(Size value) {
-    if (value == _aboutSize) return;
-    _aboutSize = value;
-    markNeedsLayout();
-  }
 
   /// How high it was before the last change, and how much higher than now.
   double? _before;
@@ -182,36 +203,6 @@ class _RenderRows extends RenderProxyBox {
       child.layout(BoxConstraints.tight(size), parentUsesSize: true);
     }
   }
-
-  @override
-  double computeMinIntrinsicWidth(double height) => _aboutSize.width;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => _aboutSize.width;
-
-  @override
-  double computeMinIntrinsicHeight(double width) => _aboutSize.height;
-
-  @override
-  double computeMaxIntrinsicHeight(double width) => _aboutSize.height;
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    assert(
-      !RenderObject.debugCheckingIntrinsics ||
-          debugCannotComputeDryLayout(reason: 'This is only about right.'),
-    );
-    return constraints.constrain(_aboutSize);
-  }
-
-  @override
-  double? computeDryBaseline(
-    BoxConstraints constraints,
-    TextBaseline baseline,
-  ) => null;
-
-  @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) => null;
 
   /// On the way, a finger gets the row that is below it, and not the one that
   /// will be there.
@@ -294,6 +285,12 @@ class _RenderRow extends RenderProxyBox {
 
   void remember() {
     if (hasSize) _before = _place + _rest;
+  }
+
+  /// If it got out of view with the last change, nobody has seen it anywhere
+  /// else since then.
+  void goOn() {
+    if (_before == null) remember();
   }
 
   @override

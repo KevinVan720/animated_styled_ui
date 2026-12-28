@@ -146,9 +146,6 @@ class _StyledTourState extends State<StyledTour>
   List<StyledTourStep> _steps = const [];
   bool _isClosing = false;
 
-  /// Whether there was another step before, since the card is there.
-  bool _hasMoved = false;
-
   /// The styles of the page, and the look of the card.
   late PageStyles _page;
   late Style _look;
@@ -188,8 +185,7 @@ class _StyledTourState extends State<StyledTour>
         if (_isClosing) return;
         _isClosing = true;
         _move(0, _look.hidden?.motion).whenComplete(_end).ignore();
-      case (final step?, final last?):
-        if (step != last) _hasMoved = true;
+      case (final step?, _?):
         _shown = step;
         _steps = widget.steps;
         if (_isClosing) _move(1);
@@ -209,7 +205,6 @@ class _StyledTourState extends State<StyledTour>
     setState(() {
       _shown = step;
       _steps = widget.steps;
-      _hasMoved = false;
     });
     _move(1);
   }
@@ -262,6 +257,9 @@ class _StyledTourState extends State<StyledTour>
         ),
     ],
     onStepChanged: _go,
+    // The page gets darker in here, and all of it comes and goes along with the
+    // card.
+    motion: RawMotion.none,
     barrierBuilder: (context, hole, radius) => const SizedBox.shrink(),
     cardBuilder: (context, tour) => LikePage(
       styles: _page,
@@ -284,9 +282,6 @@ class _StyledTourState extends State<StyledTour>
     final words = RawWidgetsLocalizations.of(context);
     final direction = Directionality.of(context);
     final media = MediaQuery.of(context);
-    // RawTour announces every step, but not on Android. There, a screen reader
-    // reads what changes in the card.
-    final isLive = _hasMoved && !media.supportsAnnounce;
     return Spotlight(
       step: (tour.step, target),
       target: target,
@@ -315,12 +310,7 @@ class _StyledTourState extends State<StyledTour>
             open: _open,
             isScrollable: false,
             isPrimary: true,
-            title: _Title(
-              title,
-              isLive: isLive,
-              style: widget.titleStyle,
-              motion: motion,
-            ),
+            title: _Title(title, style: widget.titleStyle, motion: motion),
             closeButton: StyledIconButton(
               onPressed: tour.skip,
               semanticLabel: words.tourSkipButtonLabel,
@@ -328,11 +318,8 @@ class _StyledTourState extends State<StyledTour>
             ),
             child: Above(
               // The space below it goes away with it.
-              texts: Semantics(
-                liveRegion: isLive,
-                child: _Fading(message, spaceBelow: 12, motion: motion),
-              ),
-              buttons: _Buttons(tour, isLive: isLive, motion: motion),
+              texts: _Fading(message, spaceBelow: 12, motion: motion),
+              buttons: _Buttons(tour, motion: motion),
             ),
           ),
         ),
@@ -368,17 +355,9 @@ class _Fading extends StatelessWidget {
 }
 
 class _Title extends StatefulWidget {
-  const _Title(
-    this.title, {
-    required this.isLive,
-    required this.style,
-    required this.motion,
-  });
+  const _Title(this.title, {required this.style, required this.motion});
 
   final String title;
-
-  /// Whether a screen reader says it when it changes.
-  final bool isLive;
   final Style? style;
   final StyleMotion? motion;
 
@@ -411,7 +390,6 @@ class _TitleState extends State<_Title> {
   Widget build(BuildContext context) => Semantics(
     header: true,
     headingLevel: usualHeadingLevel,
-    liveRegion: widget.isLive,
     onDidGainAccessibilityFocus: _cursor?.cancel,
     child: Part(
       look: lookOf(
@@ -432,12 +410,9 @@ class _TitleState extends State<_Title> {
 
 /// How far the tour is, and what comes next.
 class _Buttons extends StatefulWidget {
-  const _Buttons(this.tour, {required this.isLive, required this.motion});
+  const _Buttons(this.tour, {required this.motion});
 
   final RawTourDetails tour;
-
-  /// Whether a screen reader says the number of the step when it changes.
-  final bool isLive;
   final StyleMotion? motion;
 
   @override
@@ -467,7 +442,7 @@ class _ButtonsState extends State<_Buttons> {
 
   @override
   Widget build(BuildContext context) {
-    final _Buttons(:tour, :isLive, :motion) = widget;
+    final _Buttons(:tour, :motion) = widget;
     final words = RawWidgetsLocalizations.of(context);
     return Beside(
       texts: tour.count == 1
@@ -477,14 +452,11 @@ class _ButtonsState extends State<_Buttons> {
               order: tour.step,
               alignment: AlignmentDirectional.centerStart,
               motion: motion,
-              child: Semantics(
-                liveRegion: isLive,
-                child: Text(
-                  tour.stepLabel,
-                  style: TextStyle(
-                    color: BaseLook.of(context).paleText,
-                    fontSize: 12,
-                  ),
+              child: Text(
+                tour.stepLabel,
+                style: TextStyle(
+                  color: BaseLook.of(context).paleText,
+                  fontSize: 12,
                 ),
               ),
             ),

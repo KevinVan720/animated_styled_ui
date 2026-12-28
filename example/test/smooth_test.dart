@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui_example/main.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +28,22 @@ void main() {
     for (final label in taps) {
       final byLabel = find.bySemanticsLabel(RegExp('^$label'));
       final target = byLabel.evaluate().isEmpty ? find.text(label) : byLabel;
+      if (label.startsWith('Slide')) {
+        final track = tester.getRect(find.byType(StyledSlideToConfirm));
+        final mouse = await tester.startGesture(
+          track.centerLeft + const Offset(26, 0),
+          kind: PointerDeviceKind.mouse,
+        );
+        for (var i = 0; i < 40; i++) {
+          await mouse.moveBy(Offset(track.width / 40, 0));
+          await film.wait(16);
+        }
+        await mouse.up();
+        // It pays, turns into the ticket, and gets its stub.
+        await film.wait(3000);
+        continue;
+      }
+      expect(target, findsWidgets, reason: label);
       await tester.tap(target.first, warnIfMissed: false);
       // Sometimes, the next one comes before everything stands still.
       await film.wait(label.length.isEven ? 900 : 200);
@@ -39,7 +56,7 @@ void main() {
   testWidgets('Everything on the Shapes page', (tester) async {
     await play(
       tester,
-      window: const Size(1440, 1300),
+      window: const Size(1440, 1700),
       taps: [
         'New',
         'Photo',
@@ -47,6 +64,7 @@ void main() {
         'Drawing',
         'Choose a color',
         'Iris',
+        'Slide to pay',
         'Tear off the stub',
         'The woods',
         'The castle',
@@ -55,7 +73,7 @@ void main() {
         r'Night$',
         'Watered today',
         'My favorite',
-        'Put the stub back',
+        'Buy another ticket',
       ],
     );
   });

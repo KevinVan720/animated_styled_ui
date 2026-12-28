@@ -966,6 +966,20 @@ void main() {
       );
       semantics.dispose();
     });
+
+    testWidgets('is not heard if it only says the name again', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          const StyledTooltip(
+            message: 'Undo',
+            child: StyledButton(onPressed: _nothing, child: Text('Undo')),
+          ),
+        ),
+      );
+      expect(tester.heard('Undo'), isSemantics(tooltip: '', isButton: true));
+      semantics.dispose();
+    });
   });
 
   for (final MapEntry(key: name, value: (opener, inside)) in {

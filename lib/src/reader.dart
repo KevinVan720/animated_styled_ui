@@ -22,8 +22,7 @@ bool get isComputerApp => !kIsWeb && isOnComputer;
 /// is chosen there, and not what is checked or open.
 bool get isOnIPhone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-/// Whether this is an app for an Android phone. TalkBack only says whether
-/// something is open if it can also open and close it: [SaysIfOpen].
+/// Whether this is an app for an Android phone.
 bool get isOnAndroid =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -123,34 +122,6 @@ mixin Announcer<T extends StatefulWidget> on State<T> {
     _end?.cancel();
     super.dispose();
   }
-}
-
-/// Lets TalkBack say whether something that a button opens is open. This is
-/// either in the button, or around it and merged with it.
-class SaysIfOpen extends StatelessWidget {
-  /// Creates what says that. If nothing can be open, [isOpen] is null.
-  const SaysIfOpen(
-    this.isOpen, {
-    super.key,
-    required this.toggle,
-    required this.child,
-  });
-
-  /// Whether it is open.
-  final bool? isOpen;
-
-  /// Opens or closes it.
-  final VoidCallback? toggle;
-
-  /// The button, or what is in it.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    onExpand: isOnAndroid && isOpen == false ? toggle : null,
-    onCollapse: isOnAndroid && (isOpen ?? false) ? toggle : null,
-    child: child,
-  );
 }
 
 /// A layout that moves its children, and keeps them in the right order for a

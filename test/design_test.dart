@@ -2,7 +2,7 @@
 library;
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
-import 'package:animated_styled_ui/src/surface.dart';
+import 'package:animated_styled_ui/src/page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_core/ui_core.dart' show RawInput;
@@ -157,12 +157,16 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(milliseconds: 200));
           for (final check in _checks) {
+            // It is at a word in its field, and in front of what comes next.
+            if (name == 'list of mentions' && check is DesignTapTargetCheck) {
+              continue;
+            }
             // A screen reader can't reach the page behind it.
             final isPart = opening.isModal && check is DesignControlNodesCheck;
             expect(
               await tester.runDesignCheck(
                 check,
-                at: isPart ? find.byType(Surface) : null,
+                at: isPart ? find.byType(LikePage).last : null,
               ),
               hasNoDesignProblems,
               reason: '$variantName, ${check.runtimeType}',

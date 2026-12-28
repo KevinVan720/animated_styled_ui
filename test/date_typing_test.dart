@@ -398,8 +398,8 @@ void main() {
     testWidgets('is one from around now', (tester) async {
       for (final (typed, first, last, expected) in [
         (two(now + 1), null, null, now + 1),
-        (two(now + 20), null, null, now + 20),
-        (two(now + 21), null, null, now - 79),
+        (two(now + 19), null, null, now + 19),
+        (two(now + 20), null, null, now - 80),
         (two(now - 41), null, null, now - 41),
         // Nobody has been born in 5 years, and nothing is due 50 years ago.
         (two(now + 5), null, now, now - 95),
@@ -408,8 +408,11 @@ void main() {
         (two(now + 5), now - 2, now, now + 5),
         ('5', null, null, 2005),
         ('${now - 1}', null, null, now - 1),
-        // Here, somebody can mean the real one.
-        ('27', 1, null, 27),
+        // Somebody who means the real one writes all of it.
+        ('27', 1, null, 2027),
+        ('0027', 1, null, 27),
+        // A letter that is much older than anybody.
+        ('27', 1500, 1800, 1727),
       ]) {
         final heard = await hear(tester, firstYear: first, lastYear: last);
         await tester.type('6/20/$typed\t');

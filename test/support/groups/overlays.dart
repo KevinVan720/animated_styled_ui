@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../app.dart';
+import '../drawn.dart';
 import '../group.dart';
 
 /// Everything in front of a page.
@@ -250,6 +251,22 @@ final overlays = Group(
       text: 'Sort by',
       isModal: true,
     ),
+    'image viewer': Opening(
+      (tester) async => showStyledImageViewer(
+        context: pageIn(tester),
+        images: hills,
+        actionsBuilder: (context, index) => [
+          StyledIconButton(
+            onPressed: () {},
+            semanticLabel: 'Copy',
+            icon: const StyledGlyph(StyledGlyph.copy),
+          ),
+        ],
+      ).ignore(),
+      part: 'imageViewer',
+      text: 'Blue hill',
+      isModal: true,
+    ),
     'side sheet': Opening(
       (tester) async => showStyledSideSheet<void>(
         context: pageIn(tester),
@@ -362,6 +379,20 @@ final overlays = Group(
       usual: Style(width: 360, padding: EdgeInsets.all(24)),
       texts: ['Only what is in stock.'],
     ),
+    'imageViewer': ThemePart('image viewer', kind: PartKind.color),
+    'imageViewerBar': ThemePart(
+      'image viewer',
+      usual: Style(minHeight: 56, padding: EdgeInsets.all(8)),
+      texts: ['Blue hill'],
+    ),
+    'imageViewerTitle': ThemePart(
+      'image viewer',
+      kind: PartKind.text,
+      usual: Style(textStyle: TextStyle(fontSize: 14)),
+      texts: ['Blue hill'],
+    ),
+    // All of them get their size together, see image_viewer_test.dart.
+    'imageViewerItem': ThemePart('image viewer', kind: PartKind.mark),
     'actionSheet': ThemePart(
       'action sheet',
       usual: Style(padding: EdgeInsets.all(12)),

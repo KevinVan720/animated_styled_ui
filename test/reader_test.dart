@@ -367,12 +367,13 @@ void main() {
       await tester.pumpWidget(app(componentNamed('tour')));
       final cursor = cursorOf(tester);
       await act(tester, 'Show me');
-      // It hears the first step because the cursor goes there.
-      expect(live(tester), isEmpty);
+      expect(live(tester), ['Your first trip, Step 1 of 2']);
       await tester.pump(const Duration(seconds: 1));
+      expect(live(tester), isEmpty);
       expect(cursor, ['Your first trip']);
+      // It only hears this once, although the title changes, too.
       await act(tester, 'Next');
-      expect(live(tester), unorderedEquals(['All set', 'Step 2 of 2']));
+      expect(live(tester), ['All set, Step 2 of 2']);
       expect(cursor, ['Your first trip']);
       semantics.dispose();
     });

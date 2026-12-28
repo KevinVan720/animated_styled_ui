@@ -76,7 +76,7 @@ class StyledTooltip extends StatelessWidget {
       own: style,
     );
     final Style(:motion!, :hidden) = look(null);
-    return MergeSemantics(
+    return RawTooltipSemantics(
       child: RawTooltipPlacement(
         placement: placement,
         builder: (context, place) => RawTooltip(

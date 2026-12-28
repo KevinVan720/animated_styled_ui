@@ -36,8 +36,9 @@ class Group {
   /// What changes a component on a page, and what changes it back.
   final Map<String, (Doing there, Doing back)> moves;
 
-  /// The names of those that somebody drags as a whole although they are long,
-  /// such as a ruler. The design check would look for a thumb on them.
+  /// The names of those for which the design check doesn't know what a drag is
+  /// like. Somebody drags a ruler as a whole, and it would look for a thumb
+  /// there. And a card of a board only comes along after a few pixels.
   final Set<String> scales;
 
   /// How much space the largest of them needs in a picture.
@@ -113,6 +114,7 @@ class ThemePart {
     this.textsIn = const {},
     this.hasMargin = false,
     this.slides = false,
+    this.isBox = true,
     this.least = Size.zero,
   });
 
@@ -137,6 +139,10 @@ class ThemePart {
   /// Whether it goes to another place when one of [Group.moves] changes the
   /// [component].
   final bool slides;
+
+  /// Whether it is a box that is always there. A part of a text isn't, for
+  /// example. Then a test of the component itself has to look at it.
+  final bool isBox;
 
   /// The smallest size of a [PartKind.track] or a [PartKind.mark] that has
   /// enough space for what is in it.

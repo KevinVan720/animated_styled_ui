@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'drawing.dart';
+import 'drawing.dart' as drawings show endingOf;
 
 /// Something in the chat.
 sealed class Message {}
@@ -85,6 +86,9 @@ class Daisy extends ChangeNotifier {
 
   /// What somebody could ask for next. While she is busy, there is nothing.
   List<String> get ideas => isBusy ? const [] : ideasFor(_drawing);
+
+  /// How these [words] could go on.
+  String? endingOf(String words) => drawings.endingOf(words, now: _drawing);
 
   /// What would come out of these [words], if she knows what to do.
   Drawing? preview(String words) => orderFrom(words, now: _drawing)?.drawing;

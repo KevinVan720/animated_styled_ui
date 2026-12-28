@@ -156,7 +156,7 @@ class CellsPainter extends MarksPainter<CellsPainter> {
     canvas.save();
     // Some come from beside the chart, or go there.
     if (rows.areMoving || columns.areMoving) canvas.clipRect(all);
-    for (final part in MarkPart.values) {
+    for (final part in MarkPart.besideOthers) {
       // The one that somebody points at is in front of the others.
       for (final isPicked in [false, true]) {
         for (final cell in cells) {

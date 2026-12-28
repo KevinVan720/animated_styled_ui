@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 /// The same [motion], but it never goes too far.
 ///
 /// This is for something that would be wrong there, such as a bar beside the
-/// numbers of a chart.
+/// numbers of a chart, or a list that is too short for its options.
 StyleMotion steady(StyleMotion motion) => switch (motion) {
   SpringMotion(:final duration) => StyleMotion.spring(duration: duration),
   CurveMotion(:final duration, :final curve) when duration > Duration.zero =>
@@ -67,6 +67,9 @@ class Morphing<T extends Object> extends StatefulWidget {
 
   /// Builds what follows it. This is only called for a new [value]. On the way
   /// there, `now` tells its listeners.
+  ///
+  /// If it is there at once, nobody is told. So a [ValueListenableBuilder] would
+  /// still show the last one, and a [ListenableBuilder] is right.
   final Widget Function(BuildContext context, ValueListenable<T> now) builder;
 
   @override

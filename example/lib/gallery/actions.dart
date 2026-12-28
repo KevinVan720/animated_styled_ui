@@ -103,6 +103,33 @@ final actionDemos = [
     ),
   ),
   Demo(
+    'Slide to confirm',
+    'For what must never happen by accident, such as a payment.',
+    (context) => _Again(
+      builder: (key) => StyledSlideToConfirm(
+        key: key,
+        label: r'Slide to pay $48',
+        workingLabel: 'Paying',
+        doneLabel: r'Paid $48',
+        onConfirm: () => Future<void>.delayed(const Duration(seconds: 1)),
+      ),
+    ),
+  ),
+  Demo(
+    'Hold to confirm',
+    'The same as a button, for somebody who really means it.',
+    (context) => _Again(
+      builder: (key) => StyledHoldToConfirm(
+        key: key,
+        label: 'Hold to delete',
+        doneLabel: 'Deleted',
+        icon: const Icon(Icons.delete_outline),
+        isDestructiveAction: true,
+        onConfirm: () => Future<void>.delayed(const Duration(seconds: 1)),
+      ),
+    ),
+  ),
+  Demo(
     'Toggle',
     'Turns one thing on or off.',
     (context) => Kept(
@@ -225,3 +252,26 @@ final actionDemos = [
     ]),
   ),
 ];
+
+/// Something that somebody can only do once, and a button that starts again.
+class _Again extends StatelessWidget {
+  const _Again({required this.builder});
+
+  final Widget Function(Key key) builder;
+
+  @override
+  Widget build(BuildContext context) => Kept(
+    0,
+    builder: (times, onChanged) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        builder(ValueKey(times)),
+        StyledButton.plain(
+          onPressed: () => onChanged(times + 1),
+          child: const Text('Start again'),
+        ),
+      ],
+    ),
+  );
+}
