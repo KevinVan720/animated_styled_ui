@@ -1,14 +1,11 @@
 part of '../stint_styled.dart';
 
-const _placeIcons = {
-  Place.today: LucideIcons.calendarDays,
-  Place.tasks: LucideIcons.listChecks,
-  Place.projects: LucideIcons.folderKanban,
-  Place.time: LucideIcons.clock3,
-  Place.settings: LucideIcons.settings2,
-};
+extension _Workspaces on BuildContext {
+  _WorkspaceState get workspace => host as _WorkspaceState;
+}
 
-/// The five places of the app, and how to get to them.
+/// The frame around all pages: how to get to them, how to find something, and
+/// what can be started from everywhere.
 class _Workspace extends StatefulWidget {
   const _Workspace({super.key, required this.model});
 
@@ -18,278 +15,482 @@ class _Workspace extends StatefulWidget {
   State<_Workspace> createState() => _WorkspaceState();
 }
 
-/// What all places share. Each of them has a file of its own.
-class _WorkspaceState extends State<_Workspace> {
-  StintController get model => widget.model;
-  StintWords get words => model.words;
-
-  final taskNavigator = GlobalKey<NavigatorState>();
-  final projectNavigator = GlobalKey<NavigatorState>();
-
-  /// The tabs above the projects and above the team are the same ones, so that
-  /// their line moves from one name to the other.
-  final projectTabs = GlobalKey();
-
-  /// The list of tasks, and the open one if it is beside them. Each of them has
-  /// its own messages.
-  final tasksSide = GlobalKey(), detailSide = GlobalKey();
-
-  final search = TextEditingController();
-  late final budget = BudgetText(model);
-
-  /// What the tour shows on the first page.
-  final timerSpot = GlobalKey(), planSpot = GlobalKey();
-  final weekSpot = GlobalKey(), commandSpot = GlobalKey();
-
-  bool _isAsking = false;
+class _WorkspaceState extends State<_Workspace> with StudioHost<_Workspace> {
+  @override
+  StintController get c => widget.model;
 
   @override
-  void dispose() {
-    search.dispose();
-    budget.dispose();
-    super.dispose();
-  }
+  StudioKit get kit => const _StyledKit();
 
-  /// Asks what to do with a task that isn't saved yet.
-  Future<bool> mayLeave() async {
-    if (model.draft?.dirty != true) return true;
-    if (_isAsking) return false;
-    _isAsking = true;
-    try {
-      final shouldSave = await showStyledAlert<bool>(
-        context: context,
-        title: words.dirty,
-        message: words.leaveMessage,
-        actions: [
-          StyledAlertAction(label: words.cancel),
-          StyledAlertAction(
-            label: words.discard,
-            value: false,
-            isDestructiveAction: true,
-          ),
-          StyledAlertAction(label: words.save, value: true),
-        ],
-      );
-      if (!mounted || shouldSave == null) return false;
-      return !shouldSave || model.saveTask();
-    } finally {
-      _isAsking = false;
-    }
-  }
+  /// The pages stay as they are when the list beside them comes or goes.
+  final _shell = GlobalKey();
 
-  Future<void> go(Place place) async {
-    if (!await mayLeave() || !mounted) return;
-    if (model.draft != null) {
-      model.openTask(null);
-      await WidgetsBinding.instance.endOfFrame;
-    }
-    if (mounted) model.navigate(place);
-  }
+  /// The projects and the team have the same tabs above them, so their line moves
+  /// from one name to the other.
+  final projectTabs = GlobalKey();
 
-  Future<void> open(Task task) async {
-    if (model.draft?.task.id == task.id) return;
-    if (await mayLeave() && mounted) model.openTask(task);
-  }
+  /// What the tour shows on the first page.
+  final needsSpot = GlobalKey(), timerSpot = GlobalKey();
+  final planSpot = GlobalKey(), commandSpot = GlobalKey();
 
-  void saveWithKeyboard() {
-    if (model.signedIn &&
-        model.place == Place.tasks &&
-        model.draft?.dirty == true &&
-        model.saveTask()) {
-      releaseSaveFocus();
-      showStyledToast(
-        context: detailSide.currentContext ?? context,
-        message: words.saved,
-        tone: StyledTone.success,
-      );
-    }
-  }
+  /// Whether the list of all places, projects and chats is beside every page.
+  @override
+  bool get beside => MediaQuery.widthOf(context) >= 1024;
 
-  Future<void> takeTour() async {
-    await go(Place.today);
-    if (mounted && model.place == Place.today) model.startTour();
-  }
+  @override
+  Widget? get searchAct => beside ? null : _SearchButton();
 
-  void showCommands() {
-    if (!model.signedIn || _isAsking || model.tourStep != null) return;
+  @override
+  List<Widget> get ownDisplay => [
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: _LookPicker(settings: c.settings),
+    ),
+    SettingLine(
+      w.density,
+      kit.pick<bool>(
+        context,
+        label: w.density,
+        value: c.settings.compact,
+        options: [(false, w.standard), (true, w.compact)],
+        onChanged: (isCompact) =>
+            c.settings.update(() => c.settings.compact = isCompact),
+      ),
+    ),
+  ];
+
+  /// Finds everything there is to open or to do.
+  void openSearch() {
+    if (!maySearch) return;
     showStyledCommandPalette(
       context: context,
-      semanticLabel: words.commands,
-      hintText: words.findCommand,
-      emptyText: words.noCommands,
+      semanticLabel: w.searchOrAsk,
+      hintText: w.searchOrAsk,
+      emptyText: w.noCommands,
       commands: [
-        for (final place in Place.values)
+        for (final command in commands)
           StyledCommand(
-            label: words.place(place),
-            icon: Icon(_placeIcons[place]),
-            onPressed: () => go(place),
+            label: command.label,
+            group: command.group,
+            keywords: command.keywords,
+            icon: ExcludeSemantics(child: command.leading),
+            onPressed: command.run,
           ),
-        StyledCommand(
-          label: words.addEntry,
-          icon: const Icon(LucideIcons.timer),
-          onPressed: addTime,
-        ),
-        StyledCommand(
-          label: words.takeTour,
-          icon: const Icon(LucideIcons.circleQuestionMark),
-          onPressed: takeTour,
-        ),
         // Try this one: everything on the page moves to the next look.
         for (final look in Look.all)
           StyledCommand(
-            label: '${words.look}: ${words.lookName(look)}',
+            label: '${w.look}: ${w.lookName(look)}',
+            group: w.appearance,
             icon: const Icon(LucideIcons.paintbrush),
-            onPressed: () => model.settings.update(
-              () => model.settings.preset = look.name.toLowerCase(),
+            onPressed: () => c.settings.update(
+              () => c.settings.preset = look.name.toLowerCase(),
             ),
-          ),
-        if (model.draft != null)
-          StyledCommand(
-            label: words.save,
-            icon: const Icon(LucideIcons.save),
-            shortcut: SingleActivator(
-              LogicalKeyboardKey.keyS,
-              meta: stintCommandKey,
-              control: !stintCommandKey,
-            ),
-            onPressed: saveWithKeyboard,
           ),
       ],
     );
   }
 
-  /// Opens the command palette. A phone has no keyboard for its shortcut, so
-  /// only a computer shows that beside the name.
-  Widget get commandButton {
-    final isNarrow = MediaQuery.widthOf(context) < 600;
-    final isOnPhone = switch (defaultTargetPlatform) {
-      TargetPlatform.android || TargetPlatform.iOS => true,
-      _ => false,
-    };
-    final button = StyledIconButton(
-      icon: Icon(isNarrow ? LucideIcons.search : LucideIcons.command),
-      semanticLabel: words.commands,
-      showTooltip: isOnPhone,
-      onPressed: showCommands,
+  /// Everything that can be started, for the button with the plus.
+  List<StyledMenuItem> get newItems => [
+    for (final (:sign, :short, name: _, :act) in beginnings)
+      StyledMenuItem(label: short, icon: kit.sign(sign), onPressed: act),
+  ];
+
+  // When somebody chooses another language, all pages are built again, but only
+  // the widgets that aren't `const`. So none is that has words.
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: crew,
+    builder: (context, _) => c.signedIn
+        ? StyledTour(
+            step: c.tourStep,
+            onStepChanged: c.showTourStep,
+            steps: [
+              for (final (index, (target, side)) in [
+                // In a wide window, there is enough space beside it.
+                (needsSpot, beside ? RawPopoverSide.end : RawPopoverSide.below),
+                (timerSpot, RawPopoverSide.below),
+                (planSpot, RawPopoverSide.above),
+                (commandSpot, RawPopoverSide.below),
+              ].indexed)
+                StyledTourStep(
+                  target: target,
+                  title: w.tourSteps[index].$1,
+                  message: w.tourSteps[index].$2,
+                  placement: RawPopoverPlacement(
+                    side: side,
+                    align: RawPopoverAlign.center,
+                    gap: 8,
+                    margin: 16,
+                  ),
+                ),
+            ],
+            child: beside
+                ? StyledScaffold(
+                    body: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SideList(),
+                        Expanded(child: _pages(context)),
+                      ],
+                    ),
+                  )
+                : _pages(context),
+          )
+        : StyledScaffold(
+            body: Center(
+              child: StyledEmptyState(
+                icon: const Icon(LucideIcons.logOutDir),
+                title: w.signedOut,
+                actions: [
+                  StyledButton(
+                    onPressed: () => c.signIn(true),
+                    child: Text(w.returnToStudio),
+                  ),
+                ],
+              ),
+            ),
+          ),
+  );
+
+  Widget _pages(BuildContext context) {
+    final isPhone = context.isPhone;
+    final places = [...Place.tabs, if (!isPhone) Place.settings];
+    return StyledAppShell(
+      key: _shell,
+      destinations: [
+        for (final place in places)
+          StyledDestination(
+            icon: kit.sign(signOfPlace(place)),
+            badge: waitingIn(place) == 0
+                ? null
+                : const StyledBadge(tone: StyledTone.accent),
+            label: w.nameOf(place),
+            // This also says what the dot on it means.
+            semanticLabel: waitingIn(place) == 0
+                ? null
+                : '${w.nameOf(place)}${w.listSeparator}${waitingWords(place)}',
+          ),
+      ],
+      selectedIndex: places.indexOf(isPhone ? c.place.inBar : c.place),
+      onDestinationSelected: (index) => go(places[index]),
+      showNavigation: isPhone && !opened,
+      // The list beside the pages has all of this, and more.
+      minWidthForRail: beside ? double.infinity : 600,
+      minWidthForDrawer: double.infinity,
+      action: beside
+          ? null
+          : StyledShellAction.menu(
+              icon: const Icon(LucideIcons.plus),
+              label: w.startNew,
+              items: newItems,
+            ),
+      body: Semantics(
+        container: true,
+        child: StintPane.body(
+          child: switch (c.place) {
+            Place.today => _TodayPage(host: this),
+            Place.tasks => TasksPlace(host: this),
+            Place.projects => roomsPlace(
+              this,
+              overview: () => _ProjectsPage(host: this),
+            ),
+            Place.time => _TimePage(host: this),
+            Place.settings => SettingsPage(told: told),
+            _ => chatsPlace(this),
+          },
+        ),
+      ),
     );
-    if (isOnPhone) return button;
-    final shortcut = stintShortcut(context, LogicalKeyboardKey.keyK);
-    return StyledTooltip(
-      message: '${words.commands}  $shortcut',
-      child: button,
+  }
+}
+
+/// Opens the search. Only a computer shows the keys for it.
+class _SearchButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final label = context.words.searchOrAsk;
+    return _SignButton(
+      LucideIcons.search,
+      label: label,
+      hint: context.isPhone
+          ? null
+          : '$label${context.words.dot}'
+                '${stintShortcut(context, LogicalKeyboardKey.keyK)}',
+      onPressed: context.workspace.openSearch,
+    );
+  }
+}
+
+/// A row in the list beside the pages: where it goes, and what is new there.
+typedef _Way = ({
+  Widget icon,
+  String label,
+
+  /// How much is new there, and what a screen reader says about it.
+  int count,
+  List<String> news,
+  bool isHere,
+  VoidCallback onPressed,
+});
+
+/// The list of all places, projects and chats beside every page of a wide window.
+class _SideList extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final host = context.workspace, crew = context.crew;
+    final c = crew.c, words = c.words, needs = crew.needs.length;
+
+    _Way placeRow(Place place, {int count = 0}) => (
+      icon: host.kit.sign(signOfPlace(place)),
+      label: words.nameOf(place),
+      count: count,
+      news: [if (count > 0) words.questionCount(count)],
+      isHere: c.place == place,
+      onPressed: () => host.go(place),
+    );
+    _Way projectRow(String id) {
+      final unread = crew.roomOf(id).unread;
+      return (
+        icon: _ProjectMark(id, size: _markSize),
+        label: c.projectName(id),
+        count: unread,
+        news: [if (unread > 0) words.unreadCount(unread)],
+        isHere: c.place == Place.projects && c.openedProject == id,
+        onPressed: () => host.openRoom(id),
+      );
+    }
+
+    final sections = <(String?, List<_Way>)>[
+      (
+        null,
+        [
+          placeRow(Place.today, count: needs),
+          placeRow(Place.tasks),
+          placeRow(Place.time),
+        ],
+      ),
+      (
+        words.projects,
+        [
+          for (final project in c.projects) projectRow(project.id),
+          (
+            icon: host.kit.sign(StudioSign.projects),
+            label: words.allProjects,
+            count: 0,
+            news: const [],
+            isHere: c.place == Place.projects && c.openedProject == null,
+            onPressed: () => host.go(Place.projects),
+          ),
+        ],
+      ),
+      (
+        words.nameOf(Place.chats),
+        [
+          for (final talk in crew.chats) _chatRow(context, talk),
+          (
+            icon: const Icon(LucideIcons.plus),
+            label: words.newChat,
+            count: 0,
+            news: const [],
+            isHere:
+                c.place == Place.chats &&
+                (c.openedChat == null || c.openedChat == 'new'),
+            onPressed: host.newChat,
+          ),
+        ],
+      ),
+      (null, [placeRow(Place.settings)]),
+    ];
+    final ways = [for (final (_, ways) in sections) ...ways];
+
+    return StyledNavigationDrawer(
+      semanticLabel: 'Stint',
+      style: Style(
+        // Larger letters get a wider list, but not all of the window.
+        width: 256 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.4),
+      ),
+      header: _SideHeader(),
+      footer: _LookButton(settings: c.settings),
+      sections: [
+        for (final (title, ways) in sections)
+          StyledNavigationSection(
+            title: title,
+            destinations: [
+              for (final way in ways)
+                StyledDestination(
+                  // All names begin at the same place.
+                  icon: SizedBox.square(
+                    dimension: 24,
+                    child: Center(child: way.icon),
+                  ),
+                  label: way.label,
+                  badge: StyledBadge(count: way.count, tone: StyledTone.accent),
+                  semanticLabel: [
+                    way.label,
+                    ...way.news,
+                  ].join(words.listSeparator),
+                ),
+            ],
+          ),
+      ],
+      selectedIndex: max(0, ways.indexWhere((way) => way.isHere)),
+      onDestinationSelected: (index) => ways[index].onPressed(),
     );
   }
 
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: model,
-    builder: (context, _) {
-      if (!model.signedIn) {
-        return StyledScaffold(
-          body: Center(
-            child: StyledEmptyState(
-              icon: const Icon(LucideIcons.logOutDir),
-              title: words.signedOut,
-              actions: [
-                StyledButton(
-                  onPressed: () => model.signIn(true),
-                  child: Text(words.returnToStudio),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      final tour = words.tour;
-      return StyledTour(
-        step: model.tourStep,
-        onStepChanged: model.showTourStep,
-        steps: [
-          for (final (index, target) in [
-            timerSpot,
-            planSpot,
-            weekSpot,
-            commandSpot,
-          ].indexed)
-            StyledTourStep(
-              target: target,
-              title: tour[index].$1,
-              message: tour[index].$2,
-            ),
-        ],
-        child: StyledAppShell(
-          destinations: [
-            for (final place in Place.values)
-              StyledDestination(
-                label: words.place(place),
-                icon: Icon(_placeIcons[place]),
-              ),
-          ],
-          selectedIndex: model.place.index,
-          onDestinationSelected: (index) => go(Place.values[index]),
-          showNavigation: model.draft == null && model.openedProject == null,
-          header: _Brand(team: words.teamName),
-          footer: _LookButton(settings: model.settings),
-          body: Semantics(
-            container: true,
-            child: StintPane.body(
-              child: switch (model.place) {
-                Place.today => today(),
-                Place.tasks => tasks(),
-                Place.projects => projectPlace(),
-                Place.time => time(),
-                Place.settings => settings(),
-              },
-            ),
-          ),
-        ),
-      );
-    },
-  );
+  /// How large the marks of the projects are, and the faces of the chats.
+  static const _markSize = 22.0;
 
-  /// What the server has sent, or that it hasn't yet, or that it can't.
-  Widget loaded(Widget Function() builder) => switch (model.state) {
-    DataState.ready => builder(),
-    DataState.loading => Semantics(
-      label: words.loading,
-      liveRegion: true,
-      child: const StyledSkeleton(lines: 6),
-    ),
-    DataState.error => StyledStatusView.error(
-      title: words.loadError,
-      message: words.retryHelp,
-      onRetry: model.refresh,
-    ),
-  };
+  static _Way _chatRow(BuildContext context, Talk talk) {
+    final crew = context.crew, words = context.words;
+    final agent = switch (talk.only) {
+      final who? => agentOf(who),
+      null => null,
+    };
+    final state = switch (agent) {
+      final agent? => switch (crew.stateOf(agent.id)) {
+        final state &&
+            (RawWorkState.working ||
+                RawWorkState.needsYou ||
+                RawWorkState.paused) =>
+          state,
+        _ => null,
+      },
+      null => null,
+    };
+    return (
+      icon: switch (state) {
+        final state? => _AtWork(
+          state: state,
+          child: TalkFace(talk, size: _markSize),
+        ),
+        null => TalkFace(talk, size: _markSize),
+      },
+      label: agent?.name ?? crew.titleOf(talk),
+      count: talk.unread,
+      news: [
+        if (talk.unread > 0) words.unreadCount(talk.unread),
+        if (state != null) words.agentState(state),
+      ],
+      isHere: crew.c.place == Place.chats && crew.c.openedChat == talk.id,
+      onPressed: () => context.host.openTalk(talk.id),
+    );
+  }
 }
 
-/// The name of the app, at the top of the navigation at the side.
+/// A face with a small sign of what somebody is doing right now.
+class _AtWork extends StatelessWidget {
+  const _AtWork({required this.state, required this.child});
+
+  final RawWorkState state;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      PositionedDirectional(
+        end: -3,
+        bottom: -4,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: context.surface,
+            shape: const CircleBorder(),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(1.5),
+            child: context.kit.state(state, size: 12),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// The name of the app, the button for something new, and the search.
+class _SideHeader extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final host = context.workspace, words = context.words;
+    final text = context.kit.text(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12),
+          child: Row(
+            spacing: 8,
+            children: [
+              Expanded(child: _Brand(team: words.teamName)),
+              StyledMenuButton(
+                morphs: true,
+                semanticLabel: words.startNew,
+                placement: const RawPopoverPlacement(gap: 0),
+                items: host.newItems,
+                style: const Style(
+                  width: 36,
+                  height: 36,
+                  minWidth: 0,
+                  padding: EdgeInsets.zero,
+                ),
+                child: const Icon(LucideIcons.plus, size: 20),
+              ),
+            ],
+          ),
+        ),
+        StyledButton.secondary(
+          key: host.commandSpot,
+          semanticLabel: words.searchOrAsk,
+          onPressed: host.openSearch,
+          style: const Style(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 12),
+          ),
+          child: Row(
+            spacing: 8,
+            children: [
+              const Icon(LucideIcons.search, size: 18),
+              Expanded(
+                child: Text(
+                  words.searchOrAsk,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.start,
+                  style: const TextStyle(fontWeight: FontWeight.w400),
+                ),
+              ),
+              Text(
+                stintShortcut(context, LogicalKeyboardKey.keyK),
+                textDirection: TextDirection.ltr,
+                style: text.small,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Brand extends StatelessWidget {
   const _Brand({required this.team});
 
   final String team;
 
   @override
-  Widget build(BuildContext context) => Row(
-    // The words are right above those of the places.
-    spacing: 8,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const StyledAvatar(
-        name: 'Stint',
-        size: 32,
-        child: Icon(LucideIcons.timer),
-      ),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Stint',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            Text(team, style: const TextStyle(fontSize: 12)),
-          ],
-        ),
+      Text('Stint', style: context.kit.text(context).title),
+      Text(
+        team,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.kit.text(context).small,
       ),
     ],
   );

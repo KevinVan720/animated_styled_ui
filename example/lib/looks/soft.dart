@@ -169,6 +169,7 @@ StyledThemeData soft(Shades shades) {
     progressFill: Style(gradient: gradient),
     meter: Style(height: 8, color: tint),
     gaugeTrack: Style(color: tint),
+    boardItem: Style(shadows: glow(4)),
     codeBlock: Style(color: surface, shadows: glow(9)),
     arrivingCursor: Style(gradient: gradient),
   );

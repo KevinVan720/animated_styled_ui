@@ -5,6 +5,7 @@ import 'package:animated_styled_ui/src/bars.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/components/app_shell.dart';
 import 'package:animated_styled_ui/src/components/button.dart';
+import 'package:animated_styled_ui/src/components/menu_button.dart';
 import 'package:animated_styled_ui/src/components/navigation_bar.dart';
 import 'package:animated_styled_ui/src/components/tooltip.dart';
 import 'package:animated_styled_ui/src/drawer_column.dart';
@@ -17,6 +18,7 @@ import 'package:animated_styled_ui/src/numbers.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:animated_styled_ui/src/turning_label.dart';
+import 'package:animated_styled_ui/src/with_mark.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -64,11 +66,7 @@ class ShellBar extends StatelessWidget {
             Padding(
               key: const PartKey('action'),
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: _Action(
-                action: action,
-                hasLabel: false,
-                tooltipSide: RawPopoverSide.above,
-              ),
+              child: _Action(action: action, isInBar: true),
             ),
         ],
       ),
@@ -247,7 +245,6 @@ class _ShellSideState extends State<ShellSide> {
                   hasLabel: isDrawer,
                   column: widget.column,
                   motion: looks.bar.motion,
-                  tooltipSide: RawPopoverSide.end,
                 ),
                 null => null,
               },
@@ -362,7 +359,7 @@ class ShellItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final StyledDestination(:icon, :selectedIcon, :label) = destination;
+    final StyledDestination(:icon, :selectedIcon, :label, :badge) = destination;
     if (place == NavigationPlace.bar) {
       return BarTab(looks: looks, tab: destination.item, states: states);
     }
@@ -379,6 +376,9 @@ class ShellItem extends StatelessWidget {
         motion: looks.base.slowMotion,
         icon: isChosen ? selectedIcon ?? icon : icon,
         label: label,
+        badge: badge == null
+            ? null
+            : OnIcon(isTrue: place == NavigationPlace.rail, child: badge),
       ),
     );
   }
@@ -389,14 +389,17 @@ class _Action extends StatelessWidget {
   const _Action({
     this.buttonKey,
     required this.action,
-    required this.hasLabel,
+    this.isInBar = false,
+    this.hasLabel = false,
     this.column,
     this.motion,
-    required this.tooltipSide,
   });
 
   final Key? buttonKey;
   final StyledShellAction action;
+
+  /// Whether it is at the bottom of a phone, and not at the side of a window.
+  final bool isInBar;
 
   /// Whether there is space for the label. Otherwise, it is in a tooltip.
   final bool hasLabel;
@@ -404,55 +407,79 @@ class _Action extends StatelessWidget {
   /// What this is in, if that can get wider, and how it does that.
   final ColumnWidth? column;
   final StyleMotion? motion;
-  final RawPopoverSide tooltipSide;
 
   @override
   Widget build(BuildContext context) {
-    final StyledShellAction(:icon, :label, :onPressed, :style) = action;
-    final button = StyledButton(
-      key: buttonKey,
-      onPressed: onPressed,
-      style: style,
-      semanticLabel: label,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          icon,
-          if (column != null)
-            Flexible(
-              child: _OnlyInDrawer(
-                column: column,
-                // It moves together with the drawer, so that the icon goes
-                // straight to its new place.
-                child: ComeAndGo(
-                  direction: Axis.horizontal,
-                  motion: motion,
-                  // Beside something else, it would have no limit.
-                  builder: (context, children) =>
-                      children.firstOrNull ?? const SizedBox.shrink(),
-                  children: [
-                    if (hasLabel)
-                      Padding(
-                        key: const PartKey('label'),
-                        padding: const EdgeInsetsDirectional.only(start: 8),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+    final StyledShellAction(
+      :icon,
+      :label,
+      :onPressed,
+      :items,
+      :style,
+      :menuStyle,
+    ) = action;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        icon,
+        if (column != null)
+          Flexible(
+            child: _OnlyInDrawer(
+              column: column,
+              // It moves together with the drawer, so that the icon goes
+              // straight to its new place.
+              child: ComeAndGo(
+                direction: Axis.horizontal,
+                motion: motion,
+                // Beside something else, it would have no limit.
+                builder: (context, children) =>
+                    children.firstOrNull ?? const SizedBox.shrink(),
+                children: [
+                  if (hasLabel)
+                    Padding(
+                      key: const PartKey('label'),
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
+    final button = items == null
+        ? StyledButton(
+            key: buttonKey,
+            onPressed: onPressed,
+            style: style,
+            semanticLabel: label,
+            child: content,
+          )
+        : StyledMenuButton(
+            key: buttonKey,
+            items: items,
+            morphs: true,
+            // It grows away from the edge of the window that it is at.
+            placement: isInBar
+                ? const RawPopoverPlacement(
+                    side: RawPopoverSide.above,
+                    align: RawPopoverAlign.end,
+                  )
+                : const RawPopoverPlacement(align: RawPopoverAlign.start),
+            style: style,
+            menuStyle: menuStyle,
+            semanticLabel: label,
+            child: content,
+          );
     if (hasLabel) return button;
     return OptionalTooltip(
       message: label,
       placement: RawPopoverPlacement(
-        side: tooltipSide,
+        side: isInBar ? RawPopoverSide.above : RawPopoverSide.end,
         align: RawPopoverAlign.center,
         preferredExtent: 48,
         matchAnchorWidth: false,

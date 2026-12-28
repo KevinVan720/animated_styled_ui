@@ -287,6 +287,29 @@ void main() {
     expect(tester.getSize(find.byType(StyledMeter)), size);
   });
 
+  testWidgets('If the app says all of that itself, there is only the bar', (
+    tester,
+  ) async {
+    final meter = find.byType(StyledMeter);
+    await show(tester, colored, legend: false, valueText: '');
+    expect(find.byType(Text), findsNothing);
+    final size = tester.getSize(meter);
+    expect(size.height, lessThan(14));
+    await tester.pressKey(LogicalKeyboardKey.tab);
+    expect(find.byType(Text), findsNothing);
+    expect(tester.getSize(meter), size);
+    // With a name, the line is there.
+    FocusManager.instance.primaryFocus!.unfocus();
+    await show(
+      tester,
+      colored,
+      legend: false,
+      labelText: 'Storage',
+      valueText: '',
+    );
+    expect(find.text('Storage'), findsOne);
+  });
+
   testWidgets('It moves smoothly to new numbers', (tester) async {
     await show(tester, colored);
     await show(tester, const [

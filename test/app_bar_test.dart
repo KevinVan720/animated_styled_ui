@@ -656,6 +656,47 @@ void main() {
     expect(find.bySemanticsLabel('Notes'), findsNothing);
   });
 
+  testWidgets('An action can move to somewhere else', (tester) async {
+    // For example, because a tour shows it wherever it is.
+    final search = GlobalKey();
+    Widget view({required bool isInBar}) => app(
+      isCentered: false,
+      page(
+        StyledAppBar(
+          title: 'Notes',
+          actions: [
+            if (isInBar)
+              StyledIconButton(
+                key: search,
+                onPressed: () {},
+                semanticLabel: 'Search',
+                icon: const Icon(IconData(0x2b)),
+              ),
+            _action('Delete'),
+          ],
+        ),
+        body: isInBar
+            ? null
+            : Center(
+                child: StyledButton(
+                  key: search,
+                  onPressed: () {},
+                  child: const Text('Search'),
+                ),
+              ),
+      ),
+    );
+    await tester.pumpWidget(view(isInBar: true));
+    for (final isInBar in [false, true, false]) {
+      await tester.pumpWidget(view(isInBar: isInBar));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.byKey(search), findsOne);
+      expect(tester.heard('Search'), isSemantics(isButton: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(StyledIconButton), findsNWidgets(isInBar ? 2 : 1));
+    }
+  });
+
   testWidgets('The title is where its style says', (tester) async {
     Widget view(String title) => app(
       isCentered: false,

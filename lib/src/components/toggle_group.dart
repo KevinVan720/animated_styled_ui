@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:animated_styled_ui/src/components/button.dart';
+import 'package:animated_styled_ui/src/flowing.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/reader.dart';
@@ -23,8 +24,9 @@ import 'package:ui_core/ui_core.dart';
 /// )
 /// ```
 ///
-/// Each of them looks like a [StyledToggle]. The tab key stops at the group,
-/// and the arrow keys go from one to the next.
+/// Each of them looks like a [StyledToggle]. Those that don't fit into the first
+/// line are in the next one. The tab key stops at the group, and the arrow keys
+/// go from one to the next.
 ///
 /// If always one of them has to be on, use a `StyledSegmentedButton`.
 class StyledToggleGroup<T extends Object> extends StatelessWidget {
@@ -127,12 +129,12 @@ class StyledToggleGroup<T extends Object> extends StatelessWidget {
           isEnabled: isOptionEnabled,
           direction: direction,
           semanticLabel: semanticLabel,
-          layoutBuilder: (context, toggles) => Flex(
+          layoutBuilder: (context, toggles) => Flowing(
             direction: direction,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final toggle in toggles) Flexible(flex: 0, child: toggle),
-            ],
+            lineSpacing: direction == Axis.horizontal ? 4 : 0,
+            isCentered: true,
+            motion: base.slowMotion,
+            children: toggles,
           ),
           itemBuilder: (context, option, states) {
             final look = toggle(states);

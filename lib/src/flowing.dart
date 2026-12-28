@@ -19,6 +19,8 @@ class Flowing extends StatefulWidget {
     super.key,
     this.direction = Axis.horizontal,
     this.spacing = 0,
+    this.lineSpacing = 0,
+    this.isCentered = false,
     this.motion,
     required this.children,
   });
@@ -26,8 +28,13 @@ class Flowing extends StatefulWidget {
   /// Whether they are beside or below each other.
   final Axis direction;
 
-  /// How much space there is between two of them that are in the same line.
-  final double spacing;
+  /// How much space there is between two of them that are in the same line, and
+  /// how much there is between two lines.
+  final double spacing, lineSpacing;
+
+  /// Whether those that are below each other are in the middle, and not at the
+  /// start.
+  final bool isCentered;
 
   /// How they move to another line.
   final StyleMotion? motion;
@@ -57,6 +64,8 @@ class _FlowingState extends State<Flowing> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => _Lines(
     direction: widget.direction,
     spacing: widget.spacing,
+    lineSpacing: widget.lineSpacing,
+    isCentered: widget.isCentered,
     textDirection: Directionality.of(context),
     motion: slideIn(context, widget.motion),
     rest: _rest,
@@ -68,6 +77,8 @@ class _Lines extends MultiChildRenderObjectWidget {
   const _Lines({
     required this.direction,
     required this.spacing,
+    required this.lineSpacing,
+    required this.isCentered,
     required this.textDirection,
     required this.motion,
     required this.rest,
@@ -75,7 +86,8 @@ class _Lines extends MultiChildRenderObjectWidget {
   });
 
   final Axis direction;
-  final double spacing;
+  final double spacing, lineSpacing;
+  final bool isCentered;
   final TextDirection textDirection;
   final StyleMotion motion;
 
@@ -113,6 +125,8 @@ class _RenderLines extends RenderBox
     _lines = value;
     if (value.direction != before.direction ||
         value.spacing != before.spacing ||
+        value.lineSpacing != before.lineSpacing ||
+        value.isCentered != before.isCentered ||
         value.textDirection != before.textDirection) {
       markNeedsLayout();
     }
@@ -149,11 +163,13 @@ class _RenderLines extends RenderBox
   /// that is.
   (Size, Map<RenderBox, (Offset, int)>) _flow(
     double maxWidth,
-    ChildLayouter layoutChild,
-  ) {
+    ChildLayouter layoutChild, {
+    double minWidth = 0,
+  }) {
     final places = <RenderBox, (Offset, int)>{};
     final space = BoxConstraints(maxWidth: maxWidth);
     final isColumn = _lines.direction == Axis.vertical;
+    final widths = <RenderBox, double>{};
     var line = <(RenderBox, Size, double)>[], index = 0;
     var width = 0.0, top = 0.0, end = 0.0, gap = 0.0, height = 0.0;
     void endLine() {
@@ -172,8 +188,10 @@ class _RenderLines extends RenderBox
       if (line.isNotEmpty &&
           (isColumn || end + gap + size.width > maxWidth + 1e-6)) {
         endLine();
+        top += _lines.lineSpacing;
       }
       line.add((child, size, end + gap));
+      widths[child] = size.width;
       // Something that is about to be gone doesn't need the space before it.
       width = max(width, end + min(gap, size.width) + size.width);
       end += gap + size.width;
@@ -181,6 +199,13 @@ class _RenderLines extends RenderBox
       height = max(height, size.height);
     }
     endLine();
+    if (isColumn && _lines.isCentered) {
+      final all = max(width, minWidth);
+      places.updateAll((child, it) {
+        final (place, line) = it;
+        return (place + Offset((all - widths[child]!) / 2, 0), line);
+      });
+    }
     return (Size(width, top), places);
   }
 
@@ -243,6 +268,7 @@ class _RenderLines extends RenderBox
     final (goal, places) = _flow(
       constraints.maxWidth,
       ChildLayoutHelper.layoutChild,
+      minWidth: constraints.minWidth,
     );
     final now = [
       for (final MapEntry(key: child, value: (_, line)) in places.entries)

@@ -1,5 +1,6 @@
 import 'dart:math' show max, min;
 
+import 'package:animated_styled_ui/src/components/menu_button.dart';
 import 'package:animated_styled_ui/src/components/navigation_bar.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/measurable.dart';
@@ -24,7 +25,17 @@ class StyledShellAction with Diagnosticable {
     required this.label,
     required this.onPressed,
     this.style,
-  });
+  }) : items = null,
+       menuStyle = null;
+
+  /// Creates a menu with several things to do. The button turns into it.
+  const StyledShellAction.menu({
+    required this.icon,
+    required this.label,
+    required List<StyledMenuItem> this.items,
+    this.style,
+    this.menuStyle,
+  }) : onPressed = null;
 
   /// Its icon.
   final Widget icon;
@@ -35,8 +46,14 @@ class StyledShellAction with Diagnosticable {
   /// Called when somebody wants to do it. Without this, it is disabled.
   final VoidCallback? onPressed;
 
+  /// What is in the menu, if it has one.
+  final List<StyledMenuItem>? items;
+
   /// What the button looks like, on top of [StyledThemeData.button].
   final Style? style;
+
+  /// What the menu looks like, on top of [StyledThemeData.menu].
+  final Style? menuStyle;
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -44,8 +61,13 @@ class StyledShellAction with Diagnosticable {
     properties
       ..add(StringProperty('label', label))
       ..add(
-        FlagProperty('enabled', value: onPressed != null, ifFalse: 'disabled'),
-      );
+        FlagProperty(
+          'enabled',
+          value: onPressed != null || (items?.isNotEmpty ?? false),
+          ifFalse: 'disabled',
+        ),
+      )
+      ..add(IterableProperty('items', items, defaultValue: null));
   }
 }
 
@@ -69,6 +91,10 @@ class StyledShellAction with Diagnosticable {
 /// ```
 ///
 /// What is open keeps its state while the window gets another size.
+///
+/// Each destination can say what is new there, with a [StyledDestination.badge].
+/// The [action] is a button for what people do most, or a menu with several
+/// things to do, see [StyledShellAction.menu].
 ///
 /// They look like a [StyledNavigationBar], a [StyledNavigationRail] and a
 /// `StyledNavigationDrawer`, so a theme has their looks.

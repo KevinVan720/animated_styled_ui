@@ -1,489 +1,427 @@
 part of '../stint_styled.dart';
 
-/// The first place: what to do today, and what the others are doing.
-extension _Today on _WorkspaceState {
-  Widget today() => _Page(
-    title: words.today,
-    subtitle: words.teamName,
-    actions: [
-      StyledIconButton(
-        icon: const Icon(LucideIcons.circleQuestionMark),
-        semanticLabel: words.takeTour,
-        onPressed: takeTour,
-      ),
-      // Only here, because two pages can be there while one goes away.
-      KeyedSubtree(key: commandSpot, child: commandButton),
-    ],
-    child: loaded(
-      () => LayoutBuilder(
-        builder: (context, box) {
-          final room = _roomIn(context, box);
-          final isWide = room >= 610;
-          final summary = KeyedSubtree(
-            key: weekSpot,
-            child: _WeekSummary(
-              model: model,
-              isNarrow: room < 230,
-              fillsHeight: isWide,
-              onTasksPressed: () => go(Place.tasks),
-              onHoursPressed: () => go(Place.time),
-            ),
-          );
-          return _Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  _Note(
-                    '${words.weekday(studyToday)}${words.dot}'
-                    '${words.shortDate(studyToday)}',
-                  ),
-                  Semantics(
-                    header: true,
-                    child: _Title(words.greeting, size: 28),
-                  ),
-                ],
-              ),
-              KeyedSubtree(
-                key: timerSpot,
-                child: _TimerCard(model: model, isWide: isWide),
-              ),
-              if (isWide) ...[
-                // Both are as high as the higher one, so that the titles below
-                // them share a line.
-                IntrinsicHeight(
-                  child: _Halves(
-                    isWide: true,
-                    flex: _columns,
-                    alignment: CrossAxisAlignment.stretch,
-                    first: _plan(),
-                    second: summary,
-                  ),
-                ),
-                _Halves(
-                  isWide: true,
-                  flex: _columns,
-                  first: _Stack(children: [_blocks(), _later()]),
-                  second: _Stack(children: [_people(), _feed()]),
-                ),
-              ] else ...[
-                summary,
-                _plan(),
-                _blocks(),
-                _people(),
-                _feed(),
-                _later(),
-              ],
-            ],
-          );
-        },
-      ),
-    ),
-  );
+/// The day: what the timer runs on, what waits for an answer, and the plan.
+class _TodayPage extends StatelessWidget {
+  const _TodayPage({required this.host});
 
-  /// Today's tasks in an order of one's own: each row has a grip.
-  Widget _plan() {
-    final tasks = model.todayTasks;
-    return KeyedSubtree(
-      key: planSpot,
-      child: _Section(
-        key: const ValueKey('today-plan-face'),
-        title: words.todaysPlan,
-        note: tasks.isEmpty
-            ? null
-            : words.progress(
-                tasks.where((task) => task.done).length,
-                tasks.length,
+  final _WorkspaceState host;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = host.w, isPhone = context.isPhone;
+    return _Page(
+      title: words.today,
+      facts:
+          '${words.weekday(studyToday)}${words.dot}'
+          '${words.shortDate(studyToday)}',
+      actions: [
+        if (host.searchAct case final search?)
+          KeyedSubtree(key: host.commandSpot, child: search),
+        // The bar of a phone has no space for it.
+        if (isPhone)
+          _SignButton(
+            LucideIcons.settings2,
+            label: words.settings,
+            onPressed: () => host.go(Place.settings),
+          ),
+      ],
+      body: WhenReady(
+        host,
+        builder: (context) => LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = _lettersIn(context, constraints) >= 840;
+            // On a phone, all questions together are higher than the screen. So
+            // the tour shows the first one.
+            final needs = isPhone
+                ? NeedsYou(spot: host.needsSpot)
+                : KeyedSubtree(key: host.needsSpot, child: NeedsYou());
+            final plan = KeyedSubtree(key: host.planSpot, child: _Plan());
+            return _Stack([
+              Semantics(
+                header: true,
+                child: _Heading(words.greeting, size: isPhone ? 24 : 28),
               ),
-        isInCard: tasks.isEmpty,
-        child: tasks.isEmpty
-            ? Text(words.noTasksToday)
-            : FocusTraversalGroup(
-                key: const ValueKey('today-plan'),
-                child: StyledCard(
-                  style: const Style(
-                    padding: EdgeInsets.symmetric(vertical: 6),
-                  ),
-                  child: StyledReorderableList<Task>(
-                    items: tasks,
-                    labelOf: (task) => words.text(task.title),
-                    onReorder: model.movePlan,
-                    itemBuilder: _planRow,
-                  ),
+              KeyedSubtree(key: host.timerSpot, child: _TimerCard()),
+              if (isWide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 28,
+                  children: [
+                    Expanded(flex: 8, child: _Stack([needs, AtWorkNow()])),
+                    Expanded(flex: 5, child: plan),
+                  ],
+                )
+              else ...[
+                needs,
+                plan,
+                AtWorkNow(),
+              ],
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// What somebody works on right now, and for how long. While the timer stands
+/// still, it shows what comes next.
+class _TimerCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final host = context.host, c = context.crew.c, words = c.words;
+    final timer = c.data.timer;
+    final (:task, :choices, :next) = host.timer;
+    final isRunning = timer != null && task != null;
+    final shown = isRunning ? task : next;
+
+    final button = _TimerButton(
+      isRunning: isRunning,
+      onPressed: isRunning
+          ? c.stopTimer
+          : next == null
+          ? null
+          : () => c.track(next.id),
+    );
+    final about = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(
+          shown == null ? words.noTimerTasks : words.text(shown.title),
+          style: context.kit.text(context).name.copyWith(fontSize: 16),
+        ),
+        StreamBuilder(
+          stream: c.ticks(const Duration(minutes: 1)),
+          initialData: c.repository.now(),
+          builder: (context, now) => Facts([
+            if (isRunning) ...[
+              c.projectName(task.project),
+              switch (c.estimateAt(now.data!)) {
+                (:final spent, :final estimate) => words.spentOfEstimate(
+                  spent,
+                  estimate,
                 ),
-              ),
+                null => words.since(timer.start),
+              },
+            ] else
+              words.stoppedTimer,
+          ]),
+        ),
+      ],
+    );
+    final clock = timer == null
+        ? _Elapsed(Duration.zero, isRunning: false)
+        : StreamBuilder(
+            stream: c.ticks(const Duration(seconds: 1)),
+            initialData: c.repository.now(),
+            builder: (context, now) =>
+                _Elapsed(now.data!.difference(timer.start), isRunning: true),
+          );
+    final change = StyledButton.secondary(
+      icon: const Icon(LucideIcons.arrowLeftRight),
+      onPressed: choices.isEmpty
+          ? null
+          : () => _choose(context, isRunning: isRunning),
+      child: Text(words.switchTask),
+    );
+
+    return StyledCard(
+      style: const Style(padding: EdgeInsets.all(16)),
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            _lettersIn(context, constraints) >= 640
+            ? Row(
+                spacing: 16,
+                children: [
+                  button,
+                  Expanded(child: about),
+                  clock,
+                  change,
+                ],
+              )
+            : _Stack(spacing: 14, [
+                Row(
+                  spacing: 14,
+                  children: [
+                    button,
+                    Expanded(child: about),
+                  ],
+                ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 14,
+                  runSpacing: 10,
+                  children: [clock, change],
+                ),
+              ]),
       ),
     );
   }
 
-  Widget _planRow(BuildContext context, Task task, Widget grip) {
-    final isRunning = model.data.timer?.taskId == task.id;
+  static void _choose(BuildContext context, {required bool isRunning}) {
+    final host = context.host, c = context.crew.c, words = c.words;
+    showStyledCommandPalette(
+      context: context,
+      semanticLabel: words.switchTask,
+      hintText: words.search,
+      emptyText: words.noMatches,
+      commands: [
+        for (final task in host.timer.choices)
+          StyledCommand(
+            label: words.text(task.title),
+            group: c.projectName(task.project),
+            onPressed: () => isRunning ? c.track(task.id) : host.queue(task.id),
+          ),
+      ],
+    );
+  }
+}
+
+/// How long the timer has run.
+class _Elapsed extends StatelessWidget {
+  const _Elapsed(this.time, {required this.isRunning});
+
+  final Duration time;
+  final bool isRunning;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words, reading = words.elapsed(time);
+    final style = context.kit.text(context);
+    return Semantics(
+      identifier: 'stint-elapsed',
+      label: words.elapsedLabel(reading),
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: StyledContainer(
+          startsHidden: false,
+          style: Style(
+            textStyle: style.title
+                .merge(_digits)
+                .copyWith(
+                  fontSize: 30,
+                  height: 1.15,
+                  color: isRunning ? null : style.faint,
+                ),
+          ),
+          child: Text(reading, textDirection: TextDirection.ltr),
+        ),
+      ),
+    );
+  }
+}
+
+/// Starts and stops the timer. While that runs, the button has another shape,
+/// which goes tick, tock.
+class _TimerButton extends StatelessWidget {
+  const _TimerButton({required this.isRunning, required this.onPressed});
+
+  final bool isRunning;
+  final VoidCallback? onPressed;
+
+  static const _size = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.crew.c, words = c.words;
+    final label = isRunning ? words.stopTimer : words.startTimer;
+    final (color, ink) = context.accent;
+    return StyledTooltip(
+      message: label,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          StreamBuilder(
+            stream: isRunning ? c.ticks(const Duration(seconds: 1)) : null,
+            initialData: c.repository.now(),
+            builder: (context, now) => _Ticking(
+              size: _size,
+              isRunning: isRunning,
+              isTock: isRunning && now.data!.second.isOdd,
+              opacity: onPressed == null ? 0.4 : 1,
+            ),
+          ),
+          StyledButton.plain(
+            semanticLabel: label,
+            onPressed: onPressed,
+            style: Style(
+              width: _size,
+              height: _size,
+              minWidth: 0,
+              padding: EdgeInsets.zero,
+              color: ink.withValues(alpha: 0),
+              side: BorderSide.none,
+              shape: const CircleBorder(),
+              shadows: const [],
+              hovered: Style(color: ink.withValues(alpha: 0.14)),
+              pressed: Style(color: ink.withValues(alpha: 0.22)),
+            ),
+            child: _StartStop(isRunning: isRunning, color: ink, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The shape behind the button of the timer.
+class _Ticking extends StatelessWidget {
+  const _Ticking({
+    required this.size,
+    required this.isRunning,
+    required this.isTock,
+    required this.opacity,
+  });
+
+  final double size;
+  final bool isRunning;
+
+  /// Whether it has turned to the other side.
+  final bool isTock;
+
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: StyledContainer(
+      startsHidden: false,
+      style: context.buttonLook.merge(
+        Style(
+          width: size,
+          height: size,
+          margin: EdgeInsets.zero,
+          padding: EdgeInsets.zero,
+          shape: isRunning ? context.livelyOf(size) : context.tileOf(size),
+          // Then there is a petal where there was a gap.
+          turns: isTock ? 1 / 16 : 0,
+          opacity: opacity,
+          motion: const StyleMotion.spring(
+            duration: Duration(milliseconds: 380),
+            bounce: 0.3,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A triangle that turns into a square.
+class _StartStop extends StatelessWidget {
+  const _StartStop({
+    required this.isRunning,
+    required this.color,
+    required this.size,
+  });
+
+  final bool isRunning;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => StyledContainer(
+    startsHidden: false,
+    style: Style(
+      width: size,
+      height: size,
+      // The middle of a triangle is before that of its box.
+      offset: Offset(isRunning ? 0 : size * 0.1, 0),
+      scale: isRunning ? 0.9 : 1.05,
+      color: color,
+      shape: isRunning
+          ? const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(2)),
+            )
+          : const TriangleShapeBorder(
+              point1: Alignment.topLeft,
+              point2: Alignment.centerRight,
+              point3: Alignment.bottomLeft,
+            ),
+    ),
+  );
+}
+
+/// The tasks of today in an order of one's own.
+class _Plan extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.crew.c, words = c.words, tasks = c.todayTasks;
+    final done = tasks.where((task) => task.done).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StyledSectionHeader(
+          title: words.todaysPlan,
+          trailing: tasks.isEmpty
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      words.progress(done, tasks.length),
+                      style: context.kit.text(context).quiet,
+                    ),
+                    ExcludeSemantics(
+                      child: StyledProgressRing(
+                        value: done / tasks.length,
+                        style: const Style(width: 18, height: 18),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        if (tasks.isEmpty)
+          StyledCard(child: Text(words.noTasksToday))
+        else
+          // The keyboard goes through all of them before it goes on below.
+          FocusTraversalGroup(
+            child: StyledCard(
+              style: const Style(padding: EdgeInsets.symmetric(vertical: 6)),
+              child: StyledReorderableList<Task>(
+                items: tasks,
+                labelOf: (task) => words.text(task.title),
+                onReorder: c.movePlan,
+                itemBuilder: _row,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static Widget _row(BuildContext context, Task task, Widget grip) {
+    final c = context.crew.c, words = c.words;
     // The whole row is the checkbox.
     return StyledListTile(
       key: ValueKey('plan-${task.id}'),
       leading: StyledCheckbox(
         key: ValueKey('today-plan-lead-${task.id}'),
         value: task.done,
-        onChanged: (isDone) => model.changeTasks([task.id], done: isDone),
+        onChanged: (isDone) => c.changeTasks([task.id], done: isDone),
       ),
-      title: Text(
-        words.text(task.title),
-        style: task.done
-            ? TextStyle(
-                color: _faintIn(context),
-                decoration: TextDecoration.lineThrough,
-              )
-            : null,
+      title: StyledContainer(
+        startsHidden: false,
+        style: Style(
+          textStyle: task.done
+              ? TextStyle(
+                  color: context.kit.text(context).faint,
+                  decoration: TextDecoration.lineThrough,
+                )
+              : null,
+        ),
+        child: Text(words.text(task.title)),
       ),
       subtitle: Text(
-        words.metaLine([
-          model.projectName(task.project),
-          if (isRunning) words.runningTimer,
-        ]),
+        [
+          c.projectName(task.project),
+          if (c.data.timer?.taskId == task.id) words.runningTimer,
+        ].join(words.dot),
       ),
       trailing: grip,
-    );
-  }
-
-  Widget _blocks() {
-    final blocks = model.todayBlocks;
-    return _Section(
-      title: words.timeBlocks,
-      isInCard: blocks.isEmpty,
-      child: blocks.isEmpty
-          ? Text(words.noBlocks)
-          : StyledListSection(
-              children: [
-                for (final (index, block) in blocks.indexed)
-                  StyledListTile(
-                    leading: Icon(
-                      LucideIcons.clock3,
-                      size: 18,
-                      key: ValueKey('today-blocks-lead-$index'),
-                    ),
-                    title: Text(words.text(block.note)),
-                    subtitle: Text(
-                      words.metaLine([
-                        words.timeRange(block),
-                        model.projectName(block.project),
-                      ]),
-                    ),
-                  ),
-              ],
-            ),
-    );
-  }
-
-  Widget _later() {
-    final tasks = model.laterThisWeek;
-    return _Section(
-      title: words.laterThisWeek,
-      action: StyledButton.plain(
-        onPressed: () => go(Place.tasks),
-        child: Text(words.viewTasks),
-      ),
-      isInCard: tasks.isEmpty,
-      child: tasks.isEmpty
-          ? Text(words.allClear)
-          : StyledListSection(
-              children: [
-                for (final task in tasks)
-                  StyledListTile(
-                    leading: Icon(
-                      LucideIcons.calendarDays,
-                      size: 18,
-                      key: ValueKey('today-later-lead-${task.id}'),
-                    ),
-                    title: Text(words.text(task.title)),
-                    subtitle: Text(
-                      words.metaLine([
-                        model.projectName(task.project),
-                        words.weekday(task.due),
-                      ]),
-                    ),
-                    onPressed: () => open(task),
-                  ),
-              ],
-            ),
-    );
-  }
-
-  Widget _people() => _Section(
-    title: words.teamActivity,
-    isInCard: false,
-    child: StyledListSection(
-      children: [
-        for (final person in team)
-          StyledListTile(
-            leading: ExcludeSemantics(
-              child: StyledAvatar(
-                key: ValueKey('today-team-lead-${person.id}'),
-                name: words.text(person.name),
-                size: 34,
-              ),
-            ),
-            title: Text(words.text(person.name)),
-            subtitle: Text(switch (model.currentTask(person.id)) {
-              final task? => words.text(task.title),
-              null => words.notTracking,
-            }),
-          ),
-      ],
-    ),
-  );
-
-  /// What the team has just done. Only the times change from minute to minute.
-  Widget _feed() => _Section(
-    title: words.recentActivity,
-    child: StreamBuilder(
-      stream: model.ticks(const Duration(minutes: 1)),
-      initialData: model.repository.now(),
-      builder: (context, now) => model.data.activity.isEmpty
-          ? Text(words.noActivity)
-          : StyledTimeline(
-              key: const ValueKey('today-feed'),
-              entries: [
-                for (final event in model.data.activity)
-                  StyledTimelineEntry(
-                    title: Text(
-                      words.eventAction(event, model.personName(event.person)),
-                    ),
-                    child: Text(words.text(event.subject)),
-                    timeText: words.timeAgo(event.at, now.data!),
-                  ),
-              ],
-            ),
-    ),
-  );
-}
-
-/// How wide both columns are: the timer above them has the same.
-const _columns = (6, 5);
-
-/// The task that somebody works on now, and for how long.
-class _TimerCard extends StatelessWidget {
-  const _TimerCard({required this.model, required this.isWide});
-
-  final StintController model;
-
-  /// Whether the page has two columns. The time starts where the second does.
-  final bool isWide;
-
-  StintWords get _words => model.words;
-
-  Task? get _task =>
-      model.data.timer == null ? null : model.currentTask('maya');
-
-  List<Task> get _others => [
-    for (final task in model.openTasks)
-      if (task.id != model.data.timer?.taskId) task,
-  ];
-
-  void _choose(BuildContext context) => showStyledCommandPalette(
-    context: context,
-    semanticLabel: _task == null ? _words.startTimer : _words.switchTask,
-    hintText: _words.search,
-    emptyText: _words.noMatches,
-    commands: [
-      for (final task in _others)
-        StyledCommand(
-          label: _words.text(task.title),
-          detail: model.projectName(task.project),
-          onPressed: () => model.track(task.id),
-        ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return StyledCard(
-      key: const ValueKey('today-timer-card'),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final room = _roomIn(context, box);
-          final time = _clock(isSmall: room >= 560 && room < 940);
-          if (isWide && room >= 860) {
-            return _Halves(
-              isWide: true,
-              flex: _columns,
-              alignment: CrossAxisAlignment.center,
-              first: _title(context),
-              second: _besideTitle(context, time, isAtEnd: false),
-            );
-          }
-          if (room >= 560) {
-            return Row(
-              spacing: 20,
-              children: [
-                Expanded(child: _title(context)),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.7),
-                  child: _besideTitle(context, time, isAtEnd: true),
-                ),
-              ],
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 14,
-            children: [_title(context), time, _buttons(context)],
-          );
-        },
-      ),
-    );
-  }
-
-  /// The [time] and the buttons in one line. In Spanish, the buttons are below
-  /// the time, because their words are long.
-  ///
-  /// This doesn't look at how wide the buttons are. Otherwise, they would jump
-  /// into another line while somebody goes to a look with wider ones. If those
-  /// need a bit more space, the digits get a bit smaller.
-  Widget _besideTitle(
-    BuildContext context,
-    Widget time, {
-    required bool isAtEnd,
-  }) {
-    final isBelow = _words.switchTask.length > 12;
-    return Flex(
-      direction: isBelow ? Axis.vertical : Axis.horizontal,
-      mainAxisSize: isBelow || isAtEnd ? MainAxisSize.min : MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: !isBelow
-          ? CrossAxisAlignment.center
-          : isAtEnd
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
-      spacing: isBelow ? 8 : 14,
-      children: [
-        Flexible(child: time),
-        _buttons(context),
-      ],
-    );
-  }
-
-  Widget _title(BuildContext context) {
-    final task = _task;
-    final isRunning = task != null;
-    return Column(
-      key: const ValueKey('today-timer-title'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        StyledTag(
-          label: isRunning ? _words.runningTimer : _words.stoppedTimer,
-          icon: Icon(isRunning ? LucideIcons.timer : LucideIcons.timerOff),
-          tone: isRunning ? StyledTone.success : StyledTone.neutral,
-        ),
-        const SizedBox(height: 2),
-        _Title(
-          isRunning ? _words.text(task.title) : _words.chooseTask,
-          size: 20,
-        ),
-        if (isRunning) ...[
-          _Note(model.projectName(task.project)),
-          StreamBuilder(
-            stream: model.ticks(const Duration(minutes: 1)),
-            initialData: model.repository.now(),
-            builder: (context, now) => switch (model.estimateAt(now.data!)) {
-              final time? => Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: _Stack(
-                  spacing: 6,
-                  children: [
-                    StyledProgressBar(
-                      value: time.spent / time.estimate,
-                      semanticLabel: _words.againstEstimate,
-                    ),
-                    _Note(
-                      _words.spentOfEstimate(time.spent, time.estimate),
-                      size: 12,
-                    ),
-                  ],
-                ),
-              ),
-              null => const SizedBox.shrink(),
-            },
-          ),
-        ] else if (_others.isEmpty)
-          Text(_words.noTimerTasks),
-      ],
-    );
-  }
-
-  /// The time that the timer shows. Between a title and two buttons, there is
-  /// only space for small digits.
-  Widget _clock({required bool isSmall}) => switch (model.data.timer) {
-    null => Builder(builder: (context) => _time(context, null, isSmall)),
-    _ => StreamBuilder(
-      stream: model.ticks(const Duration(seconds: 1)),
-      initialData: model.repository.now(),
-      builder: (context, now) => _time(context, now.data, isSmall),
-    ),
-  };
-
-  Widget _time(BuildContext context, DateTime? now, bool isSmall) {
-    final timer = model.data.timer;
-    final reading = _words.elapsed(
-      now == null || timer == null
-          ? Duration.zero
-          : now.difference(timer.start),
-    );
-    final digits = Column(
-      key: const ValueKey('today-timer-digits'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          identifier: 'stint-elapsed',
-          label: _words.elapsedLabel(reading),
-          excludeSemantics: true,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              reading,
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontSize: isSmall ? 30 : 38,
-                height: 1.15,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: timer == null ? _faintIn(context) : null,
-              ),
-            ),
-          ),
-        ),
-        if (timer != null) _Note(_words.since(timer.start), size: 12),
-      ],
-    );
-    // There is more space above the digits than below the note, so without this
-    // they would look too low beside the buttons.
-    return Padding(
-      padding: EdgeInsets.only(bottom: isSmall ? 4.5 : 6),
-      child: digits,
-    );
-  }
-
-  Widget _buttons(BuildContext context) {
-    final onChoose = _others.isEmpty ? null : () => _choose(context);
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        StyledButton(
-          key: const ValueKey('today-action-first'),
-          icon: Icon(_task == null ? LucideIcons.play : LucideIcons.square),
-          onPressed: _task == null ? onChoose : model.stopTimer,
-          child: Text(_task == null ? _words.startTimer : _words.stopTimer),
-        ),
-        if (_task != null)
-          StyledButton.secondary(
-            key: const ValueKey('today-action-last'),
-            icon: const Icon(LucideIcons.arrowLeftRight),
-            onPressed: onChoose,
-            child: Text(_words.switchTask),
-          ),
-      ],
     );
   }
 }

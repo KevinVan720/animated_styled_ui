@@ -1,11 +1,14 @@
 import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/bar_strip.dart';
+import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/own_places.dart';
 import 'package:animated_styled_ui/src/page_foot.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/part_key.dart';
+import 'package:animated_styled_ui/src/with_mark.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
@@ -55,6 +58,7 @@ class BarLooks {
     required this.bar,
     this.safeArea = BarSafeArea.none,
     this.isBelowIcon = false,
+    this.hasBadgeAtEnd = false,
     required this.plainTab,
     required this.tabPart,
     required this.tabStyle,
@@ -74,6 +78,10 @@ class BarLooks {
 
   /// Whether the label of a tab is below its icon, and not beside it.
   final bool isBelowIcon;
+
+  /// Whether the badge of a tab is at the end of it, and not right after the
+  /// label. If that is below the icon, the badge is always on the icon.
+  final bool hasBadgeAtEnd;
 
   /// What a tab looks like on what is behind it.
   final Style Function(BaseLook base) plainTab;
@@ -381,29 +389,76 @@ class BarTab extends StatelessWidget {
   Widget build(BuildContext context) {
     if (states.contains(WidgetState.selected)) BarStrip.tell(context, states);
     final isBelowIcon = looks.isBelowIcon;
+    final look = looks.tabIn(context, states);
+    final icon = switch (tab.selectedIcon) {
+      final icon? when states.contains(WidgetState.selected) => icon,
+      _ => tab.icon,
+    };
+
+    /// What is there without the [badge], or with one on the icon.
+    Widget label({Widget? badge}) => Flex(
+      direction: isBelowIcon ? Axis.vertical : Axis.horizontal,
+      mainAxisSize: MainAxisSize.min,
+      spacing: isBelowIcon ? 2 : 8,
+      children: [
+        if (icon != null)
+          isBelowIcon
+              ? WithMark(
+                  corner: AlignmentDirectional.topEnd,
+                  motion: looks.base.motion,
+                  mark: badge,
+                  child: icon,
+                )
+              : icon,
+        Flexible(
+          child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    );
+
     final content =
         tab.child ??
-        Flex(
-          direction: isBelowIcon ? Axis.vertical : Axis.horizontal,
-          mainAxisSize: MainAxisSize.min,
-          spacing: isBelowIcon ? 2 : 8,
-          children: [
-            ?switch (tab.selectedIcon) {
-              final icon? when states.contains(WidgetState.selected) => icon,
-              _ => tab.icon,
-            },
-            Flexible(
-              child: Text(
-                tab.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+        ComeAndGo(
+          direction: Axis.horizontal,
+          makesSpace: !isBelowIcon,
+          motion: looks.base.motion,
+          builder: (context, badge) => switch (badge.firstOrNull) {
+            final badge when isBelowIcon => label(
+              badge: badge == null ? null : OnIcon(child: badge),
             ),
-            ?tab.badge,
+            null => label(),
+            final badge when looks.hasBadgeAtEnd => Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment:
+                        look.childAlignment ?? AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: label(),
+                  ),
+                ),
+                badge,
+              ],
+            ),
+            final badge => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: label()),
+                badge,
+              ],
+            ),
+          },
+          children: [
+            if (tab.badge case final badge?)
+              Padding(
+                key: const PartKey('badge'),
+                padding: EdgeInsetsDirectional.only(start: isBelowIcon ? 0 : 8),
+                child: badge,
+              ),
           ],
         );
     return Part(
-      look: looks.tabIn(context, states),
+      look: look,
       states: states,
       child: Hug(
         child: isBelowIcon

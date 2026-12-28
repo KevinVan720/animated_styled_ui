@@ -5,7 +5,7 @@ lists, tables, dialogs, charts and everything else that an app needs. All of it 
 once, and only waits for your styles. One color is enough, and whatever you change, it
 moves there smoothly.
 
-<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/demo.webp" width="840" alt="Stint, a planner for a team, on a computer and on a phone. Every few seconds, everything on both turns into another look: from plain black and white to pink, violet gradients, thick black lines, lines drawn by hand, and green paper.">
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/demo.webp" width="840" alt="Stint, a planner for a team and its agents: the first page on a computer, and a chat on a phone. Every few seconds, everything on both turns into another look: violet gradients, thick black lines, pink petals, lines drawn by hand, and green cut corners.">
 
 [Example app](https://github.com/KevinVan720/animated_styled_ui/tree/main/example) ·
 [Stint, a whole app](https://github.com/KevinVan720/animated_styled_ui/tree/main/stint) ·
@@ -316,6 +316,10 @@ StyledAppShell.branches(
 
 Each part keeps its pages, and what somebody has done there. If a router does that for
 you, use `StyledAppShell` with a `body`.
+
+A destination can have a `badge` with what is new there. The `action` is a button for
+what people do most, and a `StyledShellAction.menu` turns into a menu with several of
+those.
 
 `Navigator.push` with a `StyledPageRoute` opens a page over the others. For a router,
 there is `StyledPage`.

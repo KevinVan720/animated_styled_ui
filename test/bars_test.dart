@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
 
 import 'support/app.dart';
+import 'support/film.dart';
 
 void main() {
   /// Where the box that shows the choice is.
@@ -561,6 +562,43 @@ void main() {
       ];
       expect(names, ['Details', 'Comments, 2 unread']);
       semantics.dispose();
+    });
+
+    testWidgets('get and lose that smoothly', (tester) async {
+      Widget view(Widget? badge) => filmed(
+        app(
+          fontFamily: 'Roboto',
+          StyledTabBar(
+            selectedIndex: 0,
+            onChanged: (_) {},
+            tabs: [
+              const StyledTab(label: 'Details'),
+              StyledTab(label: 'Comments', badge: badge),
+            ],
+          ),
+        ),
+      );
+      tester.resize(const Size(420, 200));
+      await tester.pumpWidget(view(null));
+      final label = find.text('Comments');
+      final alone = tester.getRect(label);
+      for (final badge in [const StyledBadge(count: 2), null]) {
+        final left = [tester.getRect(label).left];
+        final change = await film(
+          tester,
+          () => tester.pumpWidget(view(badge)),
+          onFrame: (_) => left.add(tester.getRect(label).left),
+        );
+        expectSmooth(change, '$badge');
+        final way = (left.last - left.first).abs();
+        expect(way, greaterThan(10));
+        for (var i = 1; i < left.length; i++) {
+          expect((left[i] - left[i - 1]).abs(), lessThan(way * 0.3));
+        }
+        await tester.pumpAndSettle();
+      }
+      expect(tester.getRect(label), alone);
+      expect(find.byType(StyledBadge), findsNothing);
     });
 
     testWidgets('can get other tabs', (tester) async {

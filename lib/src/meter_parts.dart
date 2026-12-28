@@ -124,9 +124,12 @@ class MeterParts extends StatelessWidget {
       motion: track.motion,
     );
     // If their names aren't there, the first line is about the one that
-    // somebody points at. So it always needs its space.
+    // somebody points at. So it always needs its space, unless the app says all
+    // of that somewhere else.
     final picked = meter.legend ? null : activePart;
-    final name = picked?.label ?? meter.labelText ?? (meter.legend ? null : '');
+    final hasLine =
+        meter.labelText != null || !meter.legend && meter.valueText != '';
+    final name = hasLine ? picked?.label ?? meter.labelText ?? '' : null;
     final sum = parts.fold(0.0, (sum, part) => sum + part.value);
     return Place(
       look: track,

@@ -61,6 +61,7 @@ BarLooks navigationLooks(
         ? BarSafeArea.inside
         : BarSafeArea.outside,
     isBelowIcon: !isDrawer,
+    hasBadgeAtEnd: isDrawer,
     plainTab: (base) => plainTab(base).merge(
       Style(
         minHeight: max(isDrawer ? 40 : 52, base.target),

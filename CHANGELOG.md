@@ -1,3 +1,16 @@
+## [1.2.0] - 12/28/2026
+
+- **What is new, and what can be new:** each destination of an app can have a `badge`. It
+  is on the icon in a bar or a rail, at the end of the row in a drawer, and moves there
+  if the window gets wider. With `StyledShellAction.menu`, the button of a
+  `StyledAppShell` turns into a menu with several things to do.
+- Toggles of a `StyledToggleGroup` that don't fit beside each other are in the next line.
+- A `StyledMeter` with an empty `valueText` and neither a `labelText` nor a `legend` is
+  only a bar, for an app that has its own words around it.
+- **Fixed:** an app stopped with "Multiple widgets used the same GlobalKey" if something
+  with such a key moved out of a bar, a toolbar or a list, and was somewhere else in the
+  same frame.
+
 ## [1.1.0] - 12/28/2026
 
 - **Four new components**, so there are 113 now:

@@ -15,14 +15,14 @@ dependencies:
   animated_styled_ui_example:
     path: ../example
   lucide_icons_flutter: ">=3.1.25 <5.0.0"
-  # For a list with something open beside it.
-  ui_core: ^3.14.0
+  # The model of the boards, files and mentions that stint_core has.
+  ui_core: ^3.18.0
   # The team, its tasks and all words. Every Stint app has the same.
   stint_core:
     git:
       url: https://github.com/wenkaifan0720/flutter_design_systems.git
       path: site/study/stint_core
-      ref: cf6dc9ee89a721891efb3b533d1fccaf907faa42
+      ref: a957a4e4976fb59ed1c742cd6dea27138ab04a5f
 
 dev_dependencies:
   flutter_test:

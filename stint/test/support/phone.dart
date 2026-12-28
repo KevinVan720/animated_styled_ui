@@ -1,0 +1,336 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stint_core/stint_core.dart';
+
+import 'ready.dart';
+import 'screen.dart' show letWork, settle;
+
+/// Holds an edition's Stint against an iPhone: 402 by 874, 62 of it under the
+/// status bar and 34 under the home bar, with a keyboard of 328.
+///
+/// Nothing stands under the two bars, a page keeps the status bar's room once,
+/// what is typed in stands over the keyboard, a sheet keeps clear of the status bar with the keyboard up, and a
+/// swipe from the edge goes back from a task and a project.
+///
+/// [pages] are the pages looked at for the first of these, and [talk] the one
+/// with the field an agent is asked in. With [keepsChanges] a task keeps what is
+/// changed by itself, and only a new one asks before it is left.
+void checkPhone({
+  required Widget Function(StintLaunch launch, StintRepository repository) app,
+  Future<void> Function()? loadFonts,
+  String talk = 'assistant',
+  bool keepsChanges = false,
+
+  /// How a finger leaves a new task that isn't a page: by default a swipe from
+  /// the edge.
+  Future<void> Function(WidgetTester tester)? leaveNew,
+  List<String> pages = const [
+    'today',
+    'tasks',
+    'detail',
+    'comments',
+    'projects',
+    'project',
+    'time',
+    'report',
+    'assistant',
+    'settings',
+  ],
+}) {
+  const w = StintWords();
+  const window = Size(402, 874);
+  const top = 62.0, home = 34.0, keyboard = 328.0;
+  const phone = TargetPlatformVariant({TargetPlatform.iOS});
+
+  late StintRepository repository;
+
+  Future<void> open(
+    WidgetTester tester,
+    String page, {
+    double status = top,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = window
+      ..padding = FakeViewPadding(top: status, bottom: home)
+      ..viewPadding = FakeViewPadding(top: status, bottom: home);
+    addTearDown(tester.view.reset);
+    await makeReady(tester, loadFonts);
+    final launch = StintLaunch.fromUri(
+      Uri.parse('https://stint.example/?page=$page'),
+    );
+    final settings = StintSettings(launch);
+    addTearDown(settings.dispose);
+    await tester.pumpWidget(const SizedBox());
+    repository = StintRepository(clock: () => studyMorning);
+    await tester.pumpWidget(app(launch.sharing(settings), repository));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> raise(WidgetTester tester) async {
+    for (final height in [80.0, 240.0, keyboard]) {
+      tester.view
+        ..viewInsets = FakeViewPadding(bottom: height)
+        ..padding = const FakeViewPadding(top: top);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  // The words drawn on the screen, each where it stands.
+  Iterable<(String, Rect)> drawn(WidgetTester tester) sync* {
+    for (final element in find.byType(RichText).evaluate()) {
+      final box = element.renderObject! as RenderBox;
+      final words = (element.widget as RichText).text.toPlainText().trim();
+      if (words.isEmpty || !box.hasSize || box.size.isEmpty) continue;
+      final hit = find.byElementPredicate((e) => e == element).hitTestable();
+      if (hit.evaluate().isEmpty) continue;
+      yield (words, box.localToGlobal(Offset.zero) & box.size);
+    }
+  }
+
+  // The words of a control, however the edition writes them.
+  FinderBase<SemanticsNode> control(Pattern label) =>
+      find.semantics.byPredicate((node) {
+        if (node.isMergedIntoParent) return false;
+        final data = node.getSemanticsData();
+        final said = (data.label.isEmpty ? data.tooltip : data.label).trim();
+        return data.hasAction(SemanticsAction.tap) && said.startsWith(label);
+      }, describeMatch: (_) => 'control "$label"');
+
+  // Begins a [thing] from its page's head, or, where the button for that stands
+  // beside the bar, from there by its [short] name.
+  Future<void> begin(WidgetTester tester, String thing, String short) async {
+    final there = control(thing).evaluate().isNotEmpty;
+    for (final label in there ? [thing] : [w.startNew, short]) {
+      tester.semantics.tap(control(label).first);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Finder typed(String text) => find.byWidgetPredicate(
+    (widget) => widget is EditableText && widget.controller.text == text,
+    description: 'a field with "$text"',
+  );
+
+  for (final page in pages) {
+    testWidgets('nothing of $page stands under a phone\'s bars', (
+      tester,
+    ) async {
+      await open(tester, page);
+      final places = {for (final p in Place.bar) w.place(p).toLowerCase()};
+      for (final (words, place) in drawn(tester)) {
+        expect(
+          place.top,
+          greaterThanOrEqualTo(top - 4),
+          reason: '"$words" stands under the status bar.',
+        );
+        if (places.contains(words.toLowerCase()) && place.top > 700) {
+          expect(
+            place.bottom,
+            lessThanOrEqualTo(window.height - home + 2),
+            reason: 'The tab "$words" stands under the home bar.',
+          );
+        }
+      }
+    }, variant: phone);
+  }
+
+  testWidgets("a page keeps the status bar's room once", (tester) async {
+    for (final page in pages) {
+      Future<double> first(double status) async {
+        await open(tester, page, status: status);
+        return drawn(tester).map((words) => words.$2.top).reduce(math.min);
+      }
+
+      expect(
+        await first(top) - await first(0),
+        lessThanOrEqualTo(top + 2),
+        reason: 'The first words of $page stand too low.',
+      );
+    }
+  }, variant: phone);
+
+  for (final page in ['comments', talk]) {
+    testWidgets('the field of $page stands over a phone\'s keyboard', (
+      tester,
+    ) async {
+      await open(tester, page);
+      final field = find.byType(EditableText).last;
+      await tester.enterText(field, 'On the map now.');
+      await tester.pumpAndSettle();
+      final focus = FocusManager.instance.primaryFocus;
+      await raise(tester);
+      final line = tester.getRect(find.byType(EditableText).last);
+      const edge = 874 - keyboard;
+      expect(line.bottom, lessThanOrEqualTo(edge));
+      // A row of buttons under the field at the most, and no gap of a bar's
+      // height.
+      expect(line.bottom, greaterThan(edge - 110));
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      expect(typed('On the map now.'), findsOneWidget);
+    }, variant: phone);
+  }
+
+  testWidgets('Add entry keeps clear of the status bar over a keyboard', (
+    tester,
+  ) async {
+    await open(tester, 'time');
+    await begin(tester, w.addEntry, w.anEntry);
+    await tester.pumpAndSettle();
+    final field = find.byType(EditableText).last;
+    await tester.ensureVisible(field);
+    await tester.showKeyboard(field);
+    await raise(tester);
+    for (final (words, place) in drawn(tester)) {
+      expect(
+        place.top,
+        greaterThanOrEqualTo(top - 4),
+        reason: '"$words" stands under the status bar.',
+      );
+    }
+    expect(
+      tester.getRect(find.byType(EditableText).last).bottom,
+      lessThanOrEqualTo(874 - keyboard),
+    );
+  }, variant: phone);
+
+  testWidgets("a talk's suggestions answer up to the screen's edges", (
+    tester,
+  ) async {
+    Future<(ScrollPosition, List<(String, Rect)>)> offers() async {
+      await open(tester, talk);
+      final field = tester.getTopLeft(find.byType(EditableText).last);
+      // The row that goes on past the screen, right over the field.
+      final row = tester
+          .stateList<ScrollableState>(find.byType(Scrollable))
+          .lastWhere((row) {
+            final box = row.context.findRenderObject()! as RenderBox;
+            return row.position.axis == Axis.horizontal &&
+                row.position.maxScrollExtent > 0 &&
+                box.localToGlobal(Offset.zero).dy < field.dy;
+          });
+      final words = find.descendant(
+        of: find.byElementPredicate((e) => e == row.context),
+        matching: find.byType(RichText),
+      );
+      return (
+        row.position,
+        [
+          for (final element in words.evaluate())
+            if ((element.widget as RichText).text.toPlainText().contains(' '))
+              (
+                (element.widget as RichText).text.toPlainText(),
+                tester.getRect(find.byElementPredicate((e) => e == element)),
+              ),
+        ],
+      );
+    }
+
+    // Pulled from either edge, the row comes along.
+    var (position, shown) = await offers();
+    await tester.dragFrom(
+      Offset(window.width - 2, shown.first.$2.center.dy),
+      const Offset(-60, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+
+    // What stands at an edge is pressed there.
+    for (final at in [2.0, window.width - 2]) {
+      (position, shown) = await offers();
+      double pulled(Rect words) => (words.center.dx - at).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      final (name, place) = shown.firstWhere(
+        (offer) => (offer.$2.center.dx - pulled(offer.$2) - at).abs() < 60,
+      );
+      position.jumpTo(pulled(place));
+      await tester.pumpAndSettle();
+      await tester.tapAt(Offset(at, place.center.dy));
+      await settle(tester);
+      expect(
+        drawn(tester).where(
+          (words) =>
+              // Some looks set a button in capitals.
+              words.$1.toLowerCase().contains(name.toLowerCase()) &&
+              words.$2.bottom < place.top - 20,
+        ),
+        isNotEmpty,
+        reason: 'Pressed at $at, "$name" is asked.',
+      );
+      await letWork(tester);
+    }
+  }, variant: phone);
+
+  // A finger from the screen's start edge most of the way over.
+  Future<void> swipe(WidgetTester tester) async {
+    await tester.flingFrom(const Offset(4, 420), const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+  }
+
+  // Without the counts of what is new: a page that was opened has been read.
+  final letter = RegExp(r'\p{L}', unicode: true);
+  Set<String> words(WidgetTester tester) => {
+    for (final (words, _) in drawn(tester))
+      if (words.contains(letter)) words,
+  };
+
+  for (final (page, under) in [
+    ('detail', 'tasks'),
+    ('project', 'projects'),
+    ('settings', 'today'),
+  ]) {
+    testWidgets('a swipe goes back from $page to $under', (tester) async {
+      await open(tester, under);
+      final list = words(tester);
+      await open(tester, page);
+      expect(words(tester), isNot(list));
+      await swipe(tester);
+      expect(words(tester), list);
+    }, variant: phone);
+  }
+
+  if (keepsChanges) {
+    testWidgets('a swipe keeps what was changed on a task', (tester) async {
+      await open(tester, 'detail');
+      final before = [
+        for (final t in repository.snapshot.tasks) w.text(t.title),
+      ];
+      await tester.enterText(typed('Proof the studio map'), 'Proof the map');
+      // At once, before the task has kept it by itself.
+      await tester.pump();
+      await swipe(tester);
+      expect(typed('Proof the map'), findsNothing);
+      expect(repository.snapshot.tasks.map((task) => w.text(task.title)), [
+        for (final title in before)
+          title == 'Proof the studio map' ? 'Proof the map' : title,
+      ]);
+    }, variant: phone);
+  }
+
+  testWidgets('a swipe asks first where changes would be lost', (tester) async {
+    if (keepsChanges) {
+      await open(tester, 'tasks');
+      await begin(tester, w.newTask, w.aTask);
+      await tester.pumpAndSettle();
+      // The first a finger reaches: a form on a sheet has others behind it.
+      final title = find.byType(EditableText).hitTestable().first;
+      await tester.enterText(title, 'Proof the map');
+    } else {
+      await open(tester, 'detail');
+      await tester.enterText(typed('Proof the studio map'), 'Proof the map');
+    }
+    await tester.pumpAndSettle();
+    await (leaveNew ?? swipe)(tester);
+    expect(typed('Proof the map'), findsOneWidget);
+    expect(
+      words(tester).map((word) => word.toLowerCase()),
+      contains(contains(w.discard.toLowerCase())),
+    );
+  }, variant: phone);
+}

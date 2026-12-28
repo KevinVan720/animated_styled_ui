@@ -610,6 +610,35 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('can give one to another group', (tester) async {
+      final keys = {for (final name in names) name: GlobalKey()};
+      Widget group(List<String> names) => StyledChipGroup(
+        children: [
+          for (final name in names) StyledChip(key: keys[name], label: name),
+        ],
+      );
+      Widget view(int count) => app(
+        SizedBox(
+          width: 260,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 40,
+            children: [
+              group([...names.take(count)]),
+              group([...names.skip(count)]),
+            ],
+          ),
+        ),
+      );
+      for (final count in [3, 2, 4, 0, 6]) {
+        await tester.pumpWidget(view(count));
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(find.byType(StyledChip), findsNWidgets(names.length));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(StyledChip), findsNWidgets(names.length));
+    });
+
     testWidgets('takes new ones and another order', (tester) async {
       await tester.pumpWidget(chips(['Sports', 'Music', 'Art']));
       final before = places(tester);

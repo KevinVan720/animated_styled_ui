@@ -11,12 +11,16 @@ import 'package:flutter/widgets.dart';
 /// makes space for itself, and one that is gone closes its gap where it was. So
 /// nothing around them jumps. Space between them has to be a part of them, so
 /// that it comes and goes, too.
+///
+/// If one that is gone could be somewhere else now, there is only its gap, see
+/// [PartKey.isUnique].
 class ComeAndGo extends StatefulWidget {
   /// Creates a column or a row of [children] with different keys.
   const ComeAndGo({
     super.key,
     this.direction = Axis.vertical,
     this.crossAxisAlignment,
+    this.makesSpace = true,
     this.motion,
     this.builder,
     required this.children,
@@ -29,7 +33,11 @@ class ComeAndGo extends StatefulWidget {
   /// them are as wide as the column, or in the middle of the row.
   final CrossAxisAlignment? crossAxisAlignment;
 
-  /// How they make space. Without this, it is the motion of what opens.
+  /// Whether they make space for themselves. What is on top of something else
+  /// doesn't need any, so it only fades.
+  final bool makesSpace;
+
+  /// How they come and go. Without this, it is the motion of what opens.
   final StyleMotion? motion;
 
   /// Puts all of them into their places, also those that are still on their way
@@ -53,12 +61,15 @@ class ComeAndGo extends StatefulWidget {
   static Style styleIn(
     BuildContext context, {
     Axis direction = Axis.vertical,
+    bool makesSpace = true,
     StyleMotion? motion,
   }) => Style(
     motion: motionIn(context, motion ?? BaseLook.of(context).slowMotion),
     hidden: closedLookIn(
       context,
-      direction == Axis.vertical
+      !makesSpace
+          ? const Style(scale: 0.5, opacity: 0)
+          : direction == Axis.vertical
           ? const Style(height: 0, opacity: 0)
           : const Style(width: 0, opacity: 0),
     ),
@@ -119,6 +130,7 @@ class _ComeAndGoState extends State<ComeAndGo> {
     final style = ComeAndGo.styleIn(
       context,
       direction: direction,
+      makesSpace: widget.makesSpace,
       motion: motion,
     );
     final children = [
@@ -129,7 +141,9 @@ class _ComeAndGoState extends State<ComeAndGo> {
           startsHidden: !_isFirst,
           hidden: _gone.contains(child.key),
           onEnd: () => _remove(child.key!),
-          child: child,
+          child: _gone.contains(child.key) && PartKey.isUnique(child.key)
+              ? const SizedBox.shrink()
+              : child,
         ),
     ];
     if (builder != null) return builder(context, children);

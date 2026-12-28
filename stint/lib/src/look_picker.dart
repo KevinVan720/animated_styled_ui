@@ -137,7 +137,7 @@ class _LookButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StyledPopover.plain(
-    semanticLabel: settings.words.look,
+    semanticLabel: context.words.look,
     // Its icon and its words are right below those of the places.
     style: const Style(padding: EdgeInsets.symmetric(horizontal: 12)),
     popoverStyle: const Style(width: 300),
@@ -149,7 +149,7 @@ class _LookButton extends StatelessWidget {
       spacing: 8,
       children: [
         const Icon(LucideIcons.paintbrush, size: 20),
-        Flexible(child: Text(settings.words.lookName(_lookOf(settings)))),
+        Flexible(child: Text(context.words.lookName(context.look))),
       ],
     ),
   );
