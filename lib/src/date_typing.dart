@@ -1,4 +1,4 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:flutter/services.dart';
@@ -196,12 +196,12 @@ int _zeroOf(BuildContext context) =>
 
 /// A date that somebody types part by part, in the field of ui_core.
 ///
-/// This knows what somebody means with a year of two digits. For ui_core, that
-/// is one from about 2000 years ago.
+/// This knows what somebody means with a year of one or two digits, also while
+/// they still write it. The app hears of it as soon as nothing else can follow.
 ///
-/// On a phone, the field keeps the focus if somebody presses a button that saves
-/// everything, so ui_core still waits for the rest of a number. The app hears
-/// then what there is to see.
+/// On a phone, the field keeps the focus if somebody presses a button that
+/// saves everything, so ui_core still waits for the rest of a number. The app
+/// hears then what there is to see.
 class TypedDate extends StatefulWidget {
   /// Creates a field for a [value], whose parts look like the [builders] say.
   const TypedDate({
@@ -298,9 +298,11 @@ class _TypedDateState extends State<TypedDate> {
 
   void _onChanged(DateTime? value) {
     _said = value;
-    final meant = value == null
-        ? null
-        : _dateOf(value.year, value.month, value.day);
+    // For ui_core, a year of one digit is one from about 2000 years ago.
+    final isShort = _parts[RawDateSegmentType.year]?.text.length == 1;
+    final meant = value != null && isShort && value.year < 10
+        ? _dateOf(_fullYear(value.year), value.month, value.day)
+        : value;
     _tell(meant);
     // Now ui_core has to know it, too.
     if (meant != value) setState(() => _give(meant));
@@ -320,9 +322,18 @@ class _TypedDateState extends State<TypedDate> {
     _ => null,
   };
 
+  /// The year that there is to see.
+  int? get _year {
+    final year = _numberIn(RawDateSegmentType.year);
+    // The real year 27 also has two digits once somebody has typed 0027.
+    return year == null || year > 99 || year == _said?.year
+        ? year
+        : _fullYear(year);
+  }
+
   /// The date that there is to see, unless a part of it is missing.
   DateTime? get _shown => switch ((
-    _numberIn(RawDateSegmentType.year),
+    _year,
     _numberIn(RawDateSegmentType.month),
     _numberIn(RawDateSegmentType.day),
   )) {
@@ -354,26 +365,28 @@ class _TypedDateState extends State<TypedDate> {
     return start >= widget.firstYear ~/ 100 && start <= widget.lastYear ~/ 100;
   }
 
-  /// The date that somebody means with these numbers.
-  DateTime _dateOf(int year, int month, int day) {
-    final fullYear = _fullYear(year);
-    final last = DateTime.utc(fullYear, month + 1, 0).day;
-    return DateTime(fullYear, month, min(day, last));
+  /// This day, or the last one of the month if that is shorter.
+  DateTime _dateOf(int year, int month, int day) =>
+      DateTime(year, month, min(day, DateTime.utc(year, month + 1, 0).day));
+
+  /// The first one of the 100 years that two digits can stand for.
+  ///
+  /// As usual, they start 80 years ago. But they start earlier or later if the
+  /// app takes more of them then, such as for a day when somebody was born.
+  int get _start {
+    final TypedDate(:firstYear, :lastYear) = widget;
+    final usual = DateTime.now().year - _yearsBefore;
+    final latest = lastYear - 99;
+    return firstYear < usual
+        ? max(firstYear, min(usual, latest))
+        : min(firstYear, max(usual, latest));
   }
 
+  /// How many of these years are before today for ui_core.
+  static const _yearsBefore = 80;
+
   /// The year that somebody means with one or two digits.
-  int _fullYear(int year) {
-    final TypedDate(:firstYear, :lastYear) = widget;
-    if (year > 99 || year >= firstYear) return year;
-    // As usual, that is one from 80 years ago to 20 years from now. But if the
-    // app only takes another one, it is that.
-    final latest = DateTime.now().year + 20;
-    final usual = latest - (latest - year) % 100;
-    return [usual, usual - 100, usual + 100].firstWhere(
-      (year) => year >= firstYear && year <= lastYear,
-      orElse: () => usual,
-    );
-  }
+  int _fullYear(int digits) => _start + (digits - _start) % 100;
 
   @override
   Widget build(BuildContext context) {
@@ -383,6 +396,9 @@ class _TypedDateState extends State<TypedDate> {
       child: RawDateField(
         key: PartKey(_round),
         value: _given,
+        // It counts from there what two digits mean. The first and the last day
+        // would do more: the arrow keys would start at the first one.
+        currentDate: DateTime(_start + _yearsBefore),
         onChanged: onChanged == null ? null : _onChanged,
         segmentBuilder: (context, details) {
           _parts[details.type] = details;

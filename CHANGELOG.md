@@ -24,6 +24,8 @@
     still opens.
   - A screen reader doesn't say a tooltip any more that is only the name of its button
     again.
+  - If an app only takes days from long ago, a typed year of two digits is one of those,
+    too. So 27 can be 1727.
 - This works with ui_core 3.18, which has many fixes of its own.
 
 ## [1.0.0] - 12/27/2026
