@@ -293,6 +293,43 @@ void main() {
       }
     });
 
+    testWidgets('closes from where it is, and at once', (tester) async {
+      double placeOf(String text) => tester.getCenter(find.text(text)).dx;
+      for (final time in [48, 160, 400, 600]) {
+        await tester.pumpWidget(const SizedBox());
+        final navigator = await open(
+          tester,
+          settle: false,
+          theme: const StyledThemeData(
+            page: Style(
+              motion: StyleMotion.spring(duration: Duration(milliseconds: 400)),
+              hidden: Style(offset: Offset(400, 0)),
+            ),
+          ),
+        );
+        await tester.pump(Duration(milliseconds: time));
+        final start = placeOf('Settings');
+        navigator.pop();
+        await tester.pump();
+        expect(placeOf('Settings'), moreOrLessEquals(start, epsilon: 0.1));
+        final way = [start];
+        while (find.text('Settings').evaluate().isNotEmpty) {
+          way.add(placeOf('Settings'));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        for (var i = 1; i < way.length; i++) {
+          expect(
+            way[i] - way[i - 1],
+            inInclusiveRange(-0.1, 160),
+            reason: '$way',
+          );
+        }
+        // Even if it was almost all there, nobody has to wait for that.
+        expect(way[4], greaterThan(start + (800 - start) / 10), reason: '$way');
+        expect(way.last, greaterThan(790));
+      }
+    });
+
     testWidgets('covers the one before it', (tester) async {
       await open(tester, theme: const StyledThemeData(pageColor: yellow));
       expect(tester.widget<Part>(part('Settings')).look.color, yellow);

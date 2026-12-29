@@ -2,6 +2,7 @@ import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/components/button.dart';
 import 'package:animated_styled_ui/src/components/tooltip.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/joined.dart';
 import 'package:animated_styled_ui/src/line.dart';
 import 'package:animated_styled_ui/src/look.dart';
@@ -379,6 +380,7 @@ class _Button extends StatefulWidget {
 
 class _ButtonState extends State<_Button> {
   final _focusNode = FocusNode(debugLabel: 'StyledButtonGroupItem');
+  final _opener = Opener();
 
   bool get _hasOnlyIcon => widget.seat.item.label == null;
 
@@ -448,25 +450,29 @@ class _ButtonState extends State<_Button> {
       states: states,
       answersTo: answersToPress,
     );
-    final button = RawButton(
-      onPressed: item.onPressed,
-      focusNode: _focusNode,
-      builder: (context, states, child) => Part(
-        look: lookInside(look(states)),
-        states: states,
-        child: Hug(
-          child: SaidAs(
-            item.semanticLabel,
-            child: IconsLikeText(child: child!),
+    final button = ButtonReach(
+      opener: _opener,
+      child: RawButton(
+        onPressed: _opener.around(item.onPressed),
+        focusNode: _focusNode,
+        builder: (context, states, child) => Part(
+          look: lookInside(look(states)),
+          states: states,
+          opener: _opener,
+          child: Hug(
+            child: SaidAs(
+              item.semanticLabel,
+              child: IconsLikeText(child: child!),
+            ),
           ),
         ),
-      ),
-      child: IconAndText(
-        icon: item.icon,
-        child: switch (item.label) {
-          final label? => Text(label),
-          null => null,
-        },
+        child: IconAndText(
+          icon: item.icon,
+          child: switch (item.label) {
+            final label? => Text(label),
+            null => null,
+          },
+        ),
       ),
     );
     return Place(

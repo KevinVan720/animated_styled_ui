@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:animated_styled_ui/src/components/image_viewer.dart';
 import 'package:animated_styled_ui/src/flying_picture.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -106,6 +107,7 @@ class StyledThumbnail extends StatefulWidget {
 
 class _StyledThumbnailState extends State<StyledThumbnail> {
   final _small = SmallPicture();
+  final _opener = Opener();
 
   @override
   void initState() {
@@ -165,26 +167,30 @@ class _StyledThumbnailState extends State<StyledThumbnail> {
       ..index = index;
     return Place(
       look: look(const {}),
-      child: RawThumbnail(
-        key: _small.button,
-        images: images,
-        index: index,
-        semanticLabel: widget.semanticLabel,
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
-        onPressed: onPressed ?? _open,
-        builder: (context, states, _) {
-          final inside = _small.look = lookInside(look(states));
-          return Part(
-            look: inside,
-            states: states,
-            ground: base.inside(inside).page,
-            child: SizedBox.expand(
-              key: _small.picture,
-              child: child ?? CoveringPicture(images[index]),
-            ),
-          );
-        },
+      child: ButtonReach(
+        opener: _opener,
+        child: RawThumbnail(
+          key: _small.button,
+          images: images,
+          index: index,
+          semanticLabel: widget.semanticLabel,
+          focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
+          onPressed: _opener.around(onPressed) ?? _open,
+          builder: (context, states, _) {
+            final inside = _small.look = lookInside(look(states));
+            return Part(
+              look: inside,
+              states: states,
+              ground: base.inside(inside).page,
+              opener: _opener,
+              child: SizedBox.expand(
+                key: _small.picture,
+                child: child ?? CoveringPicture(images[index]),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

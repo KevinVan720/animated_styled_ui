@@ -27,6 +27,8 @@ void main() {
         onConfirm: onConfirm,
         style: words,
       ),
+      // The padding of the track is around what is filled, too.
+      slideFillInset: 4,
       holdToConfirm: (label, onConfirm) =>
           StyledHoldToConfirm(label: label, onConfirm: onConfirm),
       thumbnail: (images, index) =>

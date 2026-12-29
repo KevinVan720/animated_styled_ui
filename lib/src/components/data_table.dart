@@ -6,6 +6,7 @@ import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/components/checkbox.dart';
 import 'package:animated_styled_ui/src/components/table.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/inner_button.dart';
 import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/look.dart';
@@ -821,6 +822,7 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
     /// What somebody can do with the row.
     Widget button(
       FocusNode node,
+      Opener opener,
       Widget Function(BuildContext context, Set<WidgetState> states) builder, [
       ValueChanged<Set<WidgetState>>? onStatesChanged,
     ]) => canPress || opensDetail
@@ -832,6 +834,7 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
             isOpen: opensDetail ? isOpen : null,
             onStatesChanged: onStatesChanged,
             focusNode: node,
+            opener: opener,
             builder: builder,
           )
         : canSelect
@@ -871,12 +874,14 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
               texts.join('\n'),
               (isLast, isSelected, canPress, canSelect),
             ),
-      builder: (node) => arrows == null
+      builder: (node, opener) => arrows == null
           ? button(
               node,
+              opener,
               (context, states) => Part(
                 look: lookIn(states),
                 states: states,
+                opener: opener,
                 child: cells(context),
               ),
             )
@@ -886,6 +891,7 @@ class _StyledDataTableState<T> extends State<StyledDataTable<T>>
               isSelected: isSelected ?? false,
               isOpen: isOpen,
               node: node,
+              opener: opener,
               button: button,
               cells: cells,
               detail: detail == null
@@ -929,7 +935,7 @@ class _DataRow extends StatefulWidget {
 
   /// Everything that is in the row. It is only built again if this changes.
   final Object from;
-  final Widget Function(FocusNode node) builder;
+  final Widget Function(FocusNode node, Opener opener) builder;
 
   @override
   State<_DataRow> createState() => _DataRowState();
@@ -937,7 +943,8 @@ class _DataRow extends StatefulWidget {
 
 class _DataRowState extends State<_DataRow> {
   final _node = FocusNode();
-  late Widget _built = widget.builder(_node);
+  final _opener = Opener();
+  late Widget _built = widget.builder(_node, _opener);
 
   @override
   void initState() {
@@ -951,7 +958,7 @@ class _DataRowState extends State<_DataRow> {
   @override
   void didUpdateWidget(_DataRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.from != oldWidget.from) _built = widget.builder(_node);
+    if (widget.from != oldWidget.from) _built = widget.builder(_node, _opener);
     // It may have been on its way out.
     if (widget.nodes[widget.id] == _node) return;
     widget.nodes[widget.id] = _node..canRequestFocus = true;
@@ -1050,6 +1057,7 @@ class _OpeningRow extends StatefulWidget {
     required this.isSelected,
     required this.isOpen,
     required this.node,
+    required this.opener,
     required this.button,
     required this.cells,
     required this.detail,
@@ -1062,9 +1070,13 @@ class _OpeningRow extends StatefulWidget {
   /// The focus of the row.
   final FocusNode node;
 
+  /// What finds its box.
+  final Opener opener;
+
   /// Builds what somebody can tap on.
   final Widget Function(
     FocusNode node,
+    Opener opener,
     Widget Function(BuildContext context, Set<WidgetState> states) builder,
     ValueChanged<Set<WidgetState>> onStatesChanged,
   )
@@ -1140,12 +1152,14 @@ class _OpeningRowState extends State<_OpeningRow> {
       ).merge(Style(margin: look.margin, padding: EdgeInsets.zero)),
       states: states,
       ground: base.inside(look).page,
+      opener: widget.opener,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           widget.button(
             widget.node,
+            widget.opener,
             (context, _) => Part(
               look: Style(
                 height: look.height,

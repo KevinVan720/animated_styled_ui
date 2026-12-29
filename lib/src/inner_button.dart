@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
 import 'package:animated_styled_ui/src/part.dart';
@@ -146,27 +147,30 @@ class InnerButton extends StatelessWidget {
     );
     final button = RawTapTargetPadding(
       alignment: alignment,
-      child: RawButton(
-        onPressed: onPressed,
-        selected: selected ?? false,
-        semanticSelected: selected,
-        semanticLabel: semanticLabel,
-        expanded: isOpen,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        builder: (context, states, child) => CursorComesBack(
-          isOpen: isOpen ?? false,
-          child: ExcludeSemantics(
-            child: InnerButtonBox(
-              icon: child!,
-              states: states,
-              canGrow: canGrow,
-              scale: scale,
-              style: style,
+      child: CanOpen(
+        builder: (context, opener) => RawButton(
+          onPressed: opener.around(onPressed),
+          selected: selected ?? false,
+          semanticSelected: selected,
+          semanticLabel: semanticLabel,
+          expanded: isOpen,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          builder: (context, states, child) => CursorComesBack(
+            isOpen: isOpen ?? false,
+            child: ExcludeSemantics(
+              child: InnerButtonBox(
+                icon: child!,
+                states: states,
+                canGrow: canGrow,
+                scale: scale,
+                style: style,
+                opener: opener,
+              ),
             ),
           ),
+          child: icon,
         ),
-        child: icon,
       ),
     );
     return Place(
@@ -221,6 +225,7 @@ class InnerButtonBox extends StatelessWidget {
     this.canGrow = false,
     this.scale = 1,
     this.style,
+    this.opener,
   });
 
   /// What is in it, such as a `StyledGlyph`.
@@ -238,6 +243,9 @@ class InnerButtonBox extends StatelessWidget {
   /// What only this one looks like, on top of [StyledThemeData.innerButton].
   final Style? style;
 
+  /// What finds it, see [Part.opener].
+  final Opener? opener;
+
   @override
   Widget build(BuildContext context) => Part(
     look: lookInside(
@@ -245,6 +253,7 @@ class InnerButtonBox extends StatelessWidget {
     ),
     states: states,
     appears: false,
+    opener: opener,
     child: Hug(
       child: IconsLikeText(canGrow: canGrow, child: icon),
     ),

@@ -12,12 +12,13 @@ import 'support/app.dart';
 import 'support/pixels.dart';
 import 'support/seen.dart';
 
-/// Menus of any look that grow out of buttons of any look, while somebody opens
+/// Things of any look that grow out of buttons of any look, while somebody opens
 /// and closes them at any moment.
 ///
 /// More of them: `flutter test --dart-define=seeds=300 test/grown_random_test.dart`
 void main() {
   const seeds = int.fromEnvironment('seeds', defaultValue: 24);
+
   for (var seed = 0; seed < seeds; seed++) {
     testWidgets('Nothing jumps on the way from a button to its menu, $seed', (
       tester,
@@ -72,22 +73,67 @@ void main() {
       expect(find.byType(GrowingPopup), findsNothing);
       expect(film.last.differencesTo(film.first), 0);
 
-      final changes = [
-        for (var i = 1; i < film.length; i++) film[i].changeTo(film[i - 1]),
-      ];
-      for (final (i, change) in changes.indexed) {
-        // Whenever it turns around, there is one frame in which nothing moves.
-        final others = [
-          ...changes.sublist(max(0, i - 2), i),
-          ...changes.sublist(i + 1, min(changes.length, i + 3)),
-        ];
-        expect(
-          change,
-          lessThan(600 + 2 * others.reduce(max)),
-          reason: '$i of ${changes.map((change) => change.round()).toList()}',
-        );
-      }
+      expectNoJumps(film);
     });
+
+    testWidgets(
+      'Nothing jumps on the way from a button to a dialog, a sheet or '
+      'a page, $seed',
+      (tester) async {
+        final random = _Random(seed);
+        final window = random.oneOf(const [Size(400, 500), Size(600, 380)]);
+        tester.resize(window);
+        final open = random.opens(),
+            button = find.byKey(const ValueKey('button'));
+        await tester.pumpWidget(
+          pictured(
+            app(
+              isCentered: false,
+              direction: random.oneOf(TextDirection.values),
+              theme: StyledThemeData(motion: random.motion()),
+              Align(
+                alignment: Alignment(random.around(1), random.around(1)),
+                child: random.place(
+                  Builder(
+                    key: const ValueKey('button'),
+                    builder: (context) => StyledButton(
+                      style: random.button(),
+                      onPressed: () => open(context),
+                      child: const Text('More'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final film = [await exactPicture(tester)];
+        Future<void> goOn() async {
+          final frames = random.oneOf([300, 5 + random.nextInt(20)]);
+          for (var i = 0; i < frames && tester.binding.hasScheduledFrame; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            film.add(await exactPicture(tester));
+          }
+        }
+
+        final navigator = Navigator.of(tester.element(button));
+        for (var left = random.oneOf([1, 2]); left > 0; left--) {
+          // While the last one still goes away, this can be too early.
+          await tester.tap(button, warnIfMissed: false);
+          await goOn();
+          if (navigator.canPop()) navigator.pop();
+          await goOn();
+        }
+        await tester.everyFrame(
+          () async => film.add(await exactPicture(tester)),
+        );
+        expect(find.byType(GrowingPopup), findsNothing);
+        expect(film.last.differencesTo(film.first), 0);
+        expectNoJumps(film);
+      },
+    );
   }
 }
 
@@ -144,14 +190,69 @@ class _Random {
     Style(
       color: maybe(_color),
       margin: maybe(() => const EdgeInsets.all(12)),
-      motion: maybe(
-        () => StyleMotion.spring(
-          duration: Duration(milliseconds: 250 + nextInt(300)),
-          bounce: 0.3,
-        ),
-      ),
+      motion: motion(),
     ),
   );
+
+  StyleMotion? motion() => maybe(
+    () => StyleMotion.spring(
+      duration: Duration(milliseconds: 250 + nextInt(300)),
+      bounce: 0.3,
+    ),
+  );
+
+  /// Opens something in front of the page.
+  void Function(BuildContext context) opens() {
+    final look = menu(), height = 20.0 + nextInt(300);
+    // If everything behind it gets darker, that changes much more than all else.
+    final barrier = oneOf(const [Color(0x00000000), Color(0x66000000)]);
+    Widget inside(BuildContext context) =>
+        SizedBox(height: height, child: const Text('Inside'));
+    return oneOf([
+      (context) => showStyledDialog<void>(
+        context: context,
+        morphs: true,
+        barrierColor: barrier,
+        style: look,
+        title: 'Title',
+        builder: inside,
+      ),
+      (context) => showStyledBottomSheet<void>(
+        context: context,
+        morphs: true,
+        barrierColor: barrier,
+        style: look,
+        builder: inside,
+      ),
+      (context) => showStyledSideSheet<void>(
+        context: context,
+        morphs: true,
+        barrierColor: barrier,
+        style: look,
+        builder: inside,
+      ),
+      (context) => showStyledActionSheet<void>(
+        context: context,
+        morphs: true,
+        barrierColor: barrier,
+        style: look,
+        title: 'Title',
+        actions: const [StyledAlertAction(label: 'Share')],
+      ),
+      (context) => Navigator.push(
+        context,
+        StyledPageRoute<void>(
+          morphs: true,
+          builder: (context) => Column(
+            children: [
+              ColoredBox(color: green, child: inside(context)),
+              const Text('Page'),
+            ],
+          ),
+        ),
+      ),
+    ]);
+  }
 
   /// What is around the button.
   Widget place(Widget button) => switch (nextInt(8)) {

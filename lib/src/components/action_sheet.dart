@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:animated_styled_ui/src/above.dart';
 import 'package:animated_styled_ui/src/components/dialog.dart';
 import 'package:animated_styled_ui/src/components/sheet.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/popup.dart';
@@ -46,6 +47,9 @@ import 'package:ui_core/ui_core.dart';
 /// on top of [StyledThemeData.dialogTitle], and the [itemStyle] on top of
 /// [StyledThemeData.actionSheetItem]. The button that closes it has the form of
 /// the other ones, but not their colors.
+///
+/// If it [morphs], it grows out of what somebody has just pressed, see
+/// [showStyledDialog].
 Future<T?> showStyledActionSheet<T>({
   required BuildContext context,
   String? title,
@@ -58,6 +62,7 @@ Future<T?> showStyledActionSheet<T>({
   String? semanticLabel,
   bool barrierDismissible = true,
   Color barrierColor = const Color(0x66000000),
+  bool? morphs,
 }) {
   Widget build(BuildContext context) => _Actions(
     title: title,
@@ -71,6 +76,7 @@ Future<T?> showStyledActionSheet<T>({
   if (RawWindowSizeClass.of(context) == RawWindowSizeClass.compact) {
     return openSheet(
       context: context,
+      morphs: morphs,
       lookOf: (context) => _lookOf(context, style, isPhone: true),
       semanticLabel: label,
       isScrollable: false,
@@ -83,6 +89,7 @@ Future<T?> showStyledActionSheet<T>({
   }
   return openDialog(
     context: context,
+    morphs: morphs,
     lookOf: (context) => _lookOf(context, style, isPhone: false),
     semanticLabel: label,
     isScrollable: false,
@@ -224,15 +231,18 @@ class _Item extends StatelessWidget {
     }
 
     return RawTapTargetPadding(
-      child: RawButton(
-        onPressed: () => Navigator.pop(context, action?.value),
-        autofocus: autofocus,
-        builder: (context, states, _) => Part(
-          look: action?.isDestructiveAction ?? false
-              ? look(states, base.destructiveTextOn(look(states)))
-              : look(states),
-          states: states,
-          child: Center(heightFactor: 1, child: Text(label)),
+      child: CanOpen(
+        builder: (context, opener) => RawButton(
+          onPressed: opener.around(() => Navigator.pop(context, action?.value)),
+          autofocus: autofocus,
+          builder: (context, states, _) => Part(
+            look: action?.isDestructiveAction ?? false
+                ? look(states, base.destructiveTextOn(look(states)))
+                : look(states),
+            states: states,
+            opener: opener,
+            child: Center(heightFactor: 1, child: Text(label)),
+          ),
         ),
       ),
     );

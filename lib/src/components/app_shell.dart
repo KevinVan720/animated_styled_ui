@@ -2,6 +2,7 @@ import 'dart:math' show max, min;
 
 import 'package:animated_styled_ui/src/components/menu_button.dart';
 import 'package:animated_styled_ui/src/components/navigation_bar.dart';
+import 'package:animated_styled_ui/src/fades_in.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/measurable.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -424,7 +425,7 @@ class _StyledAppShellState extends State<StyledAppShell> {
         showNavigation: showNavigation,
         navigationMotion: navigationMotion,
         extendBody: extendBody,
-        body: open(_FadesIn(place: selectedIndex, child: body)),
+        body: open(FadesIn(place: selectedIndex, child: body)),
       );
     }
     final fade = motionIn(context, motion);
@@ -533,44 +534,4 @@ class _Open extends StatelessWidget {
       );
     },
   );
-}
-
-/// Fades in whatever is in another [place] than before.
-///
-/// What was there before is gone at once. A router can't have it twice, so
-/// nobody could see both of them for a while.
-class _FadesIn extends StatefulWidget {
-  const _FadesIn({required this.place, required this.child});
-
-  final int place;
-  final Widget child;
-
-  @override
-  State<_FadesIn> createState() => _FadesInState();
-}
-
-class _FadesInState extends State<_FadesIn>
-    with SingleTickerProviderStateMixin {
-  late final _open = AnimationController(vsync: this, value: 1);
-
-  @override
-  void didUpdateWidget(_FadesIn oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.place == oldWidget.place) return;
-    final motion = motionIn(context, BaseLook.of(context).motion);
-    if (motion == StyleMotion.none) return;
-    _open
-      ..value = 0
-      ..animateTo(1, duration: timeOf(motion), curve: curveOf(motion)).ignore();
-  }
-
-  @override
-  void dispose() {
-    _open.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _open, child: widget.child);
 }

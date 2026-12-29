@@ -107,7 +107,7 @@ const theme = StyledThemeData(
 | `cornerRadius` | Buttons, fields, cards, menus and dialogs. Smaller parts have less of it |
 | `density` | How much space there is in everything |
 | `motion` | How everything moves |
-| `popupsMorph` | Whether menus and popovers grow out of their button, instead of opening beside it |
+| `popupsMorph` | Whether menus, dialogs and sheets grow out of what somebody presses to open them |
 | `glyphs` | The icons that components draw themselves, such as the arrow of a select |
 
 It can also have styles. Four of them are for everything of one kind, and all others for
@@ -218,7 +218,7 @@ If somebody has asked their device for less motion, all of this only fades, thum
 at their new place at once, and nothing bounces. Without any animations, everything
 changes at once.
 
-### Buttons that turn into their menu
+### Buttons that turn into what they open
 
 A menu can open beside its button, or the button itself turns into it: its shape, its
 color and its shadow grow into those of the menu, and back again. A floating button
@@ -236,8 +236,29 @@ StyledMenuButton.floating(
 ```
 
 `StyledPopover.floating` is the same for any other content, such as a small form. All
-other menu buttons and popovers do it with `morphs: true`, or all of them at once with
-`popupsMorph` in the theme.
+other menu buttons and popovers do it with `morphs: true`.
+
+So do dialogs, sheets and pages. They grow out of whatever somebody has just pressed,
+such as a button, a card, a row of a list or an item of a menu, and go back into it when
+they close:
+
+```dart
+StyledCard(
+  onPressed: () => Navigator.push(
+    context,
+    StyledPageRoute(morphs: true, builder: (context) => const TripPage()),
+  ),
+  child: const Text('Lisbon'),
+)
+```
+
+You don't have to say what that was, so nothing needs a key or a tag. On an iPhone, a
+finger can also push the page back into its card.
+
+With `popupsMorph` in the theme, all menus, popovers, dialogs and sheets do this. Each
+page has to say so for itself.
+
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_styled_ui/main/screenshots/morphs.webp" width="560" alt="Two phones. On one, a row with a project grows into its page and goes back into the row. Then a plus sign turns into a menu, and a small magnifying glass into a search. On the other one, an envelope opens and becomes a letter, and the seal of the letter turns into a dialog with four stickers. The one that somebody picks ends up on the envelope.">
 
 ### Shapes
 
@@ -322,7 +343,8 @@ what people do most, and a `StyledShellAction.menu` turns into a menu with sever
 those.
 
 `Navigator.push` with a `StyledPageRoute` opens a page over the others. For a router,
-there is `StyledPage`.
+there is `StyledPage`. With `morphs: true`, both grow out of the card or the row that
+somebody has pressed.
 
 ### Ask something
 

@@ -42,6 +42,53 @@ Curve curveOf(StyleMotion motion) => switch (motion) {
   CurveMotion(:final curve) => curve,
 };
 
+/// Turns the time that something takes to open into how open it is.
+///
+/// A [CurvedAnimation] goes back the way it has come if that turns around before
+/// it has arrived. The end of a spring is so slow that nothing would move for a
+/// moment. This one closes from there as it always does.
+class BothWays extends Animation<double> with AnimationWithParentMixin<double> {
+  /// Follows the [parent], which goes from 0 to 1 and back.
+  BothWays(this.parent, {required this.motion, required this.closeMotion}) {
+    _start = _opened = _isOpening ? 0 : 1;
+    parent.addStatusListener(_onStatus);
+  }
+
+  @override
+  final Animation<double> parent;
+
+  /// How it opens and closes.
+  final StyleMotion motion, closeMotion;
+
+  late bool _isOpening = parent.isForwardOrCompleted;
+
+  /// Where the [parent] was when it turned around for the last time, and how
+  /// open it was then.
+  late double _start, _opened;
+
+  @override
+  double get value {
+    final now = parent.value, end = _isOpening ? 1.0 : 0.0;
+    if (now == end || _start == end) return end;
+    final share = clampDouble((now - _start) / (end - _start), 0, 1);
+    final curve = curveOf(_isOpening ? motion : closeMotion);
+    return _opened + (end - _opened) * curve.transform(share);
+  }
+
+  /// How much of its way back is left, from 1 to 0.
+  double get left => _isOpening ? 1 : value / _opened;
+
+  void _onStatus(AnimationStatus status) {
+    if (status.isForwardOrCompleted == _isOpening) return;
+    _opened = value;
+    _start = parent.value;
+    _isOpening = !_isOpening;
+  }
+
+  /// Has to be called when nobody needs it any more.
+  void dispose() => parent.removeStatusListener(_onStatus);
+}
+
 class _SpringCurve extends Curve {
   const _SpringCurve(this.motion);
 

@@ -5,6 +5,7 @@ import 'package:animated_styled_ui_example/cover.dart';
 import 'package:animated_styled_ui_example/main.dart';
 import 'package:animated_styled_ui_example/scenes/garden.dart';
 import 'package:animated_styled_ui_example/scenes/island.dart';
+import 'package:animated_styled_ui_example/scenes/letters.dart';
 import 'package:animated_styled_ui_example/scenes/ticket.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +126,61 @@ void main() {
       within(distance: 0.5, from: middle),
     );
   });
+
+  for (final isStill in [false, true]) {
+    testWidgets('The answer to a letter is on its envelope'
+        '${isStill ? ', without motion' : ''}', (tester) async {
+      await open(tester, isStill: isStill);
+      final letter = find.bySemanticsLabel(RegExp('^A letter from Grandma'));
+      // Once the letter is open, nobody can see its envelope.
+      final envelope = find.ancestor(
+        of: find.text('Grandma', skipOffstage: false),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is StyledCard && widget.style?.painter is Envelope,
+          skipOffstage: false,
+        ),
+      );
+      double flap() =>
+          (tester.widget<StyledCard>(envelope).style!.painter! as Envelope)
+              .open;
+      bool hasSticker() {
+        final sticker = find.descendant(
+          of: envelope,
+          matching: find.byType(StickerImage),
+        );
+        final box = find.byType(StyledContainer);
+        return !tester
+            .widget<StyledContainer>(
+              find.ancestor(of: sticker, matching: box).first,
+            )
+            .hidden;
+      }
+
+      expect((flap(), hasSticker()), (0, false));
+
+      await tester.tap(letter);
+      // First, it only opens. Whoever wants less motion gets the letter at once.
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(flap(), 1);
+      expect(find.byType(LetterPage), isStill ? findsOne : findsNothing);
+      await wait(tester, 1200);
+      expect(find.text('My dear,'), findsOne);
+
+      await tester.tap(find.bySemanticsLabel('Answer'));
+      await wait(tester, 1000);
+      expect(find.text('Send Grandma a sticker'), findsOne);
+      await tester.tap(find.bySemanticsLabel('A sun'));
+      await wait(tester, 1000);
+      expect(find.text('Send Grandma a sticker'), findsNothing);
+      expect(find.bySemanticsLabel('Your answer: a sun'), findsOne);
+
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await wait(tester, 1500);
+      expect(find.byType(LetterPage), findsNothing);
+      expect((flap(), hasSticker()), (0, true));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('A new note comes out of the menu', (tester) async {
     await open(tester);

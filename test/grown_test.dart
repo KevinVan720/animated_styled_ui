@@ -72,9 +72,10 @@ void main() {
     ),
   );
 
-  /// The box of the button, without the space around it for a finger.
+  /// The box of the button, without the space around it for a finger. An item of
+  /// a menu can also turn into something, but comes after this.
   Rect buttonOf(WidgetTester tester) =>
-      tester.getRect(find.byType(GrowingButton));
+      tester.getRect(find.byType(ButtonFrame).first);
 
   Rect boxOf(WidgetTester tester) => tester.getRect(box.first);
 
@@ -300,12 +301,13 @@ void main() {
   testWidgets('What a button does not say is like without a style', (
     tester,
   ) async {
-    final growth = Growth();
+    final opener = Opener(), growth = Growth(opener);
     addTearDown(growth.dispose);
     Style start({bool slides = true}) => [
       for (final way in growth.waysTo(
         kAlwaysDismissedAnimation,
         slides: slides,
+        closed: null,
       ))
         way.frames.first,
     ].reduce((a, b) => a.merge(b));
@@ -313,15 +315,12 @@ void main() {
     const invisible = Style(opacity: 0);
     expect(start(), invisible);
     await tester.pumpWidget(
-      GrowingButton(
-        growth: growth,
-        look: const Style(),
-        child: const SizedBox(),
-      ),
+      ButtonFrame(opener: opener, look: const Style(), child: const SizedBox()),
     );
     expect(
       start(),
       const Style(
+        color: Color(0x00000000),
         overlayColor: Color(0x00000000),
         shape: RoundedRectangleBorder(),
         side: BorderSide.none,
@@ -371,6 +370,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(popup, findsNothing);
   });
+
+  testWidgets(
+    'What is in a popup stays at its place, also from right to left',
+    (tester) async {
+      for (final direction in TextDirection.values) {
+        await tester.pumpWidget(
+          page(
+            direction: direction,
+            alignment: Alignment.center,
+            StyledMenuButton(
+              key: ValueKey(direction),
+              morphs: true,
+              items: items(),
+              child: const Text('More'),
+            ),
+          ),
+        );
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+        final place = tester.getRect(note);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pump();
+        var frames = 0;
+        while (popup.evaluate().isNotEmpty) {
+          expect(tester.getRect(note), place, reason: '$direction, $frames');
+          await tester.pump(const Duration(milliseconds: 8));
+          frames++;
+        }
+        expect(frames, greaterThan(10));
+      }
+    },
+  );
 
   testWidgets('A popup can turn back at any time', (tester) async {
     await tester.pumpWidget(page(add()));
@@ -441,12 +472,11 @@ void main() {
     expect(most, greaterThan(open.height + 0.02 * height));
     expect(most, lessThan(open.height + 0.1 * height));
     await tester.tapAt(const Offset(20, 20));
+    // From there, it does not come out again.
     var isTooFar = false;
     while (popup.evaluate().isNotEmpty) {
-      if (tester.widget<GrowingPopup>(popup).open.value < 0) {
-        isTooFar = true;
-        expect(boxOf(tester), isAt(button));
-      }
+      isTooFar |= tester.widget<GrowingPopup>(popup).open.value < 0;
+      if (isTooFar) expect(boxOf(tester), isAt(button));
       expect(boxOf(tester).width, greaterThan(button.width - 0.5));
       expect(boxOf(tester).height, greaterThan(button.height - 0.5));
       await tester.pump(const Duration(milliseconds: 8));
@@ -935,36 +965,52 @@ void main() {
     expect(FocusManager.instance.primaryFocus, button);
   });
 
-  testWidgets('A screen reader hears the same as with any other menu', (
-    tester,
-  ) async {
-    Future<List<String>> heard({required bool morphs}) async {
-      await tester.pumpWidget(page(add(morphs: morphs, key: ValueKey(morphs))));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(StyledMenuButton));
-      await tester.pumpAndSettle();
-      final all = <String>[];
-      void visit(SemanticsNode node, int depth) {
-        final SemanticsData(:label, :flagsCollection, :role, :actions) = node
-            .getSemanticsData();
-        // In a browser, a box that has moved can leave an empty one behind.
-        if (label.isEmpty && actions == 0 && !node.hasChildren) return;
-        all.add('${' ' * depth}$label $role ${flagsCollection.isExpanded}');
-        node.visitChildren((child) {
-          visit(child, depth + 1);
-          return true;
-        });
-      }
+  group('A screen reader hears the same as with any other', () {
+    for (final (name, build) in [
+      ('menu', add),
+      (
+        'popover',
+        ({required bool morphs, Key? key}) => StyledPopover(
+          key: key,
+          morphs: morphs,
+          semanticLabel: 'Add',
+          builder: (_, _) => const Text('New photo'),
+          child: const Text('Add'),
+        ),
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        Future<List<String>> heard({required bool morphs}) async {
+          await tester.pumpWidget(
+            page(build(morphs: morphs, key: ValueKey(morphs))),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(ButtonFrame));
+          await tester.pumpAndSettle();
+          final all = <String>[];
+          void visit(SemanticsNode node, int depth) {
+            final SemanticsData(:label, :flagsCollection, :role, :actions) =
+                node.getSemanticsData();
+            // In a browser, a box that has moved can leave an empty one behind.
+            if (label.isEmpty && actions == 0 && !node.hasChildren) return;
+            all.add('${' ' * depth}$label $role ${flagsCollection.isExpanded}');
+            node.visitChildren((child) {
+              visit(child, depth + 1);
+              return true;
+            });
+          }
 
-      visit(tester.binding.renderViews.single.debugSemantics!, 0);
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pumpAndSettle();
-      return all;
+          visit(tester.binding.renderViews.single.debugSemantics!, 0);
+          await tester.tapAt(const Offset(20, 20));
+          await tester.pumpAndSettle();
+          return all;
+        }
+
+        final beside = await heard(morphs: false);
+        expect(beside.join(), contains('New photo'));
+        expect(await heard(morphs: true), beside);
+      });
     }
-
-    final beside = await heard(morphs: false);
-    expect(beside.join(), contains('New photo'));
-    expect(await heard(morphs: true), beside);
   });
 
   testWidgets('Without motion, one of them fades into the other', (
@@ -1335,6 +1381,40 @@ void main() {
       expect(log, isEmpty);
       expect(note, findsOne, reason: 'Morphs: $morphs');
       await tester.pressKey(LogicalKeyboardKey.escape);
+    }
+  });
+
+  testWidgets('A tap where the button was only closes a smaller popup', (
+    tester,
+  ) async {
+    for (final morphs in [false, true]) {
+      await tester.pumpWidget(
+        page(
+          alignment: Alignment.topLeft,
+          StyledCard(
+            onPressed: () => log.add('below'),
+            child: StyledPopover(
+              morphs: morphs,
+              style: const Style(height: 300),
+              builder: (_, _) => const Text('Inside'),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = tester.getRect(find.byType(ButtonFrame).at(1));
+      expect(button.height, 300);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final popup = find.text('Inside');
+      // The popup is shorter, and is above or below all of that otherwise.
+      final place = button.center;
+      expect(tester.getRect(popup).inflate(30).contains(place), false);
+      await tester.tapAt(place);
+      await tester.pumpAndSettle();
+      expect(popup, findsNothing);
+      expect(log, isEmpty, reason: 'Morphs: $morphs');
     }
   });
 

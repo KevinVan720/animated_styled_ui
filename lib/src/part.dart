@@ -1,6 +1,7 @@
 import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/continuing.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
@@ -18,6 +19,7 @@ class Part extends StatelessWidget {
     this.states = const {},
     this.appears = true,
     this.ground,
+    this.opener,
     this.child,
   }) : open = null;
 
@@ -29,6 +31,7 @@ class Part extends StatelessWidget {
     required Animation<double> this.open,
     this.states = const {},
     this.ground,
+    this.opener,
     this.child,
   }) : appears = false;
 
@@ -48,11 +51,24 @@ class Part extends StatelessWidget {
   /// needs that. It is the `page` of its `BaseLook.inside`.
   final Color? ground;
 
+  /// What can turn into something else, if this is the box of that.
+  final Opener? opener;
+
   /// What is in the box.
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => switch (open) {
+  Widget build(BuildContext context) => switch (opener) {
+    final opener? => ButtonFrame(
+      opener: opener,
+      look: look,
+      states: states,
+      child: _box(ButtonContent(opener: opener, child: child)),
+    ),
+    null => _box(child),
+  };
+
+  Widget _box(Widget? child) => switch (open) {
     null => LazyContainer(
       style: look,
       states: states,

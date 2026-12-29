@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/inner_button.dart';
 import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/look.dart';
@@ -19,6 +20,7 @@ class FieldBox extends StatelessWidget {
     this.trailing,
     this.isOneLine = true,
     this.isPadded = true,
+    this.opener,
     required this.child,
   });
 
@@ -41,6 +43,9 @@ class FieldBox extends StatelessWidget {
   /// reaches from the edge of the box to the [trailing] buttons, so that all of
   /// that can react to a tap. Then it needs a [FieldPadding] in it.
   final bool isPadded;
+
+  /// What can turn into something else, if this is the box of that.
+  final Opener? opener;
 
   /// What is filled in.
   final Widget child;
@@ -82,6 +87,7 @@ class FieldBox extends StatelessWidget {
       ),
       states: states,
       ground: BaseLook.of(context).inside(look).page,
+      opener: opener,
       child: IconsLikeText(
         child: Row(
           crossAxisAlignment: isOneLine

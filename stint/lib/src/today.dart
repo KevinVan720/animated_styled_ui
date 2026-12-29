@@ -164,6 +164,7 @@ class _TimerCard extends StatelessWidget {
     final host = context.host, c = context.crew.c, words = c.words;
     showStyledCommandPalette(
       context: context,
+      morphs: true,
       semanticLabel: words.switchTask,
       hintText: words.search,
       emptyText: words.noMatches,

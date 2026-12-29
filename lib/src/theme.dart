@@ -585,9 +585,12 @@ class StyledThemeData with Diagnosticable {
   final RawDensity? density;
 
   /// Whether the button of a menu or a popover turns into that, instead of
-  /// having it beside it. See `StyledMenuButton.morphs`.
+  /// having it beside it. And whether dialogs and sheets grow out of what
+  /// somebody has pressed to open them.
   ///
-  /// Without it, only a floating button does that.
+  /// Each of them can also say that for itself, such as with
+  /// `StyledMenuButton.morphs`. Otherwise, only a floating button does so. Pages
+  /// have `StyledPageRoute.morphs`.
   final bool? popupsMorph;
 
   /// Other icons for some of the roles that components draw by themselves, such

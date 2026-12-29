@@ -217,7 +217,7 @@ class _StyledKit extends StudioKit {
 
   @override
   Route<void> route(WidgetBuilder builder) =>
-      StyledPageRoute<void>(builder: builder);
+      StyledPageRoute<void>(morphs: true, builder: builder);
 
   @override
   Widget views(BuildContext context, StudioViews views, {bool wide = false}) =>
@@ -1473,6 +1473,7 @@ class _StyledKit extends StudioKit {
     required List<(T?, String, StudioAct)> answers,
   }) => showStyledAlert<T>(
     context: context,
+    morphs: true,
     title: title,
     message: message,
     actions: [

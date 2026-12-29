@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:animated_styled_ui/src/components/button.dart';
 import 'package:animated_styled_ui/src/components/tag.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/in_lines.dart';
 import 'package:animated_styled_ui/src/inner_button.dart';
 import 'package:animated_styled_ui/src/look.dart';
@@ -225,6 +226,8 @@ class ChipBox extends StatefulWidget {
 }
 
 class _ChipBoxState extends State<ChipBox> {
+  final _opener = Opener();
+
   /// What a finger, a mouse and the keys do with it.
   late final _touches = WidgetStatesController()
     ..addListener(() => setState(() {}));
@@ -339,6 +342,7 @@ class _ChipBoxState extends State<ChipBox> {
         child: Part(
           look: lookInside(look),
           states: states,
+          opener: _opener,
           child: Hug(
             child: IconsLikeText(
               child: Row(
@@ -356,18 +360,21 @@ class _ChipBoxState extends State<ChipBox> {
         ),
       ),
       button: isButton
-          ? RawButton(
-              onPressed: onSelected == null
-                  ? null
-                  : () => onSelected(!selected),
-              selected: selected,
-              semanticSelected: selected,
-              semanticLabel: name,
-              statesController: _touches,
-              focusNode: focusNode,
-              autofocus: autofocus,
-              mouseCursor: look.mouseCursor,
-              builder: (_, _, _) => const SizedBox.expand(),
+          ? ButtonReach(
+              opener: _opener,
+              child: RawButton(
+                onPressed: onSelected == null
+                    ? null
+                    : _opener.around(() => onSelected(!selected)),
+                selected: selected,
+                semanticSelected: selected,
+                semanticLabel: name,
+                statesController: _touches,
+                focusNode: focusNode,
+                autofocus: autofocus,
+                mouseCursor: look.mouseCursor,
+                builder: (_, _, _) => const SizedBox.expand(),
+              ),
             )
           : Semantics(container: isFocused == null, label: name),
       cross: _hasCross

@@ -4,6 +4,7 @@ import 'package:animated_styled_ui/src/about_as_large.dart';
 import 'package:animated_styled_ui/src/components/card.dart';
 import 'package:animated_styled_ui/src/components/counter.dart';
 import 'package:animated_styled_ui/src/components/section_header.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/morphing.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -204,7 +205,14 @@ class StyledBoard<T extends Object> extends StatelessWidget {
           onMove: onMove,
           canMove: canMove,
           keyOf: keyOf,
-          onActivate: onActivate,
+          onActivate: switch (onActivate) {
+            final onActivate? =>
+              (item) => context
+                  .findAncestorStateOfType<_CardsState>()!
+                  .openerOf(_cardKeyOf(item))
+                  .press(() => onActivate(item)),
+            null => null,
+          },
           columnWidth: columnWidth,
           columnSpacing: max(0, now.value.columns),
           itemSpacing: max(0, now.value.items),
@@ -286,12 +294,15 @@ class StyledBoard<T extends Object> extends StatelessWidget {
     );
   }
 
+  ValueKey<Object> _cardKeyOf(T item) =>
+      ValueKey<Object>(keyOf?.call(item) ?? item);
+
   Widget _buildItem(
     BuildContext context,
     T item,
     RawBoardItemDetails details,
   ) => _Card(
-    key: ValueKey<Object>(keyOf?.call(item) ?? item),
+    key: _cardKeyOf(item),
     details: details,
     canPress: onMove != null || onActivate != null,
     lookOf: (base, states) =>
@@ -395,6 +406,11 @@ class _CardsState extends State<_Cards> {
   /// How many there are with each key.
   final _count = <Key, int>{};
 
+  /// What something finds each card with that has grown out of it. That also
+  /// goes back to a card which is in another column by then.
+  final _openers = <Key, Opener>{};
+  Opener openerOf(Key key) => _openers[key] ??= Opener();
+
   /// Returns whether there was none with this [key].
   bool add(Key key) {
     final before = _count[key] ?? 0;
@@ -404,7 +420,12 @@ class _CardsState extends State<_Cards> {
 
   void remove(Key key) {
     final left = _count[key]! - 1;
-    left == 0 ? _count.remove(key) : _count[key] = left;
+    if (left > 0) {
+      _count[key] = left;
+    } else {
+      _count.remove(key);
+      _openers.remove(key);
+    }
   }
 
   @override
@@ -452,6 +473,9 @@ class _CardState extends State<_Card> {
   late final _cards = context.findAncestorStateOfType<_CardsState>()!;
   late final bool _isNew;
 
+  /// Whether it is in a column, and doesn't follow a finger.
+  late final bool _isInColumn;
+
   /// The states of the card in the column, if this is the one that has just
   /// left it for the finger. Then it starts to look like that.
   Set<WidgetState> _before = const {};
@@ -460,7 +484,8 @@ class _CardState extends State<_Card> {
   void initState() {
     super.initState();
     _isNew = _cards.add(widget.key!);
-    if (context.getInheritedWidgetOfExactType<_InColumn>() != null) return;
+    _isInColumn = context.getInheritedWidgetOfExactType<_InColumn>() != null;
+    if (_isInColumn) return;
     final hasMouse = RendererBinding.instance.mouseTracker.mouseIsConnected;
     _before = {if (hasMouse) WidgetState.hovered, WidgetState.pressed};
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -524,7 +549,7 @@ class _CardState extends State<_Card> {
       ..._before,
     };
     final look = lookOf(base, states);
-    return MovingBox(
+    Widget box(Widget child) => MovingBox(
       style: look,
       states: states,
       startsHidden: _isNew,
@@ -536,6 +561,14 @@ class _CardState extends State<_Card> {
         ], timeline: StyleTimeline.animation(details.lift)),
       ],
       child: child,
+    );
+    if (!_isInColumn) return box(child);
+    final opener = _cards.openerOf(widget.key!);
+    return ButtonFrame(
+      opener: opener,
+      look: look,
+      states: states,
+      child: box(ButtonContent(opener: opener, child: child)),
     );
   }
 }

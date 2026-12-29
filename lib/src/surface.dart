@@ -3,7 +3,7 @@ import 'dart:math' show min;
 import 'package:animated_styled_ui/src/above.dart';
 import 'package:animated_styled_ui/src/continuing.dart';
 import 'package:animated_styled_ui/src/grown.dart';
-import 'package:animated_styled_ui/src/lazy_container.dart';
+import 'package:animated_styled_ui/src/grown_box.dart';
 import 'package:animated_styled_ui/src/line.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -13,6 +13,20 @@ import 'package:animated_styled_ui/src/scrolled_under.dart';
 import 'package:animated_styled_ui/src/surface_header.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
+
+/// Lets something that opens now in this [navigator] grow out of what somebody
+/// has just pressed, if the app or its theme wants that, and if things can move.
+/// Nothing else that opens later has to do with this anymore.
+Growth? growthIn(
+  BuildContext context, {
+  required NavigatorState navigator,
+  required bool? morphs,
+}) {
+  final opener = Opener.take();
+  return (morphs ?? BaseLook.of(context).popupsMorph) && canSlide(context)
+      ? opener?.growIn(navigator)
+      : null;
+}
 
 /// Something in front of the page, with a content that scrolls if there is too
 /// little space for it.
@@ -127,112 +141,45 @@ class Surface extends StatelessWidget {
         ),
       );
     }
-    if (growth case final growth?) {
-      return Continuing(
-        open!,
-        builder: (context, open) => _grown(context, open, growth, content),
-      );
-    }
-    final box = _withoutPadding(
-      look,
-      hidden: closedLookIn(context, look.hidden),
-    );
-    final surface = switch (open) {
-      final open? => Part.opening(
-        look: box,
-        open: open,
-        ground: _groundIn(context),
-        child: content,
-      ),
-      null => Part(look: box, ground: _groundIn(context), child: content),
-    };
-    return isAsWideAsRows ? IntrinsicWidth(child: surface) : surface;
-  }
-
-  Color _groundIn(BuildContext context) =>
-      BaseLook.of(context).inside(look).page;
-
-  /// The box on its way from a button. Its [content] says how large it is in the
-  /// end, and is laid out like that from the start.
-  Widget _grown(
-    BuildContext context,
-    Animation<double> open,
-    Growth growth,
-    Widget content,
-  ) {
-    Widget inside = LazyContainer(
-      style: Style(
+    // The padding is in the content already.
+    final box = withoutSpace(look).merge(
+      Style(
+        margin: look.margin,
         width: look.width,
         height: look.height,
         minWidth: look.minWidth,
         maxWidth: look.maxWidth,
         minHeight: look.minHeight,
         maxHeight: look.maxHeight,
-        motion: look.motion,
+        clipBehavior: look.clipBehavior ?? Clip.antiAlias,
+        hidden: closedLookIn(context, look.hidden),
       ),
-      startsHidden: false,
-      child: content,
     );
-    if (isAsWideAsRows) inside = IntrinsicWidth(child: inside);
-    inside = Grown(growth: growth, child: inside);
-    final slides = canSlide(context);
-    return GrowingPopup(
-      growth: growth,
-      open: open,
-      slides: slides,
-      margin: (look.margin ?? EdgeInsets.zero).resolve(
-        Directionality.of(context),
-      ),
-      child: ListenableBuilder(
-        listenable: growth,
-        builder: (context, inside) => MovingBox(
-          style: _withoutPadding(look, hidden: null, hasSpace: false),
-          startsHidden: false,
-          animations: growth.waysTo(open, slides: slides),
-          ground: _groundIn(context),
-          child: inside,
+    final ground = BaseLook.of(context).inside(look).page;
+    if (growth case final growth?) {
+      return Continuing(
+        open!,
+        builder: (context, open) => GrownBox(
+          growth: growth,
+          open: open,
+          look: box,
+          isAsWideAsRows: isAsWideAsRows,
+          ground: ground,
+          child: content,
         ),
-        child: inside,
+      );
+    }
+    final surface = switch (open) {
+      final open? => Part.opening(
+        look: box,
+        open: open,
+        ground: ground,
+        child: content,
       ),
-    );
+      null => Part(look: box, ground: ground, child: content),
+    };
+    return isAsWideAsRows ? IntrinsicWidth(child: surface) : surface;
   }
-
-  static Style _withoutPadding(
-    Style look, {
-    required Style? hidden,
-    bool hasSpace = true,
-  }) => Style(
-    margin: hasSpace ? look.margin : null,
-    width: hasSpace ? look.width : null,
-    height: hasSpace ? look.height : null,
-    minWidth: hasSpace ? look.minWidth : null,
-    maxWidth: hasSpace ? look.maxWidth : null,
-    minHeight: hasSpace ? look.minHeight : null,
-    maxHeight: hasSpace ? look.maxHeight : null,
-    color: look.color,
-    gradient: look.gradient,
-    image: look.image,
-    overlayColor: look.overlayColor,
-    shape: look.shape,
-    side: look.side,
-    shadows: look.shadows,
-    insetShadows: look.insetShadows,
-    outline: look.outline,
-    clipBehavior: look.clipBehavior ?? Clip.antiAlias,
-    opacity: look.opacity,
-    backdropBlur: look.backdropBlur,
-    offset: look.offset,
-    offsetFraction: look.offsetFraction,
-    scale: look.scale,
-    turns: look.turns,
-    transformAlignment: look.transformAlignment,
-    textStyle: look.textStyle,
-    textAlign: look.textAlign,
-    mouseCursor: look.mouseCursor,
-    motion: look.motion,
-    painter: look.painter,
-    hidden: hidden,
-  );
 }
 
 /// What stays at the top. While the content goes below it, there is a line.

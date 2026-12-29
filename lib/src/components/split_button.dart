@@ -1,6 +1,7 @@
 import 'package:animated_styled_ui/src/arrow.dart';
 import 'package:animated_styled_ui/src/components/button.dart';
 import 'package:animated_styled_ui/src/components/menu_button.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/joined.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -195,6 +196,7 @@ class _HalvesState extends State<_Halves> with SingleTickerProviderStateMixin {
   ];
   final _places = [PieceOfAll(), PieceOfAll()];
   final _arrow = FocusNode(debugLabel: 'StyledSplitButton');
+  final _opener = Opener();
 
   /// The space between both, and where they are cut apart: if the line between
   /// them belongs to the arrow, and if it belongs to the button.
@@ -326,28 +328,36 @@ class _HalvesState extends State<_Halves> with SingleTickerProviderStateMixin {
       // While the menu is open, a tap beside it only closes it, also a tap on
       // something that is disabled.
       onTap: widget.isOpen ? widget.toggle : null,
-      child: RawButton(
-        statesController: _states[half],
-        onPressed: onPressed,
-        onKeyEvent: _onKey,
-        selected: isOpen ?? false,
-        expanded: isOpen,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        builder: (context, states, child) => Part(
-          look: _lookOf(
-            half,
-            states,
-          ).merge(const Style(outline: BorderSide.none)),
-          states: states,
-          child: Hug(
-            child: SaidAs(semanticLabel, child: IconsLikeText(child: child!)),
+      child: _reach(
+        half,
+        RawButton(
+          statesController: _states[half],
+          onPressed: half == 0 ? _opener.around(onPressed) : onPressed,
+          onKeyEvent: _onKey,
+          selected: isOpen ?? false,
+          expanded: isOpen,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          builder: (context, states, child) => Part(
+            look: _lookOf(
+              half,
+              states,
+            ).merge(const Style(outline: BorderSide.none)),
+            states: states,
+            opener: half == 0 ? _opener : null,
+            child: Hug(
+              child: SaidAs(semanticLabel, child: IconsLikeText(child: child!)),
+            ),
           ),
+          child: child,
         ),
-        child: child,
       ),
     ),
   );
+
+  /// Only the first half can open something that grows out of it.
+  Widget _reach(int half, Widget button) =>
+      half == 0 ? ButtonReach(opener: _opener, child: button) : button;
 
   /// The line around the half that has the focus. It is in front of the other
   /// half, too.

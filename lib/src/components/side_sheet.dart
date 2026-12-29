@@ -2,10 +2,12 @@ import 'dart:math' show max;
 
 import 'package:animated_styled_ui/src/components/icon_button.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/page.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/sheet_way.dart';
 import 'package:animated_styled_ui/src/surface.dart';
 import 'package:animated_styled_ui/src/surface_header.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -44,6 +46,9 @@ import 'package:ui_core/ui_core.dart';
 /// The [style] goes on top of [StyledThemeData.sideSheet]. Its [Style.width]
 /// says how wide the sheet is. The [titleStyle] goes on top of
 /// [StyledThemeData.dialogTitle].
+///
+/// If it [morphs], it doesn't slide onto the screen. It grows out of what
+/// somebody has just pressed, see [showStyledDialog].
 Future<T?> showStyledSideSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -56,13 +61,16 @@ Future<T?> showStyledSideSheet<T>({
   bool enableDrag = true,
   bool barrierDismissible = true,
   Color barrierColor = const Color(0x66000000),
+  bool? morphs,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final page = PageStyles.of(context, to: navigator.context);
   final look = _lookOf(pageOf(context), style, isAtEnd: isAtEnd);
+  final growth = growthIn(context, navigator: navigator, morphs: morphs);
   late final _SideSheetRoute<T> route;
   return navigator.push(
     route = _SideSheetRoute(
+      growth: growth,
       width: _widthOf(context, look),
       edge: isAtEnd ? RawSheetEdge.end : RawSheetEdge.start,
       minGap: _gap,
@@ -75,6 +83,7 @@ Future<T?> showStyledSideSheet<T>({
       builder: (context, details) => LikePage(
         styles: page,
         child: _SideSheet(
+          growth: growth,
           details: details,
           onWidthChanged: route._takeWidth,
           title: title,
@@ -129,6 +138,7 @@ double _widthOf(BuildContext context, Style look) {
 /// The route of ui_core, for a sheet that can get another width.
 class _SideSheetRoute<T> extends RawSideSheetRoute<T> {
   _SideSheetRoute({
+    required this.growth,
     required this._width,
     required super.edge,
     required super.minGap,
@@ -141,10 +151,17 @@ class _SideSheetRoute<T> extends RawSideSheetRoute<T> {
     required super.builder,
   });
 
+  final Growth? growth;
   double _width;
 
   @override
   double get width => _width;
+
+  @override
+  Simulation createSimulation({required bool forward}) =>
+      forward || growth == null
+      ? super.createSimulation(forward: forward)
+      : backToButton(controller!, () => super.createSimulation(forward: false));
 
   // In a browser, the tab key would leave the app at the end of the sheet.
   @override
@@ -162,8 +179,9 @@ class _SideSheetRoute<T> extends RawSideSheetRoute<T> {
   }
 }
 
-class _SideSheet extends StatelessWidget {
+class _SideSheet extends StatefulWidget {
   const _SideSheet({
+    required this.growth,
     required this.details,
     required this.onWidthChanged,
     required this.title,
@@ -174,6 +192,7 @@ class _SideSheet extends StatelessWidget {
     required this.child,
   });
 
+  final Growth? growth;
   final RawSideSheetDetails details;
   final ValueChanged<double> onWidthChanged;
   final String? title;
@@ -182,12 +201,34 @@ class _SideSheet extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_SideSheet> createState() => _SideSheetState();
+}
+
+class _SideSheetState extends State<_SideSheet> {
+  late final _way = SheetWay(widget.details.animation);
+
+  @override
+  void dispose() {
+    _way.dispose();
+    widget.growth?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _SideSheet(
+      :growth,
+      :details,
+      :title,
+      :isAtEnd,
+      :style,
+      :isScrollable,
+    ) = widget;
     final look = _lookOf(context, style, isAtEnd: isAtEnd);
-    onWidthChanged(_widthOf(context, look));
+    widget.onWidthChanged(_widthOf(context, look));
     final isLeft = details.side == AxisDirection.left;
     final media = MediaQuery.of(context);
-    return OverflowBox(
+    final sheet = OverflowBox(
       // On the way to another width, it stays at its edge of the screen.
       alignment: isLeft ? Alignment.centerLeft : Alignment.centerRight,
       minWidth: 0,
@@ -208,10 +249,12 @@ class _SideSheet extends StatelessWidget {
             child: Surface(
               look: lookInside(look)
                   .merge(const Style(height: double.infinity)),
+              open: growth == null ? null : _way,
+              growth: growth,
               isScrollable: isScrollable,
               isPrimary: true,
               title: switch (title) {
-                final title? => SurfaceTitle(title, style: titleStyle),
+                final title? => SurfaceTitle(title, style: widget.titleStyle),
                 null => null,
               },
               closeButton: StyledIconButton(
@@ -222,11 +265,14 @@ class _SideSheet extends StatelessWidget {
               ),
               // The color goes on behind the content, up to the edges of the
               // screen.
-              child: SafeArea(top: title == null, child: child),
+              child: SafeArea(top: title == null, child: widget.child),
             ),
           ),
         ),
       ),
     );
+    return growth == null
+        ? sheet
+        : InPlace(way: _way, growth: growth, edge: details.side, child: sheet);
   }
 }

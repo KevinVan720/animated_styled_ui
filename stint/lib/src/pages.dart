@@ -366,11 +366,13 @@ Future<T?> _openSheet<T>(
 }) => context.isPhone
     ? showStyledBottomSheet<T>(
         context: context,
+        morphs: true,
         title: title,
         builder: (context) => SingleChildScrollView(child: builder(context)),
       )
     : showStyledDialog<T>(
         context: context,
+        morphs: true,
         title: title,
         style: Style(width: width),
         builder: (context) => SingleChildScrollView(child: builder(context)),

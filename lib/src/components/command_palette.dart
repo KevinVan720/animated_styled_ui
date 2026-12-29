@@ -8,6 +8,7 @@ import 'package:animated_styled_ui/src/components/kbd.dart';
 import 'package:animated_styled_ui/src/components/menu_button.dart';
 import 'package:animated_styled_ui/src/field_box.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/in_front.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/moving_box.dart';
@@ -102,6 +103,9 @@ class StyledCommand with Diagnosticable {
 /// The [style] goes on top of [StyledThemeData.commandPalette]. For all other
 /// parameters, see [StyledCommandPalette]. To open it with a shortcut, use a
 /// [StyledCommandShortcut].
+///
+/// If it [morphs], it grows out of what somebody has just pressed, see
+/// [showStyledDialog].
 Future<void> showStyledCommandPalette({
   required BuildContext context,
   required List<StyledCommand> commands,
@@ -113,9 +117,11 @@ Future<void> showStyledCommandPalette({
   Style? itemStyle,
   String? semanticLabel,
   Color barrierColor = const Color(0x66000000),
+  bool? morphs,
 }) async {
   final command = await openDialog<StyledCommand>(
     context: context,
+    morphs: morphs,
     lookOf: (context) => _lookOf(context, style),
     semanticLabel:
         semanticLabel ??
@@ -242,8 +248,9 @@ class StyledCommandPalette extends StatefulWidget {
   State<StyledCommandPalette> createState() => _StyledCommandPaletteState();
 }
 
-/// A command, and the row that shows it.
-typedef _Row = ({StyledCommand command, GlobalKey key});
+/// A command, the row that shows it, and what something that it opens finds that
+/// with.
+typedef _Row = ({StyledCommand command, GlobalKey key, Opener opener});
 
 class _StyledCommandPaletteState extends State<StyledCommandPalette> {
   final _text = TextEditingController();
@@ -254,6 +261,7 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
   /// the same commands again and again. If there are several with the same text,
   /// they also have a number.
   var _rows = <(String? group, String? label, int number), GlobalKey>{};
+  final _openers = Expando<Opener>();
   late List<RawCommand> _commands;
 
   String _query = '';
@@ -302,13 +310,18 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
       while (_rows.containsKey((group, label, number))) {
         number++;
       }
+      final key = add(group, label, number);
       raw.add(
         RawCommand(
           label: label,
           group: group,
           keywords: [...keywords, ?detail, ?group],
           enabled: command.onPressed != null,
-          data: (command: command, key: add(group, label, number)),
+          data: (
+            command: command,
+            key: key,
+            opener: _openers[key] ??= Opener(),
+          ),
         ),
       );
     }
@@ -316,13 +329,13 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
   }
 
   void _run(RawCommand raw) {
-    final command = (raw.data! as _Row).command;
-    switch (widget.onSelected) {
-      case final onSelected?:
-        onSelected(command);
-      case null:
-        command.onPressed?.call();
-    }
+    final (:command, key: _, :opener) = raw.data! as _Row;
+    final onSelected = widget.onSelected;
+    opener
+        .around(
+          onSelected == null ? command.onPressed : () => onSelected(command),
+        )
+        ?.call();
   }
 
   @override
@@ -351,11 +364,12 @@ class _StyledCommandPaletteState extends State<StyledCommandPalette> {
           ),
         ),
         itemBuilder: (context, raw, states) {
-          final (:command, :key) = raw.data! as _Row;
+          final (:command, :key, :opener) = raw.data! as _Row;
           return MovingListRow(
             key: key,
             child: _CommandRow(
               command,
+              opener: opener,
               style: widget.itemStyle,
               states: states,
             ),
@@ -492,9 +506,15 @@ class _FieldState extends State<_Field> {
 }
 
 class _CommandRow extends StatelessWidget {
-  const _CommandRow(this.command, {required this.style, required this.states});
+  const _CommandRow(
+    this.command, {
+    required this.opener,
+    required this.style,
+    required this.states,
+  });
 
   final StyledCommand command;
+  final Opener opener;
   final Style? style;
   final Set<WidgetState> states;
 
@@ -514,6 +534,7 @@ class _CommandRow extends StatelessWidget {
     return Part(
       look: look,
       states: states,
+      opener: opener,
       child: ItemRow(
         leading: icon,
         trailing: shortcut == null ? null : StyledKbd.shortcut(shortcut),

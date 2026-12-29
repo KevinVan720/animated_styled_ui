@@ -38,6 +38,20 @@ class Pixels {
     return Color.fromARGB(0xFF, data[start], data[start + 1], data[start + 2]);
   }
 
+  /// Where all pixels are that have a color like that. Null if there are none.
+  Rect? placeOf(bool Function(Color color) isLike) {
+    Rect? place;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final corner = Offset(x.toDouble(), y.toDouble());
+        if (!isLike(at(corner))) continue;
+        final pixel = corner & const Size.square(1);
+        place = place?.expandToInclude(pixel) ?? pixel;
+      }
+    }
+    return place;
+  }
+
   /// What is in a part of it.
   Pixels cut(Rect area) {
     final part = Pixels.empty(area.width.ceil(), area.height.ceil());
@@ -171,4 +185,24 @@ Future<Pixels> picture(WidgetTester tester) async {
 
   cover(screen, Offset.zero & screen.size);
   return pixels;
+}
+
+/// No frame of a [film] changes much more than the ones around it. Something that
+/// comes or goes at once would do that.
+void expectNoJumps(List<Pixels> film) {
+  final changes = [
+    for (var i = 1; i < film.length; i++) film[i].changeTo(film[i - 1]),
+  ];
+  for (final (i, change) in changes.indexed) {
+    // Whenever it turns around, there is one frame in which nothing moves.
+    final others = [
+      ...changes.sublist(max(0, i - 2), i),
+      ...changes.sublist(i + 1, min(changes.length, i + 3)),
+    ];
+    expect(
+      change,
+      lessThan(600 + 2 * others.reduce(max)),
+      reason: '$i of ${changes.map((change) => change.round()).toList()}',
+    );
+  }
 }

@@ -64,6 +64,7 @@ class _WorkspaceState extends State<_Workspace> with StudioHost<_Workspace> {
     if (!maySearch) return;
     showStyledCommandPalette(
       context: context,
+      morphs: true,
       semanticLabel: w.searchOrAsk,
       hintText: w.searchOrAsk,
       emptyText: w.noCommands,

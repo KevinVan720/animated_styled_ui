@@ -76,7 +76,9 @@ class _Continued extends Animation<double>
 
   void _follow() {
     final now = parent.value, shown = _at(_last);
-    if (now == 0 && shown > 0.01) {
+    // A page also stops at zero, while its spring still goes too far.
+    final isNew = _last != 0 || parent.status == AnimationStatus.forward;
+    if (now == 0 && shown > 0.01 && isNew) {
       _goOn(shown, from: 0, isOpening: true);
     } else if (now <= 0 || now >= 1) {
       // Both of them are at the same place.
