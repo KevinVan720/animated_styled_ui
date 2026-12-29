@@ -835,6 +835,33 @@ bool _isLike(BorderSide usual, BorderSide line, BaseLook base) {
 EdgeInsets paddingOf(BuildContext context, Style look) =>
     (look.padding ?? EdgeInsets.zero).resolve(Directionality.of(context));
 
+/// Only what the box with this [look] is drawn like, without any space in it or
+/// around it.
+Style withoutSpace(Style look) => Style(
+  color: look.color,
+  gradient: look.gradient,
+  image: look.image,
+  overlayColor: look.overlayColor,
+  shape: look.shape,
+  side: look.side,
+  shadows: look.shadows,
+  insetShadows: look.insetShadows,
+  outline: look.outline,
+  clipBehavior: look.clipBehavior,
+  opacity: look.opacity,
+  backdropBlur: look.backdropBlur,
+  offset: look.offset,
+  offsetFraction: look.offsetFraction,
+  scale: look.scale,
+  turns: look.turns,
+  transformAlignment: look.transformAlignment,
+  textStyle: look.textStyle,
+  textAlign: look.textAlign,
+  mouseCursor: look.mouseCursor,
+  motion: look.motion,
+  painter: look.painter,
+);
+
 /// The same [look] without what is around it: its margin, and its place in the
 /// space that there is.
 ///

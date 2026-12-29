@@ -6,6 +6,7 @@ import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/components/button.dart';
 import 'package:animated_styled_ui/src/components/sparkline.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
@@ -130,12 +131,13 @@ class StyledStat extends StatelessWidget {
       states: states,
       answersTo: answersToPress,
     );
-    Widget box(Set<WidgetState> states) {
+    Widget box(Set<WidgetState> states, [Opener? opener]) {
       final inside = lookInside(look(states)), ground = base.inside(inside);
       return Part(
         look: inside,
         states: states,
         ground: ground.page,
+        opener: opener,
         child: RawStat(
           label: labelText,
           value: valueText,
@@ -158,11 +160,13 @@ class StyledStat extends StatelessWidget {
       look: look(const {}),
       child: switch (onPressed) {
         final onPressed? => RawTapTargetPadding(
-          child: RawButton(
-            onPressed: onPressed,
-            focusNode: focusNode,
-            autofocus: autofocus,
-            builder: (context, states, _) => box(states),
+          child: CanOpen(
+            builder: (context, opener) => RawButton(
+              onPressed: opener.around(onPressed),
+              focusNode: focusNode,
+              autofocus: autofocus,
+              builder: (context, states, _) => box(states, opener),
+            ),
           ),
         ),
         null => box(const {}),

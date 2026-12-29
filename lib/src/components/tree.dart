@@ -5,6 +5,7 @@ import 'dart:math' show max, min;
 import 'package:animated_styled_ui/src/arrow.dart';
 import 'package:animated_styled_ui/src/components/list_tile.dart'
     show plainTile;
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
@@ -197,8 +198,11 @@ class _StyledTreeState<T extends Object> extends State<StyledTree<T>>
   /// The focus of each item. [RawTree] makes that.
   final _nodes = <_Line<T>, FocusNode>{};
 
-  /// What was in each row at last.
+  /// What was in each row at last, and what something that has grown out of it
+  /// finds it with.
   final _items = <_Line<T>, _Item<T>>{};
+  final _openers = <_Line<T>, Opener>{};
+  Opener _openerOf(_Line<T> line) => _openers[line] ??= Opener();
 
   /// The one with the focus at last, and the one that the tab key goes to.
   _Line<T>? _current, _stop;
@@ -371,7 +375,10 @@ class _StyledTreeState<T extends Object> extends State<StyledTree<T>>
       }
       widget.onExpansionChanged?.call(next);
     }
-    if (line != null) widget.onActivate?.call(line.item);
+    if (line == null) return;
+    if (widget.onActivate case final onActivate?) {
+      _openerOf(line).press(() => onActivate(line.item));
+    }
   }
 
   /// What is in a row. [RawTree] builds all of them again for each key. Most of
@@ -498,10 +505,11 @@ class _ItemState<T extends Object> extends State<_Item<T>> {
 
   @override
   void dispose() {
-    final _StyledTreeState<T>(:_nodes, :_items) = widget.tree;
+    final _StyledTreeState<T>(:_nodes, :_items, :_openers) = widget.tree;
     if (_nodes[_line] == _node) {
       _nodes.remove(_line);
       _items.remove(_line);
+      _openers.remove(_line);
     }
     _arrowTap.dispose();
     super.dispose();
@@ -556,6 +564,7 @@ class _ItemState<T extends Object> extends State<_Item<T>> {
       look: look.merge(Style(padding: padding)),
       states: states,
       ground: BaseLook.of(context).inside(look).page,
+      opener: widget.tree._openerOf(_line),
       child: IconsLikeText(
         child: Row(
           spacing: _space,

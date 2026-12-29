@@ -1,3 +1,4 @@
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/in_text.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
@@ -96,17 +97,20 @@ class StyledLink extends StatelessWidget {
     if (onPressed == null) WidgetState.disabled,
   };
 
-  Widget get _button => RawButton(
-    onPressed: onPressed,
-    role: RawButtonRole.link,
-    focusNode: focusNode,
-    autofocus: autofocus,
-    builder: (context, states, child) => Part(
-      look: lookInside(_lookIn(context, states)),
-      states: states,
-      child: SaidAs(semanticLabel, child: IconsLikeText(child: child!)),
+  Widget get _button => CanOpen(
+    builder: (context, opener) => RawButton(
+      onPressed: opener.around(onPressed),
+      role: RawButtonRole.link,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      builder: (context, states, child) => Part(
+        look: lookInside(_lookIn(context, states)),
+        states: states,
+        opener: opener,
+        child: SaidAs(semanticLabel, child: IconsLikeText(child: child!)),
+      ),
+      child: child,
     ),
-    child: child,
   );
 
   Style _lookIn(BuildContext context, Set<WidgetState> states) {

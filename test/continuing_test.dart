@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' show max;
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/continuing.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +34,20 @@ void main() {
       expect(followed.value, moreOrLessEquals(parent.value));
     }
     for (final value in [0.0, -0.1, -0.02, 0.0]) {
+      parent.value = value;
+      expect(followed.value, value);
+    }
+  });
+
+  testWidgets('It also can stop at the end for a moment', (tester) async {
+    await show(tester);
+    // The spring of a dialog goes too far, but a route never gets below zero.
+    parent.value = 1;
+    unawaited(parent.animateBackWith(GravitySimulation(0, 1, 0, -1)));
+    for (final value in [0.3, 0.06, 0.0]) {
+      parent.value = value;
+    }
+    for (final value in [0.0, 0.0, 0.004, 0.002, 0.0, 0.0]) {
       parent.value = value;
       expect(followed.value, value);
     }

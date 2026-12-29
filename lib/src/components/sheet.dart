@@ -1,7 +1,9 @@
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/page.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/sheet_way.dart';
 import 'package:animated_styled_ui/src/surface.dart';
 import 'package:animated_styled_ui/src/surface_header.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -41,6 +43,9 @@ import 'package:ui_core/ui_core.dart';
 /// The [style] goes on top of [StyledThemeData.sheet], the [titleStyle] on top
 /// of [StyledThemeData.dialogTitle], and the [handleStyle] on top of
 /// [StyledThemeData.sheetHandle].
+///
+/// If it [morphs], it doesn't slide onto the screen. It grows out of what
+/// somebody has just pressed, see [showStyledDialog].
 Future<T?> showStyledBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -55,8 +60,10 @@ Future<T?> showStyledBottomSheet<T>({
   bool enableDrag = true,
   bool barrierDismissible = true,
   Color barrierColor = const Color(0x66000000),
+  bool? morphs,
 }) => openSheet(
   context: context,
+  morphs: morphs,
   lookOf: (context) => _lookOf(context, style),
   title: title,
   heightFractions: heightFractions,
@@ -76,6 +83,7 @@ Future<T?> showStyledBottomSheet<T>({
 /// If it has nothing that closes it, a screen reader can still do so beside it.
 Future<T?> openSheet<T>({
   required BuildContext context,
+  required bool? morphs,
   required Style Function(BuildContext context) lookOf,
   String? title,
   List<double>? heightFractions,
@@ -93,8 +101,10 @@ Future<T?> openSheet<T>({
   final navigator = Navigator.of(context, rootNavigator: true);
   final page = PageStyles.of(context, to: navigator.context);
   final Style(:motion, :hidden) = lookOf(pageOf(context));
+  final growth = growthIn(context, navigator: navigator, morphs: morphs);
   return navigator.push(
-    RawBottomSheetRoute(
+    _SheetRoute(
+      growth: growth,
       snapSizes: heightFractions,
       enableDrag: enableDrag,
       motion: rawMotionOf(motion),
@@ -105,6 +115,7 @@ Future<T?> openSheet<T>({
       builder: (context, details) => LikePage(
         styles: page,
         child: _SheetBox(
+          growth: growth,
           details: details,
           lookOf: lookOf,
           title: title,
@@ -120,6 +131,30 @@ Future<T?> openSheet<T>({
       useSafeArea: true,
     ),
   );
+}
+
+/// The route of ui_core, for a sheet that can go back to a button.
+class _SheetRoute<T> extends RawBottomSheetRoute<T> {
+  _SheetRoute({
+    required this.growth,
+    required super.snapSizes,
+    required super.enableDrag,
+    required super.motion,
+    required super.closeMotion,
+    required super.barrierColor,
+    required super.barrierDismissible,
+    required super.semanticLabel,
+    required super.builder,
+    required super.useSafeArea,
+  });
+
+  final Growth? growth;
+
+  @override
+  Simulation createSimulation({required bool forward}) =>
+      forward || growth == null
+      ? super.createSimulation(forward: forward)
+      : backToButton(controller!, () => super.createSimulation(forward: false));
 }
 
 Style _lookOf(BuildContext context, Style? own) {
@@ -149,6 +184,7 @@ Style _lookOf(BuildContext context, Style? own) {
 
 class _SheetBox extends StatefulWidget {
   const _SheetBox({
+    required this.growth,
     required this.details,
     required this.lookOf,
     required this.title,
@@ -161,6 +197,7 @@ class _SheetBox extends StatefulWidget {
     required this.child,
   });
 
+  final Growth? growth;
   final RawBottomSheetDetails details;
   final Style Function(BuildContext context) lookOf;
   final String? title;
@@ -176,9 +213,26 @@ class _SheetBox extends StatefulWidget {
 class _SheetBoxState extends State<_SheetBox> {
   final _sheet = GlobalKey();
 
+  /// Somebody who begins to want less motion gets another animation.
+  late final _shown = ProxyAnimation(widget.details.animation);
+  late final _way = SheetWay(_shown);
+
+  @override
+  void didUpdateWidget(_SheetBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _shown.parent = widget.details.animation;
+  }
+
+  @override
+  void dispose() {
+    _way.dispose();
+    widget.growth?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final _SheetBox(:details, :hasHandle, :isScrollable) = widget;
+    final _SheetBox(:growth, :details, :hasHandle, :isScrollable) = widget;
     final words = RawWidgetsLocalizations.of(context);
     var look = widget.lookOf(context);
     final base = BaseLook.of(context).inside(look);
@@ -202,6 +256,8 @@ class _SheetBoxState extends State<_SheetBox> {
             ),
             child: Surface(
               look: lookInside(look),
+              open: growth == null ? null : _way,
+              growth: growth,
               isScrollable: isScrollable,
               isPrimary: true,
               title: switch (widget.title) {
@@ -240,7 +296,7 @@ class _SheetBoxState extends State<_SheetBox> {
         ),
       ),
     );
-    return Semantics(
+    final all = Semantics(
       container: true,
       explicitChildNodes: true,
       // Whoever scrolls to the top with a screen reader doesn't want to push
@@ -279,6 +335,14 @@ class _SheetBoxState extends State<_SheetBox> {
         ],
       ),
     );
+    return growth == null
+        ? all
+        : InPlace(
+            way: _way,
+            growth: growth,
+            edge: AxisDirection.down,
+            child: all,
+          );
   }
 }
 

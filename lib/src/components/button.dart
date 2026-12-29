@@ -455,7 +455,8 @@ class ButtonBox extends StatelessWidget {
     this.isToggle = false,
     this.isOpen,
     this.isPlaced = false,
-    this.growth,
+    this.opener,
+    this.morphs = false,
     this.around,
     this.semanticLabel,
     this.focusNode,
@@ -509,8 +510,11 @@ class ButtonBox extends StatelessWidget {
   /// Whether something around it has its margin already.
   final bool isPlaced;
 
-  /// What a popup needs to know that this turns into.
-  final Growth? growth;
+  /// What its popup finds it with.
+  final Opener? opener;
+
+  /// Whether it turns into that.
+  final bool morphs;
 
   /// Puts something around the button, but not around its margin.
   final Widget Function(Widget button)? around;
@@ -532,44 +536,42 @@ class ButtonBox extends StatelessWidget {
     Style look(Set<WidgetState> states) =>
         lookIn(context, states, kind: kind, style: style);
     final box = RawTapTargetPadding(
-      child: RawButton(
-        onPressed: onPressed,
-        onLongPress: onLongPress,
-        selected: selected,
-        semanticSelected: isToggle ? selected : null,
-        expanded: isOpen,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        builder: (context, states, child) {
-          // If it turns into something, that is the answer to a press. In
-          // another color, nobody would believe that it is the same box.
-          if (growth != null && isOpen!) {
-            states = states.difference(const {WidgetState.pressed});
-          }
-          final inside = lookInside(look(states));
-          Widget content = SaidAs(
-            semanticLabel,
-            child: IconsLikeText(
-              canGrow: kind != ButtonKind.icon,
-              child: child!,
-            ),
-          );
-          if (growth case final growth?) {
-            content = ButtonContent(growth: growth, child: content);
-          }
-          Widget part = Part(
-            look: inside,
-            states: states,
-            child: Hug(child: content),
-          );
-          if (growth case final growth?) {
-            part = GrowingButton(growth: growth, look: inside, child: part);
-          }
-          return isOpen == null
-              ? part
-              : CursorComesBack(isOpen: isOpen!, child: part);
-        },
-        child: child,
+      child: CanOpen(
+        opener: opener,
+        builder: (context, opener) => RawButton(
+          onPressed: opener.around(onPressed),
+          onLongPress: opener.around(onLongPress),
+          selected: selected,
+          semanticSelected: isToggle ? selected : null,
+          expanded: isOpen,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          builder: (context, states, child) {
+            // If it turns into something, that is the answer to a press. In
+            // another color, nobody would believe that it is the same box.
+            if (morphs && isOpen!) {
+              states = states.difference(const {WidgetState.pressed});
+            }
+            final part = Part(
+              look: lookInside(look(states)),
+              states: states,
+              opener: opener,
+              child: Hug(
+                child: SaidAs(
+                  semanticLabel,
+                  child: IconsLikeText(
+                    canGrow: kind != ButtonKind.icon,
+                    child: child!,
+                  ),
+                ),
+              ),
+            );
+            return isOpen == null
+                ? part
+                : CursorComesBack(isOpen: isOpen!, child: part);
+          },
+          child: child,
+        ),
       ),
     );
     final button = around?.call(box) ?? box;

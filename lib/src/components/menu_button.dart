@@ -441,21 +441,23 @@ class _Item extends StatelessWidget {
   final ValueChanged<RawOpenChangeReason> closeFor;
 
   @override
-  Widget build(BuildContext context) => RawButton(
-    role: RawButtonRole.menuItem,
-    selected: item.selected,
-    semanticSelected: item.selected ? true : null,
-    onPressed: switch (item.onPressed) {
-      final onPressed? => () {
-        closeFor(RawOpenChangeReason.itemPress);
-        onPressed();
+  Widget build(BuildContext context) => CanOpen(
+    builder: (context, opener) => RawButton(
+      role: RawButtonRole.menuItem,
+      selected: item.selected,
+      semanticSelected: item.selected ? true : null,
+      onPressed: switch (opener.around(item.onPressed)) {
+        final onPressed? => () {
+          closeFor(RawOpenChangeReason.itemPress);
+          onPressed();
+        },
+        null => null,
       },
-      null => null,
-    },
-    builder: (context, states, _) => Semantics(
-      // Only Android and browsers know that this is in a menu.
-      button: isComputerApp || isOnIPhone ? true : null,
-      child: MenuItemRow(item, style: style, states: states),
+      builder: (context, states, _) => Semantics(
+        // Only Android and browsers know that this is in a menu.
+        button: isComputerApp || isOnIPhone ? true : null,
+        child: MenuItemRow(item, opener: opener, style: style, states: states),
+      ),
     ),
   );
 }
@@ -466,12 +468,16 @@ class MenuItemRow extends StatelessWidget {
   const MenuItemRow(
     this.item, {
     super.key,
+    required this.opener,
     required this.style,
     required this.states,
   });
 
   /// What is in the row.
   final StyledMenuItem item;
+
+  /// What something that it opens finds it with.
+  final Opener opener;
 
   /// What all items of the menu look like.
   final Style? style;
@@ -498,6 +504,7 @@ class MenuItemRow extends StatelessWidget {
             ? look(base.destructiveTextOn(look()))
             : look(),
         states: states,
+        opener: opener,
         child: ItemRow(
           leading: item.icon,
           trailing: switch ((item.shortcut, item.trailing)) {
@@ -634,6 +641,8 @@ class PopupButton extends StatefulWidget {
 
 class _PopupButtonState extends State<PopupButton>
     with SingleTickerProviderStateMixin {
+  final _opener = Opener();
+
   /// What the button and the popup know about each other, if one of them turns
   /// into the other.
   Growth? _growth;
@@ -680,7 +689,9 @@ class _PopupButtonState extends State<PopupButton>
       :buttonBuilder,
     ) = widget;
     final BaseLook(:popupsMorph, :slowMotion) = BaseLook.of(context);
-    final growth = widget.morphs ?? popupsMorph ? _growth ??= Growth() : null;
+    final growth = widget.morphs ?? popupsMorph
+        ? _growth ??= Growth(_opener)
+        : null;
     growth?.placement = placement;
     Style popupLook(RawPopoverSide? side) => popupLookOf(
       context,
@@ -708,44 +719,50 @@ class _PopupButtonState extends State<PopupButton>
       closeMotion: motion,
       anchorBuilder: (context, anchor) => QuietTooltips(
         isQuiet: anchor.isOpen,
-        child: _growing(growth, switch (buttonBuilder) {
-          final build? => _OwnButton(
-            growth: growth,
-            child: build(
-              context,
-              isEnabled ? anchor.toggle : null,
-              anchor.isOpen,
+        child: ButtonSpace(
+          opener: _opener,
+          child: switch (buttonBuilder) {
+            // Only the size of it is known.
+            final build? => ButtonFrame(
+              opener: _opener,
+              look: null,
+              child: build(
+                context,
+                isEnabled ? anchor.toggle : null,
+                anchor.isOpen,
+              ),
             ),
-          ),
-          null => ButtonBox(
-            kind: kind,
-            style: style,
-            onPressed: isEnabled ? anchor.toggle : null,
-            selected: anchor.isOpen && growth == null,
-            isOpen: anchor.isOpen,
-            growth: growth,
-            semanticLabel: semanticLabel,
-            around: switch (kind) {
-              ButtonKind.icon ||
-              ButtonKind.floating => (button) => OptionalTooltip(
-                message: widget.child == null || kind == ButtonKind.icon
-                    ? semanticLabel
-                    : null,
-                child: button,
-              ),
-              _ => null,
-            },
-            focusNode: focusNode,
-            isPlaced: true,
-            child: switch (kind) {
-              ButtonKind.floating => IconAndText(
-                icon: widget.icon,
-                child: widget.child,
-              ),
-              _ => widget.child!,
-            },
-          ),
-        }),
+            null => ButtonBox(
+              kind: kind,
+              style: style,
+              onPressed: isEnabled ? anchor.toggle : null,
+              selected: anchor.isOpen && growth == null,
+              isOpen: anchor.isOpen,
+              opener: _opener,
+              morphs: growth != null,
+              semanticLabel: semanticLabel,
+              around: switch (kind) {
+                ButtonKind.icon ||
+                ButtonKind.floating => (button) => OptionalTooltip(
+                  message: widget.child == null || kind == ButtonKind.icon
+                      ? semanticLabel
+                      : null,
+                  child: button,
+                ),
+                _ => null,
+              },
+              focusNode: focusNode,
+              isPlaced: true,
+              child: switch (kind) {
+                ButtonKind.floating => IconAndText(
+                  icon: widget.icon,
+                  child: widget.child,
+                ),
+                _ => widget.child!,
+              },
+            ),
+          },
+        ),
       ),
       overlayBuilder: (context, info) => InPopup(
         close: info.close,
@@ -756,9 +773,12 @@ class _PopupButtonState extends State<PopupButton>
             isScrollable: widget.isScrollable,
             isAsWideAsRows: isMenu,
             growth: growth,
-            child: Builder(
+            child: OpenedBy(
+              _opener,
               key: _content,
-              builder: (context) => widget.popupBuilder(context, info),
+              child: Builder(
+                builder: (context) => widget.popupBuilder(context, info),
+              ),
             ),
           ),
         ),
@@ -789,21 +809,4 @@ class _PopupButtonState extends State<PopupButton>
         matchAnchorWidth: placement.matchAnchorWidth,
         maxWidth: placement.maxWidth,
       );
-
-  static Widget _growing(Growth? growth, Widget button) =>
-      growth == null ? button : ButtonSpace(growth: growth, child: button);
-}
-
-/// A button that the app has brought along. Only its size is known.
-class _OwnButton extends StatelessWidget {
-  const _OwnButton({required this.growth, required this.child});
-
-  final Growth? growth;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => switch (growth) {
-    final growth? => GrowingButton(growth: growth, look: null, child: child),
-    null => child,
-  };
 }

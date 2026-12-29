@@ -1,22 +1,179 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min, pi;
+import 'dart:ui' show SemanticsAction, SemanticsActionEvent, lerpDouble;
 
 import 'package:animated_styled_ui/src/fading.dart';
+import 'package:animated_styled_ui/src/leaders.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
 
-/// What a button and the popup that it turns into know about each other.
+/// Something that can turn into what it opens: a button, a card, or a row of a
+/// list.
+class Opener {
+  /// The space of the button, the button, and what is in its frame. That is null
+  /// for a button of an app.
+  _RenderButtonSpace? _space;
+  _RenderButtonFrame? _button;
+  _RenderButtonContent? _content;
+
+  /// Everything of the button that somebody can press.
+  _RenderButtonReach? _reach;
+
+  /// The look of the button. Null if an app has brought it along.
+  Style? _look;
+  set look(Style? value) {
+    final before = _look;
+    _look = value;
+    if (_growth case final growth? when value != before) growth._onLook();
+  }
+
+  /// What has grown out of it. Only the last thing that it has opened can also
+  /// go back into it.
+  Growth? _growth;
+
+  /// Where it is in the layers of the app, and where what is in its frame is, as
+  /// long as something that is open can go back to it.
+  final _mark = FadeMark(), _markInFrame = FadeMark();
+  int _open = 0;
+
+  void _onOpen() {
+    if (_open++ == 0) _update();
+  }
+
+  void _onClosed() {
+    if (--_open > 0) return;
+    _mark.dispose();
+    _markInFrame.dispose();
+    _update();
+  }
+
+  /// What has opened the menu or the dialog that this was in when somebody has
+  /// pressed it, then what has opened the one around that, and so on.
+  List<Opener> _before = const [];
+
+  /// Draws the button again when a popup has come or gone.
+  void _update() {
+    _button?._update();
+    _content?._update();
+    _reach?._update();
+  }
+
+  /// The one that somebody has pressed last, as long as they haven't done
+  /// anything else since then, and how long ago that was.
+  static Opener? _pressed;
+  static final _since = Stopwatch();
+
+  /// Does the same as [onPressed], see [press].
+  VoidCallback? around(VoidCallback? onPressed) =>
+      onPressed == null ? null : () => press(onPressed);
+
+  /// Calls [onPressed], and what that opens can grow out of this. It can also
+  /// take a moment to open.
+  void press(VoidCallback onPressed) {
+    forget();
+    _pressed = this;
+    _before = _whatHasOpened(_button);
+    _since
+      ..reset()
+      ..start();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.addHandler(_onKey);
+    SemanticsBinding.instance.addSemanticsActionListener(_onAction);
+    onPressed();
+  }
+
+  static List<Opener> _whatHasOpened(RenderObject? node) {
+    final found = <Opener>{};
+    while (node != null) {
+      if (node case _InPopup(:final openedBy)) {
+        if (!found.add(openedBy)) break;
+        node = openedBy._button;
+        if (node == null) found.addAll(openedBy._before);
+      } else {
+        node = node.parent;
+      }
+    }
+    return [...found];
+  }
+
+  static void _onPointer(PointerEvent event) {
+    if (event is PointerDownEvent) forget();
+  }
+
+  static bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent) forget();
+    return false;
+  }
+
+  /// What a screen reader does while it only goes to something else, and when
+  /// what it has read out is gone.
+  static const _reading = {
+    SemanticsAction.didGainAccessibilityFocus,
+    SemanticsAction.didLoseAccessibilityFocus,
+    SemanticsAction.showOnScreen,
+    SemanticsAction.focus,
+  };
+
+  static void _onAction(SemanticsActionEvent event) {
+    if (!_reading.contains(event.type)) forget();
+  }
+
+  /// Has to be called when somebody does something else.
+  static void forget() {
+    if (_pressed == null) return;
+    _pressed = null;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    SemanticsBinding.instance.removeSemanticsActionListener(_onAction);
+  }
+
+  /// What somebody has just pressed. Null if there is nothing like that. Nobody
+  /// else gets it after this.
+  static Opener? take() {
+    final opener = _pressed;
+    forget();
+    return _since.elapsed < const Duration(seconds: 10) ? opener : null;
+  }
+
+  /// Lets something in this [navigator] grow out of it. Null if that can't be.
+  ///
+  /// The navigator can be a part of the app, for example beside a list of all
+  /// pages. Nothing can come out of a row of that, because a navigator cuts off
+  /// everything outside of it.
+  Growth? growIn(NavigatorState navigator) {
+    final around = navigator.context.findRenderObject();
+    final openers = [this, ..._before];
+    for (final (index, opener) in openers.indexed) {
+      for (
+        RenderObject? node = opener._button;
+        node != null;
+        node = node.parent
+      ) {
+        if (node != around) continue;
+        return Growth(
+          opener,
+          before: openers.sublist(index + 1),
+          isBeside: false,
+        );
+      }
+    }
+    return null;
+  }
+}
+
+/// What an [Opener] and the popup that it turns into know about each other.
 ///
 /// The box of the popup starts right below the button, with the same size, shape
-/// and color, and grows from there. In the meantime, the button above it fades
-/// out: its frame gets as large as the box, and its icon or text stays where it
-/// is. So nothing jumps, whatever the button looks like at the moment: somebody
-/// still presses it, for example, or it is turned around, or only half of it is
-/// on the screen. On the way back, all of this is the same.
+/// and color, and grows from there. The frame of the button is above it for a
+/// moment, and what is in there takes a little longer to fade out. So nothing
+/// jumps, whatever the button looks like at the moment: somebody still presses
+/// it, for example, or it is turned around, or only half of it is on the screen.
+/// On the way back, all of this is the same.
 ///
 /// The button is in the page, and the popup is in front of that. So as long as
 /// both of them are there, the popup also draws the button. Everything else of
@@ -24,18 +181,77 @@ import 'package:ui_core/ui_core.dart';
 ///
 /// It tells its listeners when the button looks different.
 class Growth extends ChangeNotifier {
-  /// The space of the button, the button, and what is in its frame. That is null
-  /// for a button of an app.
-  _RenderButtonSpace? _space;
-  _RenderGrowingButton? _button;
-  _RenderButtonContent? _buttonContent;
+  /// Lets something grow out of the [_opener], which something in [before] has
+  /// opened.
+  Growth(this._opener, {List<Opener> before = const [], this.isBeside = true})
+    : _all = [_opener, ...before];
+
+  Opener _opener;
+
+  /// Everything that it can go back to when it closes, in this order. An item of
+  /// a menu is only there as long as that is open, for example, but not the
+  /// button of the menu.
+  final List<Opener> _all;
+
+  /// Whether the popup opens right at the button, as a menu does. Then what is
+  /// in both of them stays where it is. Otherwise, it goes along with the box,
+  /// at the corner where a text begins.
+  final bool isBeside;
+
+  bool get _hasButton => _opener._growth == this;
+
+  /// Gets the button. Whatever has had it before goes on without one.
+  void _join() {
+    final before = _opener._growth;
+    if (before == this) return;
+    _opener._growth = this;
+    before?._popup?.markNeedsPaint();
+    _opener._update();
+  }
+
+  void _leave() {
+    if (!_hasButton) return;
+    _opener._growth = null;
+    _opener._update();
+  }
+
+  _RenderButtonSpace? get _space => _hasButton ? _opener._space : null;
+  _RenderButtonContent? get _buttonContent =>
+      _hasButton ? _opener._content : null;
+  _RenderButtonFrame? get _button => _hasButton ? _opener._button : null;
+  Style? get _look => _opener._look;
 
   /// The space of the popup, and what is in its box.
   _RenderGrowingPopup? _popup;
   _RenderGrown? _content;
 
-  /// The look of the button. Null if an app has brought it along.
-  Style? _look;
+  /// Where the button was last, seen from the place of the open popup.
+  Rect? _lastPlace;
+
+  /// How open the popup was when nobody could see its button any more, on the
+  /// way back to it. It still goes to where that was, but fades until then.
+  double? _lostAt;
+
+  /// Whether there was no button any more when it began to close. Then it closes
+  /// as if there had never been one.
+  bool get _isLost => _lostAt == 1;
+
+  /// Whether it has just turned out that nobody can see the button. The box was
+  /// there in the last frame, but nobody could see that yet. So it doesn't have
+  /// to come from there.
+  bool get startsAnew => _startsAnew;
+  bool _startsAnew = false;
+
+  /// Whether it has been open since it has closed the last time.
+  bool _wasOpen = false;
+
+  /// Whether its button is in the page while this is open, because this has come
+  /// out of something else.
+  bool _isInPage = false;
+
+  /// Whether the button and the popup have nothing to do with each other. If
+  /// nothing can move, only something beside its button still turns into that.
+  bool get isApart => _isLost || !isBeside && !(_popup?._slides ?? true);
 
   bool _isGone = false;
 
@@ -54,26 +270,37 @@ class Growth extends ChangeNotifier {
   /// In which direction everybody was reading when that was chosen.
   TextDirection? _direction;
 
-  /// Whether the box of the button covers everything behind it.
+  /// Whether nothing shines through the color of the button.
   bool get _isSolid => switch (_look) {
     null => false,
-    Style(:final opacity?) when opacity < 1 => false,
     Style(gradient: null, image: null, :final color) => color?.a == 1,
     _ => true,
   };
 
   /// The way of the box from the button to its own look, along with how [open] it
-  /// is. If it can't be on its way ([slides]), it only fades.
+  /// is. If it can't be on its way ([slides]), it only fades. In the end, it has
+  /// this [color].
   ///
   /// Whatever the button doesn't say has to be the same as without a style.
   /// Nobody knows what the button of an app looks like, so then there is nothing
   /// to say at all.
-  List<Keyframes> waysTo(Animation<double> open, {required bool slides}) {
+  ///
+  /// If it can't go back to the button, it gets to its [closed] look instead.
+  /// Something that fills the screen only has [shadows] on its way.
+  List<Keyframes> waysTo(
+    Animation<double> open, {
+    required bool slides,
+    Color? color,
+    required Style? closed,
+    List<BoxShadow>? shadows,
+  }) {
     Keyframes from(Style start, double Function(double open) share) =>
         Keyframes([
           start,
           const Style(),
         ], timeline: StyleTimeline.animation(_Share(open, share)));
+    if (_isLost) return [if (closed != null) from(closed, _shareOf)];
+    if (!isBeside && !slides) return const [];
     return [
       if (_look case final look? when slides) ...[
         from(
@@ -87,14 +314,12 @@ class Growth extends ChangeNotifier {
           ),
           _wayAt,
         ),
-        // If the page shines through the button, the box has its own color from
-        // the start. Otherwise, nobody could read what is on it.
         from(
           Style(
             color: _isSolid ? look.color : null,
             gradient: look.gradient,
             image: look.image,
-            overlayColor: look.overlayColor ?? const Color(0x00000000),
+            overlayColor: look.overlayColor ?? _nothing,
             side: look.side ?? BorderSide.none,
             insetShadows: look.insetShadows ?? const [],
             backdropBlur: look.backdropBlur ?? 0,
@@ -102,27 +327,68 @@ class Growth extends ChangeNotifier {
           ),
           _shareOfColors,
         ),
-        // The button above it still has its own ones.
-        from(
-          const Style(shadows: [], outline: BorderSide.none),
-          _shareOfShadows,
+        // If the page shines through the button, this ends soon. Otherwise,
+        // nobody could read what is on the box. But it still looks like that.
+        if (!_isSolid)
+          if (look.color ?? _nothing case final start)
+            Keyframes(
+              [
+                Style(color: start),
+                Style(color: Color.alphaBlend(start, color ?? _nothing)),
+                const Style(),
+              ],
+              stops: const [_boxIsThere, _pageIsGone, 1],
+              timeline: StyleTimeline.animation(open),
+            ),
+        // The frame above it still has its own ones. While those go, these come
+        // at the same place.
+        Keyframes(
+          [
+            Style(
+              shadows: [
+                for (final shadow in look.shadows ?? const <BoxShadow>[])
+                  shadow.copyWith(color: shadow.color.withValues(alpha: 0)),
+              ],
+              outline: BorderSide.none,
+            ),
+            Style(
+              shadows: look.shadows ?? const [],
+              outline: look.outline ?? BorderSide.none,
+            ),
+            const Style(),
+          ],
+          stops: const [_boxIsThere, _frameIsGone, 0.5],
+          timeline: StyleTimeline.animation(open),
         ),
       ],
+      if (shadows != null && slides)
+        Keyframes(
+          [
+            const Style(shadows: []),
+            Style(shadows: shadows),
+            Style(shadows: shadows),
+            const Style(),
+          ],
+          stops: const [0, 0.35, 0.8, 1],
+          timeline: StyleTimeline.animation(open),
+        ),
       from(const Style(opacity: 0), slides ? _visibilityOfBox : _fade),
     ];
   }
 
-  /// How open the popup is when its box is all there. Before that, it can't be
-  /// seen below the button if that is solid.
-  double get _coversAt => _isSolid ? 0.02 : 0.2;
-
   /// How visible the box is.
   double _visibilityOfBox(double open) {
-    final box = _shareOf(open, 0, _coversAt), both = _visibilityOfBoth(open);
-    if (!_isSolid) return box * both;
+    final both = _visibilityOfBoth(open), look = _look;
+    if (look == null) return _shareOf(open, 0, _coversAt) * both;
+    final opacity = look.opacity ?? 1;
+    if (!_isSolid || _isTranslucent || opacity < 1) {
+      return _shareOf(open, _boxIsThere, _frameIsGone) *
+          (opacity + (1 - opacity) * _shareOf(open, _boxIsThere, _pageIsGone)) *
+          both;
+    }
     // One of them is above the other one, so there is more of them together.
-    final button = _visibilityOfButton;
-    return button == 1 ? box : box * (1 - (1 - both) / (1 - button));
+    final box = _shareOf(open, 0, _boxIsThere), frame = _visibilityOfFrame;
+    return frame == 1 ? box : box * max(0, 1 - (1 - both) / (1 - frame));
   }
 
   /// The same if it doesn't move.
@@ -132,34 +398,99 @@ class Growth extends ChangeNotifier {
   ///
   /// The button can be translucent. It can also go away along with the page or
   /// the dialog that it is in, or with its row in a list. Then the box can't turn
-  /// into a button any more, so in the end there is as little of it.
-  double _visibilityOfBoth(double open) =>
-      _visibilityInPage + (1 - _visibilityInPage) * _shareOf(open, 0.1, 0.9);
+  /// into a button any more, so in the end there is as little of it. While this
+  /// opens, that doesn't matter: the button can be in a menu that closes.
+  double _visibilityOfBoth(double open) {
+    if (open == _lastOpen) return _lastVisibility;
+    final opens = _popup?._open.isForwardOrCompleted ?? false;
+    final (goal, at) = switch (_lostAt) {
+      _ when opens => (1.0, 0.9),
+      null => (_visibilityInPage ?? 1, 0.1),
+      _ => (0.0, 0.0),
+    };
+    // It goes straight there from where it is, whenever it turns around.
+    final way = opens ? open - _lastOpen : _lastOpen - open;
+    final left = opens ? at - _lastOpen : _lastOpen - at;
+    _lastOpen = open;
+    return _lastVisibility = left <= 0
+        ? goal
+        : lerpDouble(_lastVisibility, goal, clampDouble(way / left, 0, 1))!;
+  }
 
-  /// Where the button and the popup are in the layers of the app.
-  final _inPage = FadeMark(), _inFront = FadeMark();
+  double _lastOpen = 0, _lastVisibility = 1;
+
+  /// Where the popup is in the layers of the app.
+  final _inFront = FadeMark();
 
   /// How visible the button would be without the popup, as of the last frame.
-  double _visibilityInPage = 1;
+  /// Null if there has been none yet.
+  double? _visibilityInPage;
+
+  /// Whether something makes all of the button translucent, for example its own
+  /// look, because it is disabled now. Then what is in its frame only looks right
+  /// together with that.
+  ///
+  /// This stays as it is while the popup draws the button.
+  bool _isTranslucent = false, _isInSight = true;
 
   /// Whether the popup draws the button.
-  bool get _isLifted => (_popup?._open.value ?? 0) > 0;
+  ///
+  /// Something in the page can cover a part of the button. A motion that goes too
+  /// far gets back to it several times, but it only goes behind that once, at the
+  /// end.
+  bool get _isLifted => switch (_popup) {
+    _RenderGrowingPopup(:final _open, :final _isOnStage) =>
+      !isApart &&
+          (_open.value > 0 ||
+              !isBeside && _open.status == AnimationStatus.reverse) &&
+          _isOnStage,
+    null => false,
+  };
 
-  /// How visible the button is above the box. It stays until the box is there,
-  /// so nobody ever sees the page through both of them.
+  /// Whether this is there instead of the button. As soon as it closes, somebody
+  /// can press that again.
+  bool get _isInstead =>
+      !isBeside && _isLifted && _popup!._open.isForwardOrCompleted;
+
+  /// How visible the button still is in the page. If it is there until this
+  /// closes, it goes away before the box gets close to it.
+  double get _visibilityLeft => switch (_popup) {
+    _RenderGrowingPopup(:final _open) when _isLifted =>
+      _isInPage ? _shareOf(_open.value, 0.6) : 0,
+    _ => 1,
+  };
+
+  /// How open the popup is when nobody can see the page through its box any more,
+  /// and the button above that begins to go away. If it is the button of an app,
+  /// the box doesn't look like that, and takes longer to come.
+  double get _coversAt => _look == null ? 0.2 : _boxIsThere;
+
+  /// How visible the button is above the box, or what is in its frame.
   double get _visibilityOfButton =>
-      _visibilityInPage *
+      (_visibilityInPage ?? 1) *
       switch (_popup) {
+        _ when isApart => 1,
         null => 1,
         _RenderGrowingPopup(:final _open, _slides: true) =>
           1 - _shareOf(_open.value, _coversAt, _coversAt + 0.3),
         _RenderGrowingPopup(:final _open) => 1 - _shareOf(_open.value),
       };
 
-  /// Whether the frame of the button gets as large as the box of the popup. If
-  /// it cuts off what is in it, such as a picture, all of it stays as it is.
-  bool get _isFrameGrowing =>
-      _look != null && _look!.clipBehavior == null && _buttonContent != null;
+  /// How visible the frame of the button is above the box, which looks the same.
+  /// So it only has to be there while they change places. Later, everybody would
+  /// see that it gets out of shape.
+  double get _visibilityOfFrame =>
+      (_visibilityInPage ?? 1) *
+      (1 - _shareOf(_popup!._open.value, _boxIsThere, _frameIsGone));
+
+  /// Whether the popup draws the frame of the button and what is in there one
+  /// after the other. Nobody knows what the button of an app consists of.
+  bool get _isTakenApart =>
+      _isLifted &&
+      _popup!._slides &&
+      _look != null &&
+      _buttonContent != null &&
+      !_isTranslucent;
 
   /// If a motion goes too far on its way back, the button gets a little smaller.
   double get _scaleOfButton => switch (_popup) {
@@ -168,25 +499,111 @@ class Growth extends ChangeNotifier {
     _ => 1,
   };
 
-  void _setLook(Style? look) {
-    if (look == _look) return;
-    _look = look;
+  /// The button changes while the app builds something, or while it draws that.
+  /// The popup is somewhere else, so it can only follow in the next frame.
+  void _onLook() {
     if (!hasListeners) return;
-    // The button changes while the app builds something. The popup is somewhere
-    // else, so it can only follow in the next frame.
-    SchedulerBinding.instance.addPostFrameCallback((_) {
+    final SchedulerBinding(:schedulerPhase, :addPostFrameCallback) =
+        SchedulerBinding.instance;
+    if (schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      return notifyListeners();
+    }
+    addPostFrameCallback((_) {
       if (!_isGone) notifyListeners();
     });
   }
 
-  /// Where the button is for the [popup].
+  /// Finds out whether there still is something to go back to for the [popup].
+  void _lookForButton(_RenderGrowingPopup popup) {
+    if (isBeside) return;
+    final Animation(value: open, :status) = popup._open;
+    if (status != AnimationStatus.reverse) {
+      if (open == 1) _wasOpen = true;
+    } else if (_wasOpen) {
+      _wasOpen = false;
+      // Nothing has moved yet. If this has covered the whole page, that also
+      // comes back in this frame.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (_popup == popup) _chooseButton(popup);
+      });
+    } else if (_lostAt == null) {
+      final button = _button;
+      if (button == null || !isInSight(button, other: popup)) _setLost(open);
+    }
+  }
+
+  /// Finds out how visible its button is.
+  void _lookAtPage() {
+    final Opener(:_mark, :_markInFrame) = _opener;
+    final visibility = _mark.visibilityBeside(_inFront);
+    if (visibility == null) return;
+    var share = _look?.opacity ?? 1;
+    // It starts just like the button. A pressed one can still be on its way back.
+    if (_visibilityInPage == null) {
+      _lastOpen = 0;
+      _lastVisibility = visibility;
+      _isInSight = false;
+      // Something can also open by itself, when somebody is on another page
+      // already. And while a page of Material comes, there only is a picture of
+      // it. Then this opens as usual.
+      if (visibility == 0 && !_wasOpen) {
+        _startsAnew = true;
+        SchedulerBinding.instance.addPostFrameCallback(
+          (_) => _startsAnew = false,
+        );
+        _setLost(1);
+      }
+      if (_buttonContent != null) {
+        share = min(share, _markInFrame.visibilityBeside(_mark) ?? 1);
+      }
+    }
+    _visibilityInPage = visibility;
+    if (!_isInSight) _isTranslucent = visibility * share < 1;
+  }
+
+  /// Goes back to the first button that somebody can see.
+  void _chooseButton(_RenderGrowingPopup popup) {
+    for (final opener in _all) {
+      final Opener(_button: button, :_growth, :_mark) = opener;
+      if (button == null || !isInSight(button, other: popup)) continue;
+      // It can be on another tab, or below another page.
+      if (_mark.visibilityBeside(_inFront) == 0) continue;
+      if (_growth != this) {
+        if (_growth?._popup?._open.isForwardOrCompleted ?? false) continue;
+        _leave();
+        _opener = opener;
+        _join();
+      } else if (_lostAt == null) {
+        return;
+      }
+      _lostAt = null;
+      _isInPage = true;
+      popup
+        .._closed = null
+        ..markNeedsLayout();
+      return notifyListeners();
+    }
+    _lostAt = 1;
+    popup.markNeedsLayout();
+    notifyListeners();
+  }
+
+  void _setLost(double? open) {
+    if (open == _lostAt) return;
+    _lostAt = open;
+    _onLook();
+  }
+
+  /// Where the button is for the [popup]. If it has gone in the meantime, that
+  /// is where it was.
   Rect? _buttonIn(_RenderGrowingPopup popup) {
-    final button = _button;
-    if (button == null || !button.attached) return null;
+    final button = _lostAt == null ? _button : null, end = popup._end;
+    if (button == null) return _lastPlace?.shift(end);
     final way = wayBetween(button, popup);
-    return way == null
-        ? null
-        : MatrixUtils.transformRect(way, Offset.zero & button.known);
+    if (way == null) return null;
+    final place = MatrixUtils.transformRect(way, Offset.zero & button.known);
+    _lastPlace = place.shift(-end);
+    return place;
   }
 
   /// Where the button is in this [space] of it, which can be a little larger, so
@@ -196,7 +613,7 @@ class Growth extends ChangeNotifier {
   /// between, there can be a page that slides, and that needs its size.
   Rect _buttonAt(Rect space) {
     final around = _space, button = _button;
-    if (around == null || button == null || !button.attached) return space;
+    if (around == null || button == null) return space;
     // The app can be scaled. If it is turned around, too, the space has to do.
     final Size(:width, :height) = around.known;
     final scale = space.width / width;
@@ -288,7 +705,7 @@ class Growth extends ChangeNotifier {
   @override
   void dispose() {
     _isGone = true;
-    _inPage.dispose();
+    _leave();
     _inFront.dispose();
     super.dispose();
   }
@@ -323,12 +740,14 @@ double _wayAt(double open) => switch (open) {
   _ => open,
 };
 
-/// How far its colors are. At first, the button only gets larger, so nobody sees
-/// where it ends and where the box begins.
-double _shareOfColors(double open) => _shareOf(open, 0.15);
+/// How open a popup is when its box is all there below the button, when the frame
+/// of that is gone, and when the page doesn't shine through the box any more.
+const _boxIsThere = 0.02, _frameIsGone = 0.12, _pageIsGone = 0.2;
 
-/// How much there is of its own shadow, and not that of the button.
-double _shareOfShadows(double open) => _shareOf(open, 0, 0.35);
+const _nothing = Color(0x00000000);
+
+/// How far its colors are. At first, the button only gets larger.
+double _shareOfColors(double open) => _shareOf(open, 0.15);
 
 /// What is left of something that goes too far. This starts at the same speed,
 /// and never gets to a tenth.
@@ -337,64 +756,158 @@ double _limited(double more) => more / (1 + 10 * more);
 /// How much there is of something that comes or goes while a popup is on its way
 /// from a place [from] to another one.
 double _shareOf(double open, [double from = 0, double to = 1]) =>
-    clampDouble((open - from) / (to - from), 0, 1);
+    from == to ? 1 : clampDouble((open - from) / (to - from), 0, 1);
 
 int _alphaOf(double share) => (share * 255).round();
+
+/// Something that is around everything in a popup.
+abstract interface class _InPopup {
+  /// What has opened that.
+  Opener get openedBy;
+}
+
+/// Is around everything in a popup that doesn't have to grow out of its button.
+/// Something else that this opens can still go back to the button.
+class OpenedBy extends SingleChildRenderObjectWidget {
+  /// Creates the content of a popup.
+  const OpenedBy(this.opener, {super.key, required super.child});
+
+  /// What has opened it.
+  final Opener opener;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderOpenedBy(opener);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderOpenedBy).openedBy = opener;
+}
+
+class _RenderOpenedBy extends RenderProxyBox implements _InPopup {
+  _RenderOpenedBy(this.openedBy);
+
+  @override
+  Opener openedBy;
+}
+
+/// Something to press that can turn into what it opens.
+class CanOpen extends StatefulWidget {
+  /// Builds something with its [opener]. Without one, it gets its own.
+  const CanOpen({super.key, this.opener, required this.builder});
+
+  /// What the popup finds it with.
+  final Opener? opener;
+
+  /// Builds it. The opener needs to know what it does, see [Opener.around], and
+  /// what its box looks like, see `Part.opener`.
+  final Widget Function(BuildContext context, Opener opener) builder;
+
+  @override
+  State<CanOpen> createState() => _CanOpenState();
+}
+
+class _CanOpenState extends State<CanOpen> {
+  late final _own = Opener();
+
+  @override
+  Widget build(BuildContext context) {
+    final opener = widget.opener ?? _own;
+    return ButtonReach(opener: opener, child: widget.builder(context, opener));
+  }
+}
+
+/// Is around everything of a button that somebody can press.
+///
+/// While something else is there instead of the button, nobody can press that,
+/// and a screen reader doesn't find it. Most of the time, it is behind the other
+/// thing anyway. But it can also be in front of all pages, such as the bubble of
+/// a chat.
+class ButtonReach extends SingleChildRenderObjectWidget {
+  /// Creates the outside of a button.
+  const ButtonReach({super.key, required this.opener, required super.child});
+
+  /// What the popup finds it with.
+  final Opener opener;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderButtonReach(opener);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderButtonReach).opener = opener;
+}
 
 /// The space of a button that can turn into a popup.
 class ButtonSpace extends SingleChildRenderObjectWidget {
   /// Creates the space around everything that belongs to the button.
-  const ButtonSpace({super.key, required this.growth, required super.child});
+  const ButtonSpace({super.key, required this.opener, required super.child});
 
-  /// What the popup knows about it.
-  final Growth growth;
+  /// What the popup finds it with.
+  final Opener opener;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderButtonSpace(growth);
+      _RenderButtonSpace(opener);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderButtonSpace).growth = growth;
+      (renderObject as _RenderButtonSpace).opener = opener;
 }
 
-/// A button that can turn into a popup.
-class GrowingButton extends SingleChildRenderObjectWidget {
+/// The frame of a button that can turn into a popup.
+class ButtonFrame extends SingleChildRenderObjectWidget {
   /// Creates the box of a button that has this [look], or a whole button that
   /// an app has brought along.
-  const GrowingButton({
+  const ButtonFrame({
     super.key,
-    required this.growth,
+    required this.opener,
     required this.look,
+    this.states = const {},
     required super.child,
   });
 
-  /// What the popup knows about it.
-  final Growth growth;
+  /// What the popup finds it with.
+  final Opener opener;
 
   /// What its box looks like. This has to come from `lookInside`.
   final Style? look;
 
+  /// The states of the button.
+  final Set<WidgetState> states;
+
+  /// The popup grows out of what it looks like when nobody presses it. Otherwise,
+  /// the color for that would fill the whole popup, and it only begins to show
+  /// after a short tap.
+  Opener get _informed {
+    final isPressed = states.contains(WidgetState.pressed);
+    if (!isPressed || opener._look == null) opener.look = look;
+    return opener;
+  }
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrowingButton(growth.._setLook(look));
+      _RenderButtonFrame(_informed, Directionality.maybeOf(context));
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderGrowingButton).growth = growth.._setLook(look);
+      (renderObject as _RenderButtonFrame)
+        ..opener = _informed
+        .._direction = Directionality.maybeOf(context);
 }
 
 /// Something that the popup has to find.
 abstract class _RenderPlace extends RenderProxyBox {
-  _RenderPlace(this._growth);
+  _RenderPlace(this._opener);
 
-  Growth _growth;
-  set growth(Growth value) {
-    if (value == _growth) return;
+  Opener _opener;
+  set opener(Opener value) {
+    if (value == _opener) return;
     if (attached) _leave();
-    _growth = value;
+    _opener = value;
     if (attached) _join();
-    markNeedsPaint();
+    _update();
   }
 
   /// How large it is. Flutter only lets a parent ask for the size itself.
@@ -402,6 +915,12 @@ abstract class _RenderPlace extends RenderProxyBox {
 
   void _join();
   void _leave();
+
+  /// Draws it again when a popup has come or gone.
+  void _update() {
+    markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
 
   @override
   void attach(PipelineOwner owner) {
@@ -420,48 +939,112 @@ abstract class _RenderPlace extends RenderProxyBox {
     super.performLayout();
     known = Size.copy(size);
   }
+
+  /// Something in there can be easier to hit than it looks, and reach into the
+  /// padding around this.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      child?.hitTest(result, position: position) ?? false;
 }
 
 class _RenderButtonSpace extends _RenderPlace {
-  _RenderButtonSpace(super._growth);
+  _RenderButtonSpace(super._opener);
 
   @override
-  void _join() => _growth._space = this;
+  void _join() => _opener._space = this;
 
   @override
   void _leave() {
-    if (_growth._space == this) _growth._space = null;
+    if (_opener._space == this) _opener._space = null;
   }
 }
 
-class _RenderGrowingButton extends _RenderPlace {
-  _RenderGrowingButton(super._growth);
+class _RenderButtonReach extends _RenderPlace {
+  _RenderButtonReach(super._opener);
+
+  bool get _isGone => _opener._growth?._isInstead ?? false;
+  bool _wasGone = false;
 
   @override
-  void _join() => _growth._button = this;
+  void _join() => _opener._reach = this;
 
   @override
   void _leave() {
-    if (_growth._button == this) _growth._button = null;
+    if (_opener._reach == this) _opener._reach = null;
   }
 
-  /// Draws it again when a popup has come or gone.
+  @override
   void _update() {
-    markNeedsCompositingBitsUpdate();
-    markNeedsPaint();
+    if (_isGone == _wasGone) return;
+    _wasGone = !_wasGone;
+    markNeedsSemanticsUpdate();
   }
 
   @override
-  bool get alwaysNeedsCompositing => _growth._popup != null;
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      !_isGone && super.hitTest(result, position: position);
 
   @override
-  bool paintsChild(RenderBox child) =>
-      _alphaOf(_growth._visibilityOfButton) > 0;
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (!_isGone) super.visitChildrenForSemantics(visitor);
+  }
+}
 
-  /// Whether the popup has drawn it the last time, and otherwise its scale.
-  (bool, double)? _shown;
+class _RenderButtonFrame extends _RenderPlace {
+  _RenderButtonFrame(super._opener, this._direction);
 
-  (bool, double) get _shows => (_growth._isLifted, _growth._scaleOfButton);
+  /// In which direction somebody reads it.
+  TextDirection? _direction;
+
+  Growth? get _growth => _opener._growth;
+
+  /// The way back from where its look has moved it to, for example because it is
+  /// turned around. The [size] is how large the popup sees it, because the box of
+  /// that begins with the same size and the same look.
+  Matrix4 _wayBack(Size size) {
+    final Style(:offset, :offsetFraction, :scale, :turns, :transformAlignment) =
+        _opener._look ?? const Style();
+    final middle = (transformAlignment ?? Alignment.center)
+        .resolve(_direction)
+        .alongSize(size);
+    final Offset(:dx, :dy) =
+        middle +
+        (offset ?? Offset.zero) +
+        (offsetFraction ?? Offset.zero).scale(size.width, size.height);
+    final way = Matrix4.translationValues(dx, dy, 0)
+      ..rotateZ((turns ?? 0) * 2 * pi)
+      ..scaleByDouble(scale ?? 1, scale ?? 1, 1, 1)
+      ..translateByDouble(-middle.dx, -middle.dy, 0, 1);
+    return way.invert() == 0 ? Matrix4.identity() : way;
+  }
+
+  @override
+  void _join() => _opener._button = this;
+
+  @override
+  void _leave() {
+    if (_opener._button == this) _opener._button = null;
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => _opener._open > 0;
+
+  @override
+  bool paintsChild(RenderBox child) => switch (_growth) {
+    final growth? =>
+      _alphaOf(max(growth._visibilityOfButton, growth._visibilityLeft)) > 0,
+    null => true,
+  };
+
+  final _leaders = Leaders();
+
+  /// How visible it was in the page the last time, and its scale there.
+  (int, double)? _shown;
+
+  (int, double) get _shows => switch (_growth) {
+    final growth? => (_alphaOf(growth._visibilityLeft), growth._scaleOfButton),
+    null => (255, 1),
+  };
 
   /// Draws it again if that has changed. Otherwise, the page stays as it is
   /// while the popup moves.
@@ -471,110 +1054,169 @@ class _RenderGrowingButton extends _RenderPlace {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final (isLifted, scale) = _shown = _shows;
-    if (_growth._popup != null) _growth._inPage.paint(context);
-    if (isLifted) return;
-    if (scale == 1) return super.paint(context, offset);
-    // Nobody else has to know about this. It is only for a moment.
-    final Offset(:dx, :dy) = size.center(Offset.zero);
-    context.pushTransform(
-      needsCompositing,
-      offset,
-      Matrix4.translationValues(dx, dy, 0)
-        ..scaleByDouble(scale, scale, 1, 1)
-        ..translateByDouble(-dx, -dy, 0, 1),
-      super.paint,
-    );
+    final (alpha, scale) = _shown = _shows;
+    if (_opener._open > 0) _opener._mark.paint(context);
+    if (alpha == 0) return _leaders.stay(this, context, offset);
+    if (alpha < 255) {
+      context.pushOpacity(offset, alpha, super.paint);
+    } else if (scale == 1) {
+      super.paint(context, offset);
+    } else {
+      final to = _scaledBy(scale);
+      context.pushTransform(needsCompositing, offset, to, super.paint);
+    }
+    _leaders.comeBack();
   }
 
-  /// Draws it in the [popup], where it is in the page. If its frame [grows], only
-  /// what is in there stays in its place.
+  /// Nobody else has to know about this. It is only for a moment.
+  Matrix4 _scaledBy(double scale) {
+    final Offset(:dx, :dy) = size.center(Offset.zero);
+    return Matrix4.translationValues(dx, dy, 0)
+      ..scaleByDouble(scale, scale, 1, 1)
+      ..translateByDouble(-dx, -dy, 0, 1);
+  }
+
+  /// Draws it in the [popup], where it is in the page, or as far away from there
+  /// as it [moves]. Its frame [grows] in the meantime, without what is in there.
   void _paintIn(
     _RenderGrowingPopup popup,
     PaintingContext context,
     Offset offset, {
-    Matrix4? grows,
+    required Matrix4? grows,
+    required Matrix4 moves,
   }) {
-    final alpha = _alphaOf(_growth._visibilityOfButton);
-    final way = alpha == 0 ? null : wayBetween(this, popup);
+    final way = wayBetween(this, popup);
     if (way == null) return;
+    final growth = popup.growth;
+    way.multiply(_scaledBy(growth._scaleOfButton));
     final part = visiblePartOf(this, other: popup);
-    // Nobody knows whether there is a layer in it, so all of these have one.
-    void paintThere(PaintingContext context, Offset offset) =>
-        context.pushTransform(
-          true,
-          offset,
-          grows == null ? way : (grows.clone()..multiply(way)),
-          (context, offset) => part == null
-              ? super.paint(context, offset)
-              : context.pushClipRect(true, offset, part, super.paint),
-        );
-    final content = grows == null ? null : _growth._buttonContent;
-    content?._stayIn(popup, grows!);
-    alpha == 255
-        ? paintThere(context, offset)
-        : context.pushOpacity(offset, alpha, paintThere);
-    content?._back = null;
+    Layer draw(double visibility, Matrix4 to, PaintingContextCallback paint) {
+      final alpha = _alphaOf(visibility);
+      // Nobody knows whether there is a layer in it, so all of these have one.
+      Layer paintThere(PaintingContext context, Offset offset) =>
+          context.pushTransform(
+            true,
+            offset,
+            to.multiplied(way),
+            part == null
+                ? paint
+                : (context, offset) =>
+                      context.pushClipRect(true, offset, part, paint),
+          )!;
+      return alpha == 255
+          ? paintThere(context, offset)
+          : context.pushOpacity(offset, alpha, paintThere);
+    }
+
+    final visibility = growth._visibilityOfButton;
+    growth._isInSight = _alphaOf(visibility) > 0;
+    if (!growth._isInSight) return _leaders.leave(const []);
+    if (!growth._isTakenApart) {
+      return _leaders.leave([draw(visibility, moves, super.paint)]);
+    }
+    // Its look can also make what is in there translucent. Only the frame knows
+    // how much, so it is still there when nobody can see it any more.
+    final frame = draw(growth._visibilityOfFrame, grows ?? moves, super.paint);
+    final share = _opener._markInFrame.visibilityIn(frame);
+    _leaders.leave([
+      frame,
+      if (share > 0) draw(visibility * share, moves, _paintContent),
+    ]);
+  }
+
+  void _paintContent(PaintingContext context, Offset offset) {
+    final content = _opener._content!, edge = _edgeOfContent;
+    void paint(PaintingContext context, Offset offset) => context.pushTransform(
+      true,
+      offset,
+      content.getTransformTo(this),
+      content._paintIn,
+    );
+    edge == null
+        ? paint(context, offset)
+        : context.pushClipPath(true, offset, edge.getBounds(), edge, paint);
+  }
+
+  /// Where the look cuts off what is in the frame. Null if it doesn't do that.
+  Path? get _edgeOfContent {
+    final Style(:clipBehavior, :shape, :side) = _opener._look!;
+    if ((clipBehavior ?? Clip.none) == Clip.none) return null;
+    final border = switch (shape ?? const RoundedRectangleBorder()) {
+      // Its line is in front of that.
+      final OutlinedBorder shape when side?.color.a == 1 => shape.copyWith(
+        side: side,
+      ),
+      final shape => shape,
+    };
+    return border
+        .getInnerPath(Offset.zero & size, textDirection: _direction)
+        .transform((_wayBack(size)..invert()).storage);
   }
 }
 
 /// What is in the frame of a button that can turn into a popup, such as an icon
 /// or a text.
 class ButtonContent extends SingleChildRenderObjectWidget {
-  /// Creates the content of a [GrowingButton].
-  const ButtonContent({super.key, required this.growth, required super.child});
+  /// Creates the content of a [ButtonFrame].
+  const ButtonContent({super.key, required this.opener, required super.child});
 
-  /// What the popup knows about it.
-  final Growth growth;
+  /// What the popup finds it with.
+  final Opener opener;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderButtonContent(growth);
+      _RenderButtonContent(opener);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderButtonContent).growth = growth;
+      (renderObject as _RenderButtonContent).opener = opener;
 }
 
 class _RenderButtonContent extends _RenderPlace {
-  _RenderButtonContent(super._growth);
+  _RenderButtonContent(super._opener);
 
   @override
-  void _join() => _growth._buttonContent = this;
+  void _join() => _opener._content = this;
 
   @override
   void _leave() {
-    if (_growth._buttonContent == this) _growth._buttonContent = null;
+    if (_opener._content == this) _opener._content = null;
   }
 
-  /// The way back to its place from where the frame would take it.
-  Matrix4? _back;
+  /// Whether the popup draws this now, and not the frame around it.
+  bool get _isInPopup => switch (_opener._growth) {
+    final growth? =>
+      growth._isTakenApart && _alphaOf(growth._visibilityLeft) == 0,
+    null => false,
+  };
 
-  void _stayIn(_RenderGrowingPopup popup, Matrix4 grows) {
-    final way = wayBetween(this, popup), back = Matrix4.identity();
-    if (way == null || back.copyInverse(grows) == 0) return;
-    final start = Matrix4.identity();
-    if (start.copyInverse(way) != 0) {
-      _back = start..multiply(back..multiply(way));
-    }
+  /// Whether that was so when the frame was drawn the last time. Between that
+  /// and this, there can be layers that nobody draws again.
+  bool _wasInPopup = false;
+
+  /// Draws it again if that has changed.
+  void _follow() {
+    if (_isInPopup != _wasInPopup) markNeedsPaint();
   }
 
   @override
-  void paint(PaintingContext context, Offset offset) => switch (_back) {
-    null => super.paint(context, offset),
-    final back => context.pushTransform(
-      needsCompositing,
-      offset,
-      back,
-      super.paint,
-    ),
-  };
+  bool get alwaysNeedsCompositing => _opener._open > 0;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_opener._open > 0) _opener._markInFrame.paint(context);
+    _wasInPopup = _isInPopup;
+    if (!_wasInPopup) super.paint(context, offset);
+  }
+
+  void _paintIn(PaintingContext context, Offset offset) =>
+      super.paint(context, offset);
 }
 
 /// The space of a popup that has grown out of a button.
 ///
 /// It has the size of the open popup from the start. The box in it moves there
-/// from the button, and what is in that has its final place already.
+/// from the button, and what is in that has its final size already.
 class GrowingPopup extends SingleChildRenderObjectWidget {
   /// Creates the space around the [child], which is the box of the popup.
   const GrowingPopup({
@@ -583,6 +1225,7 @@ class GrowingPopup extends SingleChildRenderObjectWidget {
     required this.open,
     required this.slides,
     required this.margin,
+    this.shade,
     required super.child,
   });
 
@@ -598,27 +1241,40 @@ class GrowingPopup extends SingleChildRenderObjectWidget {
   /// The space around the open box.
   final EdgeInsets margin;
 
+  /// What makes everything behind a page darker while that opens.
+  final Color? shade;
+
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrowingPopup(growth, open, slides: slides, margin: margin);
+  RenderObject createRenderObject(BuildContext context) => _RenderGrowingPopup(
+    growth,
+    open,
+    slides: slides,
+    margin: margin,
+    shade: shade,
+  );
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
       (renderObject as _RenderGrowingPopup)
         ..open = open
         ..slides = slides
-        ..margin = margin;
+        ..margin = margin
+        ..shade = shade;
 }
 
-class _RenderGrowingPopup extends RenderProxyBox {
+class _RenderGrowingPopup extends RenderShiftedBox implements _InPopup {
   _RenderGrowingPopup(
     this.growth,
     this._open, {
     required this._slides,
     required this._margin,
-  });
+    required this._shade,
+  }) : super(null);
 
   final Growth growth;
+
+  @override
+  Opener get openedBy => growth._opener;
 
   Animation<double> _open;
   set open(Animation<double> value) {
@@ -645,40 +1301,72 @@ class _RenderGrowingPopup extends RenderProxyBox {
     markNeedsLayout();
   }
 
+  Color? _shade;
+  set shade(Color? value) {
+    if (value == _shade) return;
+    _shade = value;
+    markNeedsPaint();
+  }
+
+  /// Whether it has got to its place, or back to its button. Many motions go a
+  /// little too far and come back, but if it also got smaller again, there would
+  /// be a gap beside a page or a sheet. And the button would get out of its place.
+  bool _isThere = false, _isBack = false;
+
   void _move() {
+    final opens = _open.isForwardOrCompleted;
+    _isThere = opens && (_isThere || _open.value >= 1);
+    _isBack = !opens && (_isBack || _open.value <= 0);
     markNeedsLayout();
     growth
-      .._visibilityInPage =
-          growth._inPage.visibilityBeside(growth._inFront) ??
-          growth._visibilityInPage
-      .._content?.markNeedsPaint()
-      .._button?._follow();
+      .._lookAtPage()
+      .._content?.markNeedsPaint();
   }
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _open.addListener(_move);
+    for (final opener in growth._all) {
+      opener._onOpen();
+    }
     growth
       .._popup = this
-      .._visibilityInPage = 1
-      .._button?._update();
+      .._visibilityInPage = null
+      .._join();
   }
 
   @override
   void detach() {
     _open.removeListener(_move);
+    for (final opener in growth._all) {
+      opener._onClosed();
+    }
     if (growth._popup == this) {
       growth
         .._popup = null
         .._corner = null
-        .._button?._update();
+        .._leave();
+      // The next time, a menu can grow out of its button again.
+      if (growth.isBeside) growth._setLost(null);
     }
     super.detach();
   }
 
   /// How far the box is on its way.
-  double get _way => _slides ? _wayAt(_open.value) : 1;
+  double get _way {
+    if (!_slides || growth.isApart) return 1;
+    return _isBack ? 0 : max(_isThere ? 1 : 0, _wayAt(_open.value));
+  }
+
+  /// Whether it is drawn at all. Before Flutter opens a page, it looks for the
+  /// final places of everything on it. For that, it lays out all of it once.
+  bool get _isOnStage {
+    for (RenderObject? node = parent; node != null; node = node.parent) {
+      if (node is RenderOffstage && node.offstage) return false;
+    }
+    return true;
+  }
 
   RenderBox get _inside => growth._content!;
 
@@ -727,6 +1415,11 @@ class _RenderGrowingPopup extends RenderProxyBox {
       _layOutBox(closed ?? content.known, content.known);
     }
     size = constraints.constrain(_margin.inflateSize(content.known));
+    // Only now, it is sure whether this is drawn at all.
+    growth
+      .._button?._follow()
+      .._buttonContent?._follow()
+      .._opener._reach?._update();
   }
 
   void _layOutBox(Size closed, Size open) {
@@ -744,10 +1437,13 @@ class _RenderGrowingPopup extends RenderProxyBox {
     );
   }
 
+  /// Where the open box is.
+  Offset get _end => _margin.topLeft;
+
   /// Where the box is at the moment. Each of its sides is on a straight way from
   /// the button to its final place.
   Offset get _place {
-    final way = _way, end = _margin.topLeft;
+    final way = _way, end = _end;
     final start = way == 1 ? null : growth._buttonIn(this)?.topLeft;
     return Offset.lerp(start ?? end, end, way)!;
   }
@@ -772,7 +1468,17 @@ class _RenderGrowingPopup extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    growth._inFront.paint(context);
+    if ((_shade, _shareOf(_open.value)) case (final shade?, final share)
+        when share > 0 && share < 1 && !growth.isApart) {
+      // A finger can push the page to the side, but not this.
+      context.canvas.drawRect(
+        (offset & size).inflate(size.width),
+        Paint()..color = shade.withValues(alpha: shade.a * share),
+      );
+    }
+    growth
+      .._inFront.paint(context)
+      .._lookForButton(this);
     final place = _place, closed = growth._buttonIn(this);
     _closed = closed?.size;
     final button = growth._button;
@@ -781,13 +1487,18 @@ class _RenderGrowingPopup extends RenderProxyBox {
     if (!growth._isLifted || button == null || closed == null) {
       return paintBox(context, offset);
     }
-    // From the button to the box, as large as that is at the moment.
+    // From the button to the box, as large as that is at the moment. The look of
+    // both of them can also move them away from their places.
+    final canGrow = _slides && !closed.isEmpty;
     final Size(:width, :height) = child!.size;
-    final grows = !_slides || closed.isEmpty
-        ? null
-        : (Matrix4.translationValues(place.dx, place.dy, 0)
-            ..scaleByDouble(width / closed.width, height / closed.height, 1, 1)
-            ..translateByDouble(-closed.left, -closed.top, 0, 1));
+    Matrix4 to(double x, double y) =>
+        Matrix4.translationValues(place.dx, place.dy, 0)
+          ..multiply(growth._content!.getTransformTo(child))
+          ..scaleByDouble(x, y, 1, 1)
+          ..multiply(button._wayBack(closed.size))
+          ..translateByDouble(-closed.left, -closed.top, 0, 1);
+    final zoom = width / closed.width;
+    final grows = canGrow ? to(zoom, height / closed.height) : null;
     final part = grows == null
         ? null
         : _partOf(button, place & child!.size, grows);
@@ -798,14 +1509,15 @@ class _RenderGrowingPopup extends RenderProxyBox {
       this,
       context,
       offset,
-      grows: growth._isFrameGrowing ? grows : null,
+      grows: grows,
+      moves: growth.isBeside || !canGrow ? Matrix4.identity() : to(zoom, zoom),
     );
   }
 
   /// Which part of the [box] there is to see, if something cuts off a part of
   /// the [button]. For example, half of it is scrolled away. Then the box also
   /// comes out of the other half, and only covers more from there.
-  Rect? _partOf(_RenderGrowingButton button, Rect box, Matrix4 grows) {
+  Rect? _partOf(_RenderButtonFrame button, Rect box, Matrix4 grows) {
     final whole = Offset.zero & button.known;
     final part = visiblePartOf(button, other: this)?.intersect(whole);
     final way = part == null || part == whole ? null : wayBetween(button, this);
@@ -829,8 +1541,9 @@ class _RenderGrowingPopup extends RenderProxyBox {
 
 /// What is in the box of a popup that has grown out of a button.
 ///
-/// While the box gets larger, its content already is where it will be in the
-/// end, so the box uncovers it.
+/// It has its final layout from the start. Beside the button, it also is where it
+/// will be in the end, so the box uncovers it. Otherwise, it gets larger along
+/// with the box, and always is as wide as that.
 class Grown extends SingleChildRenderObjectWidget {
   /// Creates the content of a popup. The [child] says how large that is.
   const Grown({super.key, required this.growth, required super.child});
@@ -842,8 +1555,8 @@ class Grown extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderGrown(growth);
 }
 
-class _RenderGrown extends RenderProxyBox {
-  _RenderGrown(this.growth);
+class _RenderGrown extends RenderShiftedBox {
+  _RenderGrown(this.growth) : super(null);
 
   final Growth growth;
 
@@ -885,19 +1598,39 @@ class _RenderGrown extends RenderProxyBox {
   /// How far it is from here to the place where it will be in the end. This is
   /// right at the edge of the box, so it is only the way of that.
   Offset get _place => switch (growth._popup) {
-    final popup? => popup._margin.topLeft - popup._place,
-    null => Offset.zero,
+    final popup? when growth.isBeside => popup._end - popup._place,
+    _ => Offset.zero,
   };
 
-  @override
-  void applyPaintTransform(RenderObject child, Matrix4 transform) {
+  /// How large it looks, compared with its layout.
+  double get _zoom =>
+      growth.isBeside || known.width == 0 ? 1 : size.width / known.width;
+
+  Matrix4 get _way {
     final Offset(:dx, :dy) = _place;
-    transform.translateByDouble(dx, dy, 0, 1);
+    final zoom = _zoom;
+    return Matrix4.translationValues(dx, dy, 0)
+      ..scaleByDouble(zoom, zoom, 1, 1);
   }
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) =>
+      transform.multiply(_way);
+
+  /// A screen reader says the name of a page or a dialog when that opens. So the
+  /// name has to be there from the start, also if the box doesn't get to it yet.
+  @override
+  Rect? describeSemanticsClip(RenderObject? child) => size == known
+      ? null
+      : MatrixUtils.transformRect(_way, Offset.zero & known);
 
   /// How visible it is. It only comes when the button has gone.
   double get _visibility => switch (growth._popup) {
-    final popup? when popup._slides => _shareOf(popup._open.value, 0.3, 0.8),
+    final popup? when popup._slides && !growth.isApart => _shareOf(
+      popup._open.value,
+      0.3,
+      0.8,
+    ),
     _ => 1,
   };
 
@@ -915,8 +1648,8 @@ class _RenderGrown extends RenderProxyBox {
       // Nobody can choose what isn't there yet.
       _visibility == 1 &&
       !_isSecondTap(position) &&
-      result.addWithPaintOffset(
-        offset: _place,
+      result.addWithPaintTransform(
+        transform: _way,
         position: position,
         hitTest: (result, position) =>
             child!.hitTest(result, position: position),
@@ -932,16 +1665,14 @@ class _RenderGrown extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final alpha = _alphaOf(_visibility), place = offset + _place;
+    final alpha = _alphaOf(_visibility), place = _place, isZoomed = _zoom != 1;
+    void paintAll(PaintingContext context, Offset offset) => isZoomed
+        ? context.pushTransform(true, offset, _way, super.paint)
+        : super.paint(context, offset + place);
     _layer.layer = alpha == 0 || alpha == 255
         ? null
-        : context.pushOpacity(
-            place,
-            alpha,
-            super.paint,
-            oldLayer: _layer.layer,
-          );
-    if (alpha == 255) super.paint(context, place);
+        : context.pushOpacity(offset, alpha, paintAll, oldLayer: _layer.layer);
+    if (alpha == 255) paintAll(context, offset);
   }
 
   @override

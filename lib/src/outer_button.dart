@@ -1,3 +1,4 @@
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/row_actions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -24,6 +25,7 @@ class OuterButton extends StatefulWidget {
     this.onStatesChanged,
     this.focusNode,
     this.autofocus = false,
+    this.opener,
     required this.builder,
   });
 
@@ -50,6 +52,10 @@ class OuterButton extends StatefulWidget {
   /// Whether it has the focus at the start.
   final bool autofocus;
 
+  /// What finds the box of the button, so that something can grow out of that.
+  /// See `Part.opener`.
+  final Opener? opener;
+
   /// Builds what is in it.
   final Widget Function(BuildContext context, Set<WidgetState> states) builder;
 
@@ -65,8 +71,16 @@ class _OuterButtonState extends State<OuterButton> {
       _isElsewhere ? states.difference({WidgetState.pressed}) : states;
 
   @override
-  Widget build(BuildContext context) => RawButton(
-    onPressed: widget.onPressed,
+  Widget build(BuildContext context) => switch (widget.opener) {
+    final opener? => ButtonReach(
+      opener: opener,
+      child: _build(() => opener.press(widget.onPressed)),
+    ),
+    null => _build(widget.onPressed),
+  };
+
+  Widget _build(VoidCallback onPressed) => RawButton(
+    onPressed: onPressed,
     enabled: widget.enabled,
     selected: widget.selected ?? false,
     semanticSelected: widget.selected,

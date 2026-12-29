@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:animated_styled_ui/src/above.dart';
 import 'package:animated_styled_ui/src/components/button.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/page.dart';
@@ -43,6 +44,12 @@ import 'package:ui_core/ui_core.dart';
 ///
 /// The [titleStyle] goes on top of [StyledThemeData.dialogTitle].
 ///
+/// If it [morphs], it grows out of what somebody has just pressed: a button, a
+/// card, a row of a list, or an item of a menu. When it closes, it goes back
+/// into that. The app doesn't have to say what it was. If there is nothing like
+/// that, the dialog opens as always. The default is
+/// [StyledThemeData.popupsMorph].
+///
 /// The dialog has the themes and the texts of the page that opens it. It is in
 /// front of the whole app, so also of a bar at the bottom.
 Future<T?> showStyledDialog<T>({
@@ -55,8 +62,10 @@ Future<T?> showStyledDialog<T>({
   bool isScrollable = true,
   bool barrierDismissible = true,
   Color barrierColor = const Color(0x66000000),
+  bool? morphs,
 }) => openDialog(
   context: context,
+  morphs: morphs,
   lookOf: (context) => _lookOf(context, style),
   title: title,
   titleStyle: titleStyle,
@@ -143,7 +152,8 @@ class StyledAlertAction<T> with Diagnosticable {
 /// use [showStyledDialog] with some buttons of your own.
 ///
 /// The styles go on top of [StyledThemeData.dialog] and
-/// [StyledThemeData.dialogTitle].
+/// [StyledThemeData.dialogTitle]. If it [morphs], it grows out of what somebody
+/// has just pressed, see [showStyledDialog].
 Future<T?> showStyledAlert<T>({
   required BuildContext context,
   required String title,
@@ -154,8 +164,10 @@ Future<T?> showStyledAlert<T>({
   Style? titleStyle,
   bool barrierDismissible = false,
   Color barrierColor = const Color(0x66000000),
+  bool? morphs,
 }) => openDialog(
   context: context,
+  morphs: morphs,
   lookOf: (context) => _lookOf(context, style),
   isAlert: true,
   // The texts scroll on their own, so the buttons are always there.
@@ -174,6 +186,7 @@ Future<T?> showStyledAlert<T>({
 /// Opens something in front of the page that looks as [lookOf] says.
 Future<T?> openDialog<T>({
   required BuildContext context,
+  required bool? morphs,
   required Style Function(BuildContext context) lookOf,
   String? title,
   Style? titleStyle,
@@ -187,6 +200,7 @@ Future<T?> openDialog<T>({
   final navigator = Navigator.of(context, rootNavigator: true);
   final page = PageStyles.of(context, to: navigator.context);
   final Style(:motion, :hidden) = lookOf(pageOf(context));
+  final growth = growthIn(context, navigator: navigator, morphs: morphs);
   return navigator.push(
     RawModalDialogRoute<T>(
       isAlert: isAlert,
@@ -198,6 +212,7 @@ Future<T?> openDialog<T>({
       builder: (context, details) => LikePage(
         styles: page,
         child: _DialogBox(
+          growth: growth,
           open: details.animation,
           lookOf: lookOf,
           title: title,
@@ -233,8 +248,9 @@ Style _lookOf(BuildContext context, Style? own) {
   );
 }
 
-class _DialogBox extends StatelessWidget {
+class _DialogBox extends StatefulWidget {
   const _DialogBox({
+    required this.growth,
     required this.open,
     required this.lookOf,
     required this.title,
@@ -243,6 +259,7 @@ class _DialogBox extends StatelessWidget {
     required this.child,
   });
 
+  final Growth? growth;
   final Animation<double> open;
   final Style Function(BuildContext context) lookOf;
   final String? title;
@@ -251,8 +268,20 @@ class _DialogBox extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_DialogBox> createState() => _DialogBoxState();
+}
+
+class _DialogBoxState extends State<_DialogBox> {
+  @override
+  void dispose() {
+    widget.growth?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final look = lookOf(context);
+    final _DialogBox(:title, :titleStyle) = widget;
+    final look = widget.lookOf(context);
     // The keyboard and the edges of the screen are outside of the dialog.
     return Padding(
       padding: MediaQuery.viewInsetsOf(context) + MediaQuery.paddingOf(context),
@@ -272,14 +301,15 @@ class _DialogBox extends StatelessWidget {
             look: look,
             child: Surface(
               look: lookInside(look),
-              open: open,
-              isScrollable: isScrollable,
+              open: widget.open,
+              growth: widget.growth,
+              isScrollable: widget.isScrollable,
               isPrimary: true,
               title: switch (title) {
                 final title? => SurfaceTitle(title, style: titleStyle, gap: 8),
                 null => null,
               },
-              child: child,
+              child: widget.child,
             ),
           ),
         ),

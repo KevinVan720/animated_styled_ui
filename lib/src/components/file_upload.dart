@@ -9,6 +9,7 @@ import 'package:animated_styled_ui/src/components/progress_bar.dart';
 import 'package:animated_styled_ui/src/dashed_border.dart';
 import 'package:animated_styled_ui/src/field_box.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/inner_button.dart';
 import 'package:animated_styled_ui/src/known.dart';
 import 'package:animated_styled_ui/src/look.dart';
@@ -484,6 +485,7 @@ class _FileRowState extends State<_FileRow> {
   /// The box moves on if it turns into a button, such as when all of the file
   /// has arrived.
   final _box = GlobalKey();
+  final _opener = Opener();
 
   /// Whether a mouse is on the cross. Then only the cross shows that.
   bool _isOnCross = false;
@@ -498,6 +500,7 @@ class _FileRowState extends State<_FileRow> {
         final onPressed? => OuterButton(
           onPressed: onPressed,
           focusNode: widget.nodes.row,
+          opener: _opener,
           builder: (context, states) => _buildBox(context, {
             ...facts,
             ...states.difference({if (_isOnCross) WidgetState.hovered}),
@@ -567,6 +570,7 @@ class _FileRowState extends State<_FileRow> {
       key: _box,
       look: look,
       states: states,
+      opener: _opener,
       leading: leading ?? const StyledGlyph(StyledGlyph.file),
       trailing: InnerButtons([
         MouseRegion(

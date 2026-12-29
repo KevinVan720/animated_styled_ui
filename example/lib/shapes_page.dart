@@ -5,6 +5,7 @@ import 'scenes/day.dart';
 import 'scenes/flower.dart';
 import 'scenes/garden.dart';
 import 'scenes/island.dart';
+import 'scenes/letters.dart';
 import 'scenes/loading.dart';
 import 'scenes/menu.dart';
 import 'scenes/mood.dart';
@@ -24,6 +25,7 @@ class ShapesPage extends StatelessWidget {
       [
         DayScene(),
         MenuScene(),
+        LettersScene(),
         PostcardsScene(),
         IslandScene(),
         TicketScene(),
@@ -45,6 +47,7 @@ class ShapesPage extends StatelessWidget {
         LoadingScene(),
       ],
       [
+        LettersScene(),
         PostcardsScene(),
         IslandScene(),
         GardenScene(),
@@ -54,7 +57,7 @@ class ShapesPage extends StatelessWidget {
     ],
     [
       [DayScene(), MenuScene(), TicketScene(), LoadingScene()],
-      [PostcardsScene(), PlacesScene(), PartsScene()],
+      [LettersScene(), PostcardsScene(), PlacesScene(), PartsScene()],
       [GardenScene(), MoodScene(), IslandScene(), FlowerScene()],
     ],
   ];

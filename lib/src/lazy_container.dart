@@ -1,3 +1,4 @@
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
@@ -255,12 +256,13 @@ class _LazyContainerState extends State<LazyContainer> {
   }
 
   /// The [content], which knows what is around it. A single text doesn't have to.
-  Widget _inBox(Widget content) => widget.child is Text
-      ? content
-      : Ground.inBox(
-          context,
-          look: widget.style,
-          color: widget.ground,
-          child: content,
-        );
+  Widget _inBox(Widget content) => switch (widget.child) {
+    Text() || ButtonContent(child: Text()) => content,
+    _ => Ground.inBox(
+      context,
+      look: widget.style,
+      color: widget.ground,
+      child: content,
+    ),
+  };
 }

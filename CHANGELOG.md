@@ -1,3 +1,25 @@
+## [1.3.0] - 12/29/2026
+
+- **Dialogs, sheets and pages can grow out of what opens them.** With `morphs: true`, a
+  dialog, an alert, a sheet, an action sheet or a command palette comes out of what
+  somebody has just pressed, and goes back into it when it closes. That can be a button,
+  a card, a row of a list or a table, an item of a menu, and so on. The app doesn't have
+  to say what it was.
+- `StyledPageRoute` and `StyledPage` can do the same. On an iPhone, a finger can also
+  push such a page back into its card.
+- If your theme has `popupsMorph`, that is also for dialogs and sheets now, and not only
+  for menus and popovers. Any of them opens as before with `morphs: false`.
+- **Fixed:**
+  - If somebody closes a page while it still opens, it goes back from where it is. It has
+    jumped before.
+  - In an app that is read from right to left, the texts of a menu that grows out of its
+    button stay at their place.
+  - A hint that follows something in the button of such a menu, for example its icon,
+    stays there while that is open. It has jumped to the corner of the screen before.
+  - When somebody goes to another destination of a `StyledAppShell`, the page before
+    stays there until the next one has faded in. The screen was empty for a moment
+    before.
+
 ## [1.2.0] - 12/28/2026
 
 - **What is new, and what can be new:** each destination of an app can have a `badge`. It

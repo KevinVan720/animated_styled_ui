@@ -5,6 +5,7 @@ import 'package:animated_styled_ui/src/cancelable_drag.dart';
 import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/fader.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
@@ -533,35 +534,38 @@ class _Button extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => RawButton(
-    onPressed: onPressed,
-    semanticLabel: action.label,
-    excludeSemantics: true,
-    builder: (context, states, _) {
-      final base = BaseLook.of(context);
-      final all = {...states, if (isArmed) WidgetState.pressed};
-      final look = _lookOf(
-        context,
-        base,
-        all,
-        isDestructive: action.isDestructiveAction,
-        own: action.style,
-      );
-      return Part.opening(
-        look: look,
-        open: opening,
-        states: all,
-        ground: base.inside(look).page,
-        // It gets as large as the space for it.
-        child: Scaled(
-          child: Changing(
-            value: action.label,
-            motion: look.motion,
-            child: _Face(action: action),
+  Widget build(BuildContext context) => CanOpen(
+    builder: (context, opener) => RawButton(
+      onPressed: opener.around(onPressed),
+      semanticLabel: action.label,
+      excludeSemantics: true,
+      builder: (context, states, _) {
+        final base = BaseLook.of(context);
+        final all = {...states, if (isArmed) WidgetState.pressed};
+        final look = _lookOf(
+          context,
+          base,
+          all,
+          isDestructive: action.isDestructiveAction,
+          own: action.style,
+        );
+        return Part.opening(
+          look: look,
+          open: opening,
+          states: all,
+          ground: base.inside(look).page,
+          opener: opener,
+          // It gets as large as the space for it.
+          child: Scaled(
+            child: Changing(
+              value: action.label,
+              motion: look.motion,
+              child: _Face(action: action),
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 

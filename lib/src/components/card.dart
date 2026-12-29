@@ -1,3 +1,4 @@
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/outer_button.dart';
 import 'package:animated_styled_ui/src/part.dart';
@@ -71,7 +72,7 @@ class StyledCard extends StatelessWidget {
       states: states,
       answersTo: answersToPress,
     );
-    Widget box(Key content, Set<WidgetState> states) {
+    Widget box(Key content, Opener opener, Set<WidgetState> states) {
       var inside = lookInside(look(states));
       if (paddingOf(context, inside) == EdgeInsets.zero) {
         inside = const Style(clipBehavior: Clip.antiAlias).merge(inside);
@@ -81,6 +82,7 @@ class StyledCard extends StatelessWidget {
         look: inside,
         states: states,
         ground: base.inside(inside).page,
+        opener: opener,
         child: child,
       );
     }
@@ -89,20 +91,21 @@ class StyledCard extends StatelessWidget {
     return Place(
       look: look(facts),
       child: SameContent(
-        builder: (context, content) => switch (onPressed) {
+        builder: (context, content, opener) => switch (onPressed) {
           final onPressed? => OuterButton(
             onPressed: onPressed,
             selected: selected,
             focusNode: focusNode,
             autofocus: autofocus,
-            builder: (context, states) => box(content, states),
+            opener: opener,
+            builder: (context, states) => box(content, opener, states),
           ),
           null when selected != null => Semantics(
             container: true,
             selected: selected,
-            child: box(content, facts),
+            child: box(content, opener, facts),
           ),
-          null => box(content, facts),
+          null => box(content, opener, facts),
         },
       ),
     );

@@ -19,7 +19,7 @@ void main() {
   );
   Rect boxOf(WidgetTester tester) => tester.getRect(box.first);
   Rect buttonOf(WidgetTester tester) =>
-      tester.getRect(find.byType(GrowingButton));
+      tester.getRect(find.byType(ButtonFrame).first);
 
   Widget page(
     Widget child, {
@@ -38,13 +38,14 @@ void main() {
     Style? style = const Style(color: blue),
     Style? menuStyle,
     VoidCallback? onPressed,
+    int items = 3,
     Widget? child,
   }) => StyledMenuButton(
     morphs: true,
     style: style,
     menuStyle: menuStyle,
     items: [
-      for (final i in [1, 2, 3])
+      for (var i = 1; i <= items; i++)
         StyledMenuItem(label: 'Item $i', onPressed: onPressed ?? () {}),
     ],
     child: child ?? Text(label),
@@ -102,6 +103,8 @@ void main() {
     ),
     'a look that is translucent': () =>
         menu(style: const Style(color: blue, opacity: 0.3)),
+    'dark letters in a look that is translucent': () =>
+        menu(style: const Style(color: yellow, opacity: 0.4)),
     'a color that shines through': () =>
         menu(style: const Style(color: Color(0x661D4ED8))),
     'a half that is scrolled away': () => SizedBox(
@@ -168,6 +171,9 @@ void main() {
       expectSmooth(closing);
       expect(popup, findsNothing);
       expect(closing.last.differencesTo(before), 0);
+      // The box also gets back to exactly that. Only a browser blurs its shadow
+      // a little differently.
+      expect(closing[closing.length - 2].changeTo(before), lessThan(60));
     });
   }
 
@@ -213,6 +219,119 @@ void main() {
     expect(frames, greaterThan(20));
   });
 
+  testWidgets('The corners of the button do not get larger', (tester) async {
+    tester.resize(const Size(400, 700));
+    await tester.pumpWidget(
+      page(
+        menu(
+          items: 12,
+          style: const Style(
+            color: Color(0x33000000),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+          ),
+          menuStyle: const Style(
+            side: BorderSide.none,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+          ),
+        ),
+      ),
+    );
+    var frames = 0;
+    Future<void> look() async {
+      if (popup.evaluate().isEmpty) return;
+      final box = boxOf(tester);
+      if (box.height < 80) return;
+      frames++;
+      final picture = await exactPicture(tester);
+      final edge = picture.at(box.centerLeft + const Offset(1, 0));
+      for (final corner in [
+        box.topLeft + const Offset(1, 13),
+        box.bottomLeft + const Offset(1, -14),
+      ]) {
+        final color = picture.at(corner);
+        expect(color.r, closeTo(edge.r, 0.05), reason: 'Frame $frames, $box');
+      }
+    }
+
+    toggle(tester);
+    await tester.everyFrame(look);
+    toggle(tester);
+    await tester.everyFrame(look);
+    expect(frames, greaterThan(20));
+  });
+
+  testWidgets('The shadow never gets darker or lighter', (tester) async {
+    tester.resize(const Size(400, 500));
+    const shadow = Style(
+      side: BorderSide.none,
+      shadows: [BoxShadow(color: Color(0x800000FF), spreadRadius: 8)],
+    );
+    await tester.pumpWidget(
+      page(
+        menu(
+          style: const Style(color: yellow, height: 60).merge(shadow),
+          menuStyle: shadow,
+        ),
+      ),
+    );
+    Future<double> shade(Rect box) async =>
+        (await exactPicture(tester)).at(box.centerLeft - const Offset(4, 0)).r;
+    final start = await shade(buttonOf(tester));
+    expect(start, closeTo(0.5, 0.01));
+    final shades = <double>[];
+    Future<void> look() async {
+      if (tester.any(popup)) shades.add(await shade(boxOf(tester)));
+    }
+
+    toggle(tester);
+    await tester.everyFrame(look);
+    toggle(tester);
+    await tester.everyFrame(look);
+    expect(shades.length, greaterThan(20));
+    expect(shades, everyElement(closeTo(start, 0.08)));
+  });
+
+  testWidgets('A translucent button keeps its color for a while', (
+    tester,
+  ) async {
+    tester.resize(const Size(400, 500));
+    await tester.pumpWidget(
+      page(
+        menu(
+          style: const Style(color: Color(0x8000AA00), side: BorderSide.none),
+          menuStyle: const Style(
+            color: Color(0xFFFFFFFF),
+            side: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+    final seen = <(double open, double color)>[];
+    Future<void> look() async {
+      if (!tester.any(popup)) return;
+      final place = boxOf(tester).centerRight - const Offset(3, 0);
+      final color = (await exactPicture(tester)).at(place);
+      final open = tester.widget<GrowingPopup>(popup).open.value;
+      seen.add((open, color.g - color.r));
+    }
+
+    toggle(tester);
+    await tester.everyFrame(look);
+    toggle(tester);
+    await tester.everyFrame(look);
+    final start = seen.first.$2;
+    expect(start, greaterThan(0.3));
+    expect(seen.where((now) => now.$1 > 0.1 && now.$1 < 0.3), isNotEmpty);
+    for (final (open, color) in seen) {
+      // It fades until the menu is open.
+      if (open < 0.95) expect(color, closeTo(start * (1 - open), start * 0.25));
+    }
+  });
+
   testWidgets('A picture that the button cuts off stays in its shape', (
     tester,
   ) async {
@@ -239,6 +358,101 @@ void main() {
     expectSmooth(await film(tester));
   });
 
+  for (final what in ['menu', 'dialog']) {
+    testWidgets('A $what never stretches what is in a pressed button', (
+      tester,
+    ) async {
+      tester.resize(const Size(400, 500));
+      const red = ColoredBox(color: Color(0xFFDC2626));
+      const icon = SizedBox.square(dimension: 20, child: red);
+      const style = Style(width: 150);
+      await tester.pumpWidget(
+        page(
+          theme: const StyledThemeData(
+            motion: StyleMotion.spring(duration: Duration(seconds: 1)),
+          ),
+          what == 'menu'
+              ? menu(style: style, child: icon)
+              : Builder(
+                  builder: (context) => StyledButton(
+                    style: style,
+                    onPressed: () => showStyledDialog<void>(
+                      context: context,
+                      morphs: true,
+                      builder: (_) => const SizedBox(height: 150),
+                    ),
+                    child: icon,
+                  ),
+                ),
+        ),
+      );
+      await tester.tap(find.byType(ButtonFrame));
+      await tester.pump();
+      final places = [
+        for (final picture in await film(tester))
+          ?picture.placeOf((color) => color.r > color.g + 0.2),
+      ];
+      expect(places.length, greaterThan(4));
+      for (final place in places) {
+        expect(place.width, closeTo(place.height, 2), reason: '$places');
+        // Only a dialog takes it along.
+        if (what == 'menu') {
+          final way = place.center - places.first.center;
+          expect(way.distance, lessThan(1.5), reason: '$places');
+        }
+      }
+      if (what == 'dialog') {
+        expect(places.last.width, greaterThan(places.first.width));
+      }
+    });
+  }
+
+  testWidgets('A button that still moves never shows what is in it twice', (
+    tester,
+  ) async {
+    tester.resize(const Size(400, 500));
+    const icon = SizedBox.square(
+      dimension: 20,
+      child: ColoredBox(color: Color(0xFFDC2626)),
+    );
+    await tester.pumpWidget(
+      page(
+        menu(
+          style: const Style(
+            color: blue,
+            pressed: Style(scale: 0.7),
+            motion: StyleMotion.spring(duration: Duration(seconds: 2)),
+          ),
+          // Its frame gets a lot wider than this.
+          menuStyle: const Style(width: 340),
+          child: icon,
+        ),
+      ),
+    );
+    Future<void> press(Finder button) async {
+      final finger = await tester.press(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await finger.up();
+      final places = <Rect>[];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final picture = await exactPicture(tester);
+        final place = picture.placeOf((color) => color.r > color.g + 0.2);
+        if (place != null) places.add(place);
+      }
+      expect(places.length, greaterThan(2));
+      for (final Rect(:width, :height) in places) {
+        expect(width, closeTo(height, 2), reason: '$places');
+      }
+    }
+
+    await press(find.byWidget(icon));
+    expect(find.text('Item 1'), findsOne);
+    await press(find.text('Item 1'));
+    expect(find.text('Item 1'), findsNothing);
+  });
+
   testWidgets('A pressed button in another color only takes a moment', (
     tester,
   ) async {
@@ -258,6 +472,155 @@ void main() {
     await finger.up();
     expectSmooth(await film(tester));
   });
+
+  for (final MapEntry(key: name, value: color) in {
+    'light letters': blue,
+    'dark letters': yellow,
+  }.entries) {
+    testWidgets('A pressed button with $name gets its color back smoothly', (
+      tester,
+    ) async {
+      tester.resize(const Size(400, 500));
+      await tester.pumpWidget(
+        page(
+          theme: const StyledThemeData(
+            motion: StyleMotion.spring(duration: Duration(seconds: 1)),
+          ),
+          menu(
+            style: Style(
+              color: color,
+              side: BorderSide.none,
+              width: 120,
+              height: 60,
+              pressed: const Style(opacity: 0.3),
+            ),
+          ),
+        ),
+      );
+      final finger = await tester.press(find.text('More'));
+      await tester.pumpAndSettle();
+      final corner = buttonOf(tester).topLeft + const Offset(20, 12);
+      await finger.up();
+      final [first, ...others] = [
+        for (final picture in await film(tester)) picture.at(corner),
+      ];
+      var before = first;
+      for (final color in others) {
+        expect(color.r, closeTo(before.r, 0.25));
+        expect(color.b, closeTo(before.b, 0.25));
+        before = color;
+      }
+    });
+
+    for (final isLate in [false, true]) {
+      testWidgets('A popup goes back into a button with $name that is disabled '
+          '${isLate ? 'in the meantime' : 'now'}', (tester) async {
+        tester.resize(const Size(400, 500));
+        final isDone = ValueNotifier(false);
+        addTearDown(isDone.dispose);
+        await tester.pumpWidget(
+          page(
+            ValueListenableBuilder(
+              valueListenable: isDone,
+              builder: (context, value, _) => StyledButton(
+                style: Style(color: color),
+                onPressed: value
+                    ? null
+                    : () => showStyledDialog<void>(
+                        context: context,
+                        morphs: true,
+                        builder: (_) => const Text('Really?'),
+                      ),
+                child: const Text('Send'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Send'));
+        await tester.pumpAndSettle();
+        Navigator.pop(tester.element(find.text('Really?')));
+        await tester.pump();
+        while (isLate && tester.widget<GrowingPopup>(popup).open.value > 0.1) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        isDone.value = true;
+        final last = <bool, Pixels>{};
+        await tester.everyFrame(() async {
+          final isThere = tester.any(popup);
+          if (isThere || last.length == 1) {
+            last[isThere] = await exactPicture(tester);
+          }
+        });
+        // If somebody already sees it, that can't be exact.
+        final change = last[true]!.changeTo(last[false]!);
+        expect(change, lessThan(isLate ? 200 : 50));
+      });
+    }
+  }
+
+  testWidgets(
+    'A button looks as always while something from its menu is open',
+    (tester) async {
+      tester.resize(const Size(400, 500));
+      const clip = Clip.antiAlias, circle = CircleBorder();
+      final looks = [
+        const Style(clipBehavior: clip, shape: circle),
+        const Style(clipBehavior: clip, shape: circle, turns: 0.1),
+        const Style(clipBehavior: clip, shape: circle, opacity: 0.5),
+        const Style(
+          clipBehavior: clip,
+          shape: circle,
+          side: BorderSide(width: 4),
+        ),
+      ];
+      await tester.pumpWidget(
+        page(
+          alignment: Alignment.topCenter,
+          Row(
+            children: [
+              for (final (index, look) in looks.indexed)
+                StyledMenuButton(
+                  key: ValueKey(index),
+                  morphs: true,
+                  style: const Style(
+                    padding: EdgeInsets.zero,
+                    margin: EdgeInsets.all(10),
+                  ).merge(look),
+                  items: [
+                    StyledMenuItem(
+                      label: 'Open',
+                      onPressed: () => showStyledDialog<void>(
+                        context: tester.element(find.byKey(ValueKey(index))),
+                        morphs: true,
+                        barrierColor: const Color(0x00000000),
+                        builder: (_) => const Text('Dialog'),
+                      ),
+                    ),
+                  ],
+                  child: const SizedBox.square(
+                    dimension: 60,
+                    child: ColoredBox(color: green),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      final buttons = tester.getRect(find.byType(Row).first);
+      final before = (await exactPicture(tester)).cut(buttons);
+      for (var index = 0; index < looks.length; index++) {
+        await tester.tap(find.byKey(ValueKey(index)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dialog'), findsOne);
+        final now = (await exactPicture(tester)).cut(buttons);
+        expect(now.differencesTo(before), 0, reason: '${looks[index]}');
+        Navigator.pop(tester.element(find.text('Dialog')));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
 
   group('A popup that closes', () {
     testWidgets('fades along with the dialog of its button', (tester) async {

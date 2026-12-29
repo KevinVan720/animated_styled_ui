@@ -9,6 +9,7 @@ import 'package:animated_styled_ui/src/components/list_section.dart';
 import 'package:animated_styled_ui/src/components/radio.dart';
 import 'package:animated_styled_ui/src/components/switch.dart';
 import 'package:animated_styled_ui/src/glyphs.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
@@ -126,22 +127,34 @@ class StyledListTile extends StatelessWidget {
       look: _look(context, facts),
       usualWidth: Place.fieldWidth,
       child: SameContent(
-        builder: (context, content) => switch (onPressed) {
+        builder: (context, content, opener) => switch (onPressed) {
           final onPressed? => OuterButton(
             onPressed: onPressed,
             enabled: enabled,
             selected: selected,
             focusNode: focusNode,
             autofocus: autofocus,
-            builder: (context, states) => _box(context, content, states),
+            opener: opener,
+            builder: (context, states) =>
+                _box(context, content, opener, states),
           ),
-          null when _isChoice(trailing) => _around(trailing!, content, facts),
-          null when _isChoice(leading) => _around(leading!, content, facts),
+          null when _isChoice(trailing) => _around(
+            trailing!,
+            content,
+            opener,
+            facts,
+          ),
+          null when _isChoice(leading) => _around(
+            leading!,
+            content,
+            opener,
+            facts,
+          ),
           null => Semantics(
             container: true,
             selected: selected,
             enabled: enabled ? null : false,
-            child: _box(context, content, facts),
+            child: _box(context, content, opener, facts),
           ),
         },
       ),
@@ -149,15 +162,19 @@ class StyledListTile extends StatelessWidget {
   }
 
   /// The row as a part of the [control] in it.
-  Widget _around(Widget control, Key content, Set<WidgetState> facts) =>
-      ChoiceSurroundings(
-        builder: (context, states, face) => _box(context, content, {
-          ...facts,
-          // It shows by itself whether it is on, or has the focus.
-          ...states.difference({WidgetState.selected, WidgetState.focused}),
-        }, face),
-        child: control,
-      );
+  Widget _around(
+    Widget control,
+    Key content,
+    Opener opener,
+    Set<WidgetState> facts,
+  ) => ChoiceSurroundings(
+    builder: (context, states, face) => _box(context, content, opener, {
+      ...facts,
+      // It shows by itself whether it is on, or has the focus.
+      ...states.difference({WidgetState.selected, WidgetState.focused}),
+    }, face),
+    child: control,
+  );
 
   Style _look(BuildContext context, Set<WidgetState> states) {
     final base = BaseLook.of(context);
@@ -177,6 +194,7 @@ class StyledListTile extends StatelessWidget {
   Widget _box(
     BuildContext context,
     Key content,
+    Opener opener,
     Set<WidgetState> states, [
     Widget? face,
   ]) {
@@ -228,6 +246,7 @@ class StyledListTile extends StatelessWidget {
       ),
       states: states,
       ground: inside.page,
+      opener: opener,
       child: IconsLikeText(
         child: Row(
           children: [

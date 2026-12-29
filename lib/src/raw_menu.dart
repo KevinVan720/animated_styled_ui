@@ -1,5 +1,6 @@
 import 'package:animated_styled_ui/src/around_popup.dart';
 import 'package:animated_styled_ui/src/components/menu_button.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/stays_while_closing.dart';
 import 'package:animated_styled_ui/src/surface.dart';
@@ -24,6 +25,10 @@ mixin KeepsMenus<W extends StatefulWidget> on State<W> {
 
   /// The widget with the items that ui_core should get.
   W get kept => _closing.isEmpty ? _kept = widget : _kept;
+
+  /// What something that an item opens finds it with.
+  final _openers = Expando<Opener>();
+  Opener _openerOf(StyledMenuItem item) => _openers[item] ??= Opener();
 
   /// The [menu] is gone, or somebody has opened it again.
   void _release(Object menu) {
@@ -54,7 +59,7 @@ mixin KeepsMenus<W extends StatefulWidget> on State<W> {
       if (item.startsGroup && item != items.first) const RawMenuEntry.divider(),
       RawMenuEntry(
         label: item.label,
-        onPressed: switch (item.onPressed) {
+        onPressed: switch (_openerOf(item).around(item.onPressed)) {
           final onPressed? => () {
             _closing.add(this);
             _leaveMenus();
@@ -101,6 +106,7 @@ class RawMenuLook {
     final item = entry.data! as StyledMenuItem;
     return MenuItemRow(
       item,
+      opener: keeper._openerOf(item),
       style: itemStyle,
       states: {...states, if (item.selected) WidgetState.selected},
     );

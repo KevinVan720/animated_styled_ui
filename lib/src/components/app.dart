@@ -1,6 +1,7 @@
 import 'package:animated_styled_ui/src/components/host.dart';
 import 'package:animated_styled_ui/src/components/page_route.dart';
 import 'package:animated_styled_ui/src/components/scroll_behavior.dart';
+import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:flutter/foundation.dart';
@@ -238,11 +239,28 @@ class StyledApp extends StatefulWidget {
   }
 }
 
-class _StyledAppState extends State<StyledApp> {
+class _StyledAppState extends State<StyledApp> with WidgetsBindingObserver {
   final _heroes = HeroController();
 
   @override
+  void initState() {
+    super.initState();
+    // The pages below only do this later, so this hears it first.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// The back button of a phone can also open something, such as a question
+  /// whether somebody really wants to leave. The last button has nothing to do
+  /// with that.
+  @override
+  Future<bool> didPopRoute() {
+    Opener.forget();
+    return super.didPopRoute();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _heroes.dispose();
     super.dispose();
   }
