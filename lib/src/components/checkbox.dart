@@ -86,7 +86,17 @@ class StyledCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = BaseLook.of(context);
-    Style boxLook(Set<WidgetState> states) => _boxLook(context, style, states);
+    Style boxLook(Set<WidgetState> states) => _boxLook(
+      context,
+      style,
+      states,
+      mark: givenColorOf(
+        context,
+        part: (theme) => theme.checkboxMark,
+        own: markStyle,
+        states: states,
+      ),
+    );
     return PressOnce(
       child: RawTapTargetPadding(
         alignment: label == null
@@ -146,7 +156,12 @@ class StyledCheckbox extends StatelessWidget {
   }
 }
 
-Style _boxLook(BuildContext context, Style? own, Set<WidgetState> states) {
+Style _boxLook(
+  BuildContext context,
+  Style? own,
+  Set<WidgetState> states, {
+  Color? mark,
+}) {
   final base = BaseLook.of(context);
   return lookOf(
     context,
@@ -154,6 +169,7 @@ Style _boxLook(BuildContext context, Style? own, Set<WidgetState> states) {
     plain: plainChoice(
       base,
       isMarked: states.contains(WidgetState.selected),
+      mark: mark,
     ).merge(Style(shape: base.corners(0.625, 7))),
     part: (theme) => theme.checkbox,
     own: own,

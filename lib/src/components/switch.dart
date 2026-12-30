@@ -126,7 +126,15 @@ class _StyledSwitchState extends State<StyledSwitch> {
             final track = lookOf(
               context,
               base: base,
-              plain: _plainTrack(base),
+              plain: _plainTrack(
+                base,
+                thumb: givenColorOf(
+                  context,
+                  part: (theme) => theme.switchThumb,
+                  own: widget.thumbStyle,
+                  states: trackStates,
+                ),
+              ),
               part: (theme) => theme.switchTrack,
               own: widget.style,
               states: trackStates,
@@ -198,7 +206,7 @@ class _StyledSwitchState extends State<StyledSwitch> {
   }
 }
 
-Style _plainTrack(BaseLook base) => Style(
+Style _plainTrack(BaseLook base, {required Color? thumb}) => Style(
   width: 44,
   height: 26,
   padding: const EdgeInsets.all(3),
@@ -206,7 +214,7 @@ Style _plainTrack(BaseLook base) => Style(
   shape: const StadiumBorder(),
   motion: base.motion,
   focused: base.focusRing,
-  selected: Style(color: base.accent),
+  selected: Style(color: base.fillBelow(thumb, base.accent)),
   error: Style(side: BorderSide(color: base.error, width: 1.5)),
   disabled: BaseLook.disabled,
 );

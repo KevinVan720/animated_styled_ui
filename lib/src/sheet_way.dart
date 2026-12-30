@@ -85,31 +85,38 @@ class InPlace extends SingleChildRenderObjectWidget {
     required this.way,
     required this.growth,
     required this.edge,
+    this.distance,
     required super.child,
   });
 
   /// How open it is.
   final SlidWay way;
 
-  /// What it knows about its button.
-  final Growth growth;
+  /// What it knows about its button. Without one, it slides like any other
+  /// sheet.
+  final Growth? growth;
 
   /// Where ui_core slides it away.
   final AxisDirection edge;
 
+  /// How far ui_core moves it if it doesn't slide it off the screen. Then it
+  /// never goes along with that.
+  final double? distance;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderInPlace(way, growth, edge);
+      _RenderInPlace(way, growth, edge, distance);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
       (renderObject as _RenderInPlace)
         ..way = way
-        ..edge = edge;
+        ..edge = edge
+        ..distance = distance;
 }
 
 class _RenderInPlace extends RenderProxyBox {
-  _RenderInPlace(this._way, this.growth, this._edge);
+  _RenderInPlace(this._way, this.growth, this._edge, this._distance);
 
   SlidWay _way;
   set way(SlidWay value) {
@@ -122,7 +129,7 @@ class _RenderInPlace extends RenderProxyBox {
     _move();
   }
 
-  final Growth growth;
+  final Growth? growth;
 
   AxisDirection _edge;
   set edge(AxisDirection value) {
@@ -131,15 +138,28 @@ class _RenderInPlace extends RenderProxyBox {
     _move();
   }
 
+  double? _distance;
+  set distance(double? value) {
+    if (value == _distance) return;
+    _distance = value;
+    _move();
+  }
+
   void _move() {
+    if (growth == null && _distance == null) return;
     markNeedsPaint();
     markNeedsSemanticsUpdate();
   }
 
   /// If it doesn't grow at all, it slides like any other sheet.
   Offset get _back {
-    if (growth.isApart) return Offset.zero;
-    final Offset(:dx, :dy) = size.bottomRight(Offset.zero) * _way.tooFar;
+    if (_distance == null && (growth?.isApart ?? true)) return Offset.zero;
+    final Offset(:dx, :dy) =
+        switch (_distance) {
+          final distance? => Offset(distance, distance),
+          null => size.bottomRight(Offset.zero),
+        } *
+        _way.tooFar;
     return switch (_edge) {
       AxisDirection.up => Offset(0, dy),
       AxisDirection.down => Offset(0, -dy),

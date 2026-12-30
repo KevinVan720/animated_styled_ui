@@ -530,6 +530,10 @@ class StyledThemeData with Diagnosticable {
   /// on a dark page. On a white page, nobody could read a yellow text, so that
   /// has the usual color.
   ///
+  /// In a card or another box with this color, nobody could see it at all. So
+  /// there, what is filled or switched on has the color of the texts. The same
+  /// is true for the colors of a [StyledTone].
+  ///
   /// Without one, it is the color of the texts around the component.
   final Color? accentColor;
 
@@ -1336,8 +1340,9 @@ class StyledThemeData with Diagnosticable {
   /// 10 and 6, and a font size of 13.
   final Style? tooltip;
 
-  /// The look of a dialog. It is 280 to 440 wide, with a padding of 24, and at
-  /// least 24 away from the edges of the screen.
+  /// The look of a dialog, and of a sheet in the middle of a wide window. It has
+  /// a padding of 24, and is at least 24 away from the edges of the screen. A
+  /// dialog is 280 to 440 wide, a sheet up to 560.
   final Style? dialog;
 
   /// The look of the title of an alert, of any other dialog, and of a sheet,
@@ -1349,6 +1354,7 @@ class StyledThemeData with Diagnosticable {
   final Style? sheet;
 
   /// The look of what a finger pulls at the top of a sheet, 36 wide and 4 high.
+  /// In the middle of a wide window, there is none.
   final Style? sheetHandle;
 
   /// The look of a sheet that comes from the side of the screen. It is 360 wide,
@@ -1876,13 +1882,22 @@ class StyledTheme extends StatelessWidget {
       const [];
 
   @override
-  Widget build(BuildContext context) => AllThemes(
-    themes: [if (inherit) ...allOf(context), data],
-    ground: data.pageColor ?? AllThemes.groundOf(context),
-    texts: RestingTextStyle.of(context).color,
-    ink: AllThemes.inkOf(context),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final themes = [if (inherit) ...allOf(context), data];
+    final ground = data.pageColor ?? AllThemes.groundOf(context);
+    return AllThemes(
+      themes: themes,
+      ground: ground,
+      hidden: BaseLook.hiddenOn(
+        ground,
+        themes,
+        around: AllThemes.hiddenOf(context),
+      ),
+      texts: RestingTextStyle.of(context).color,
+      ink: AllThemes.inkOf(context),
+      child: child,
+    );
+  }
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -1901,6 +1916,7 @@ class AllThemes extends InheritedTheme {
     super.key,
     required this.themes,
     required this.ground,
+    required this.hidden,
     required this.texts,
     required this.ink,
     required super.child,
@@ -1911,6 +1927,10 @@ class AllThemes extends InheritedTheme {
 
   /// The color that is behind everything in here, if that is known.
   final Color? ground;
+
+  /// The colors of the [themes] that nobody could see on the [ground]. See
+  /// [BaseLook.hiddenOn].
+  final Set<Color> hidden;
 
   /// The color that the texts in here have once their box has come to rest, if
   /// they have one.
@@ -1927,6 +1947,11 @@ class AllThemes extends InheritedTheme {
   static Color? groundOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AllThemes>()?.ground;
 
+  /// The [hidden] colors around this [context].
+  static Set<Color> hiddenOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AllThemes>()?.hidden ??
+      const {};
+
   /// The [ink] around this [context], if the texts don't have another color
   /// there than the [texts] in the closest box.
   static Color? inkOf(BuildContext context) {
@@ -1940,6 +1965,7 @@ class AllThemes extends InheritedTheme {
   Widget wrap(BuildContext context, Widget child) => AllThemes(
     themes: themes,
     ground: ground,
+    hidden: hidden,
     texts: texts,
     ink: ink,
     child: child,
@@ -1948,6 +1974,7 @@ class AllThemes extends InheritedTheme {
   @override
   bool updateShouldNotify(AllThemes oldWidget) =>
       ground != oldWidget.ground ||
+      !setEquals(hidden, oldWidget.hidden) ||
       texts != oldWidget.texts ||
       ink != oldWidget.ink ||
       !listEquals(themes, oldWidget.themes);
@@ -2004,13 +2031,20 @@ class Ground extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => AllThemes(
-    themes: StyledTheme.allOf(context),
-    ground: color ?? AllThemes.groundOf(context),
-    texts: texts,
-    ink: ink,
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final themes = StyledTheme.allOf(context);
+    final around = AllThemes.hiddenOf(context);
+    return AllThemes(
+      themes: themes,
+      ground: color ?? AllThemes.groundOf(context),
+      hidden: color == null
+          ? around
+          : BaseLook.hiddenOn(color, themes, around: around),
+      texts: texts,
+      ink: ink,
+      child: child,
+    );
+  }
 }
 
 /// Changes the font of the texts in the [child], but not their color.

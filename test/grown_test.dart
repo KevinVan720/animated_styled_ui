@@ -1031,7 +1031,7 @@ void main() {
       final now = await exactPicture(tester);
       final color = now.at(button.centerLeft + const Offset(4, 0));
       shades.add(HSVColor.fromColor(color).saturation);
-      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 5));
       expect(boxOf(tester), isAt(first));
     }
     expect(shades.first, greaterThan(0.8));

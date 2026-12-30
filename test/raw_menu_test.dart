@@ -2,7 +2,6 @@
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:animated_styled_ui/src/surface.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

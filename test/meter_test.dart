@@ -379,7 +379,7 @@ void main() {
         ),
       );
       const text = 'Used space';
-      await expectToFade(tester, find.text(text), () async {
+      await expectToFade(tester, find.text(text), long: true, () async {
         label.value = text;
       });
     });

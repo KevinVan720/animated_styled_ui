@@ -8,6 +8,14 @@ library;
 // The names in `hide` are only there for old code.
 export 'package:animated_styled_widget/animated_styled_widget.dart'
     hide DynamicBorderRadius, DynamicRadius, Length, MorphMethod;
+// Some parameters are of these types. Flutter's widgets don't export them.
+export 'package:flutter/services.dart'
+    show
+        FilteringTextInputFormatter,
+        LogicalKeyboardKey,
+        TextCapitalization,
+        TextInputAction,
+        TextInputFormatter;
 export 'package:ui_core/ui_core.dart'
     show
         DefaultRawWidgetsLocalizations,

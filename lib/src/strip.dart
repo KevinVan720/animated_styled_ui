@@ -8,13 +8,15 @@ import 'package:flutter/widgets.dart';
 /// indicator behind one of them.
 ///
 /// If they are beside each other and there is too little space for that, a
-/// segment with a long word gets more of it than the others.
+/// segment with a long word gets more of it than the others. If even that isn't
+/// enough, they can be below each other instead.
 class SegmentStrip extends MultiChildRenderObjectWidget {
   /// Creates a strip.
   SegmentStrip({
     super.key,
     required this.place,
     required this.direction,
+    this.canStack = false,
     required Widget indicator,
     required List<Widget> segments,
   }) : super(children: [indicator, ...segments]);
@@ -26,11 +28,15 @@ class SegmentStrip extends MultiChildRenderObjectWidget {
   /// Whether the segments are beside or below each other.
   final Axis direction;
 
+  /// Whether they are below each other if their words would break otherwise.
+  final bool canStack;
+
   @override
   RenderSegmentStrip createRenderObject(BuildContext context) =>
       RenderSegmentStrip(
         place: place,
         direction: direction,
+        canStack: canStack,
         textDirection: Directionality.of(context),
       );
 
@@ -41,6 +47,7 @@ class SegmentStrip extends MultiChildRenderObjectWidget {
   ) => renderObject
     ..place = place
     ..direction = direction
+    ..canStack = canStack
     ..textDirection = Directionality.of(context);
 }
 
@@ -56,6 +63,7 @@ class RenderSegmentStrip extends RenderBox
   RenderSegmentStrip({
     required this._place,
     required this._direction,
+    required this._canStack,
     required this._textDirection,
   });
 
@@ -77,6 +85,15 @@ class RenderSegmentStrip extends RenderBox
   set direction(Axis value) {
     if (value == _direction) return;
     _direction = value;
+    markNeedsLayout();
+  }
+
+  /// See [SegmentStrip.canStack].
+  bool get canStack => _canStack;
+  bool _canStack;
+  set canStack(bool value) {
+    if (value == _canStack) return;
+    _canStack = value;
     markNeedsLayout();
   }
 
@@ -123,13 +140,21 @@ class RenderSegmentStrip extends RenderBox
   double _largest(double Function(RenderBox segment) length) =>
       _segments.fold(0.0, (largest, segment) => max(largest, length(segment)));
 
+  /// How wide a segment is at least, so that none of its words breaks.
+  static double _leastOf(RenderBox segment) =>
+      segment.getMinIntrinsicWidth(double.infinity);
+
+  /// Whether they are beside each other if there is this much [space].
+  bool _isRowIn(double space) =>
+      direction == Axis.horizontal &&
+      (!canStack ||
+          _segments.fold(0.0, (sum, segment) => sum + _leastOf(segment)) <=
+              space + 0.01);
+
   /// The width of each segment if they have this much space together: the same
   /// one for all of them, as long as no word in them needs more.
   List<double> _sharesOf(double width) {
-    final least = [
-      for (final child in _segments)
-        child.getMinIntrinsicWidth(double.infinity),
-    ];
+    final least = [for (final child in _segments) _leastOf(child)];
     final sum = least.fold(0.0, (sum, length) => sum + length);
     // Then all of them have to break their words.
     if (sum >= width && sum > 0) {
@@ -156,14 +181,14 @@ class RenderSegmentStrip extends RenderBox
     }
   }
 
-  /// How wide each segment is, how high all of them are, and then the size of
-  /// the whole strip.
-  ({List<double> widths, double height, Size whole}) _sizesFor(
+  /// Whether the segments are beside each other, how wide each of them is, how
+  /// high all of them are, and then the size of the whole strip.
+  ({bool isRow, List<double> widths, double height, Size whole}) _sizesFor(
     BoxConstraints constraints,
   ) {
     final padding = place.padding, count = max(1, _segments.length);
     final inner = constraints.deflate(padding);
-    final isRow = direction == Axis.horizontal;
+    final isRow = _isRowIn(inner.maxWidth);
     final across = isRow ? count : 1, down = isRow ? 1 : count;
 
     final width = max(
@@ -185,6 +210,7 @@ class RenderSegmentStrip extends RenderBox
       min(inner.maxHeight / down, highest),
     );
     return (
+      isRow: isRow,
       widths: widths,
       height: height,
       whole: constraints.constrain(
@@ -194,14 +220,11 @@ class RenderSegmentStrip extends RenderBox
   }
 
   @override
-  double computeMinIntrinsicWidth(double height) {
-    double least(RenderBox child) =>
-        child.getMinIntrinsicWidth(double.infinity);
-    return place.padding.horizontal +
-        (direction == Axis.horizontal
-            ? _segments.fold(0.0, (sum, child) => sum + least(child))
-            : _largest(least));
-  }
+  double computeMinIntrinsicWidth(double height) =>
+      place.padding.horizontal +
+      (direction == Axis.horizontal
+          ? _segments.fold(0.0, (sum, child) => sum + _leastOf(child))
+          : _largest(_leastOf));
 
   @override
   double computeMaxIntrinsicWidth(double height) =>
@@ -228,7 +251,7 @@ class RenderSegmentStrip extends RenderBox
     BoxConstraints constraints,
     TextBaseline baseline,
   ) {
-    final (:widths, :height, whole: _) = _sizesFor(constraints);
+    final (isRow: _, :widths, :height, whole: _) = _sizesFor(constraints);
     final line = _firstSegment?.getDryBaseline(
       BoxConstraints.tight(Size(widths.first, height)),
       baseline,
@@ -238,9 +261,9 @@ class RenderSegmentStrip extends RenderBox
 
   @override
   void performLayout() {
-    final (:widths, :height, :whole) = _sizesFor(constraints);
+    final (:isRow, :widths, :height, :whole) = _sizesFor(constraints);
     size = whole;
-    final padding = place.padding, isRow = direction == Axis.horizontal;
+    final padding = place.padding;
     void put(RenderBox child, {required Rect at}) {
       child.layout(BoxConstraints.tight(at.size));
       (child.parentData! as StripParentData).offset = Offset(

@@ -124,6 +124,16 @@ void main() {
       ['Dismiss'],
       (context) => showStyledBottomSheet<void>(
         context: context,
+        dialogFrom: null,
+        title: 'Edit',
+        builder: (context) => fields,
+      ),
+    ),
+    (
+      'bottom sheet in the middle',
+      <String>[],
+      (context) => showStyledBottomSheet<void>(
+        context: context,
         title: 'Edit',
         builder: (context) => fields,
       ),
@@ -265,6 +275,74 @@ void main() {
     final all = ['Menu', for (var i = 1; i <= 12; i++) '$i', ...outside];
     expect(await way(tester, all.length + 1), [...all, 'Menu']);
   });
+
+  for (final (where, around) in <(String, Widget Function(Widget button))>[
+    ('on a page', (button) => Center(child: button)),
+    (
+      'in a list',
+      (button) => ListView(
+        children: [
+          button,
+          for (var i = 0; i < 9; i++) const SizedBox(height: 90),
+        ],
+      ),
+    ),
+    (
+      'in a list in another one',
+      (button) => ListView(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [button, const SizedBox(width: 2000)]),
+          ),
+          for (var i = 0; i < 9; i++) const SizedBox(height: 90),
+        ],
+      ),
+    ),
+  ]) {
+    testWidgets('The arrow keys go through a long menu $where', (tester) async {
+      tester.resize(const Size(400, 300));
+      await tester.pumpWidget(
+        app(
+          around(
+            StyledMenuButton(
+              items: [
+                for (var i = 1; i <= 12; i++)
+                  StyledMenuItem(label: 'Item $i', onPressed: () {}),
+              ],
+              child: const Text('More'),
+            ),
+          ),
+        ),
+      );
+      final button = tester.getRect(find.byType(StyledMenuButton));
+      await tester.pressKey(LogicalKeyboardKey.tab);
+      await tester.pressKey(LogicalKeyboardKey.enter);
+      Rect item(int index) => tester.getRect(find.text('Item $index'));
+      final window = Offset.zero & const Size(400, 300);
+      for (final (key, items) in [
+        (LogicalKeyboardKey.arrowDown, [for (var i = 2; i <= 12; i++) i]),
+        (LogicalKeyboardKey.arrowUp, [for (var i = 11; i >= 1; i--) i]),
+      ]) {
+        for (final index in items) {
+          await tester.pressKey(key);
+          expect(tester.takeException(), isNull);
+          expect(window.expandToInclude(item(index)), window);
+          expect(
+            FocusManager.instance.primaryFocus!.rect.contains(
+              item(index).center,
+            ),
+            isTrue,
+          );
+        }
+      }
+      // The page behind it stays where it is.
+      expect(tester.getRect(find.byType(StyledMenuButton)), button);
+      await tester.pressKey(LogicalKeyboardKey.escape);
+      final last = FocusManager.instance.primaryFocus!.rect;
+      expect(last.contains(tester.getCenter(find.text('More'))), isTrue);
+    });
+  }
 
   testWidgets('An app can have an order of its own', (tester) async {
     await tester.pumpWidget(

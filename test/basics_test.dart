@@ -14,6 +14,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_core/ui_core.dart'
+    show debugRawKeySignsOverride, rawKeySignsFamily;
 
 import 'support/app.dart';
 import 'support/pixels.dart';
@@ -439,6 +441,32 @@ void main() {
         TargetPlatform.windows,
       }),
     );
+
+    for (final (name, key) in [
+      ('', const StyledKbd('⌘')),
+      (' and so do the texts of a page', const StyledScaffold(body: Text('⌘'))),
+    ]) {
+      testWidgets('has a font for its sign in a browser$name', (tester) async {
+        debugRawKeySignsOverride = true;
+        addTearDown(() => debugRawKeySignsOverride = null);
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xFF000000),
+            // The app isn't a [StyledApp], and has fonts of its own.
+            builder: (context, _) => DefaultTextStyle(
+              style: const TextStyle(
+                fontFamily: 'Mine',
+                fontFamilyFallback: ['Other'],
+              ),
+              child: Center(child: key),
+            ),
+          ),
+        );
+        final style = tester.textStyleOf('⌘');
+        expect(style.fontFamily, 'Mine');
+        expect(style.fontFamilyFallback, ['Other', rawKeySignsFamily]);
+      });
+    }
 
     testWidgets('has a key that is never narrower than high', (tester) async {
       await tester.pumpWidget(app(const StyledKbd('.')));

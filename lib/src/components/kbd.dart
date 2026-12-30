@@ -1,4 +1,5 @@
 import 'package:animated_styled_ui/src/in_text.dart';
+import 'package:animated_styled_ui/src/key_signs.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/theme.dart';
@@ -51,7 +52,7 @@ class StyledKbd extends StatelessWidget {
     final look = lookOf(
       context,
       base: base,
-      plain: plainKey(base),
+      plain: plainKey(context, base),
       part: (theme) => theme.kbd,
       own: style,
     );
@@ -89,14 +90,17 @@ class StyledKbd extends StatelessWidget {
   }
 }
 
-/// The look of a key without any style.
-Style plainKey(BaseLook base) => Style(
+/// The look of a key without any style. Its [context] is around the key.
+Style plainKey(BuildContext context, BaseLook base) => Style(
   minWidth: 22,
   minHeight: 22,
   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
   color: base.tint(0.07),
   shape: base.corners(0.625),
   side: BorderSide(color: base.tint(0.18)),
-  textStyle: TextStyle(color: base.tint(0.8), fontSize: 12, height: 1.3),
+  textStyle: withKeySigns(
+    TextStyle(color: base.tint(0.8), fontSize: 12, height: 1.3),
+    around: RestingTextStyle.of(context),
+  ),
   motion: base.motion,
 );

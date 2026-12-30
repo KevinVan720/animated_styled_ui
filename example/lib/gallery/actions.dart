@@ -1,5 +1,4 @@
 import 'package:animated_styled_ui/animated_styled_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
@@ -23,11 +22,22 @@ const _formats = [
 final actionDemos = [
   Demo(
     'Button',
-    'Does something. The first one is what most people want.',
+    'Does something. The first one is what most people want, and it is busy '
+        'for a moment then.',
     (context) => Items([
-      StyledButton(
-        onPressed: () => say(context, 'It is saved.'),
-        child: const Text('Save'),
+      Kept(
+        false,
+        builder: (isSaving, onChanged) => StyledButton(
+          busy: isSaving,
+          onPressed: () async {
+            onChanged(true);
+            await Future<void>.delayed(const Duration(seconds: 2));
+            onChanged(false);
+            if (context.mounted) say(context, 'It is saved.');
+          },
+          icon: const Icon(Icons.cloud_upload_outlined),
+          child: const Text('Save'),
+        ),
       ),
       StyledButton.secondary(
         onPressed: () => say(context, 'Nothing has changed.'),

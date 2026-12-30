@@ -14,8 +14,8 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
 
 /// Shows what somebody can do with one thing. On a phone, this is a list at the
-/// bottom of the screen, close to the thumb. In a wide window, it is in the
-/// middle.
+/// bottom of the screen, close to the thumb. If the window is at least
+/// [dialogFrom] wide, it is in the middle.
 ///
 /// ```dart
 /// final choice = await showStyledActionSheet(
@@ -60,44 +60,30 @@ Future<T?> showStyledActionSheet<T>({
   Style? titleStyle,
   Style? itemStyle,
   String? semanticLabel,
+  double? dialogFrom = 600,
   bool barrierDismissible = true,
   Color barrierColor = const Color(0x66000000),
   bool? morphs,
-}) {
-  Widget build(BuildContext context) => _Actions(
+}) => openSheet(
+  context: context,
+  morphs: morphs,
+  dialogFrom: dialogFrom,
+  lookOf: (context, {required isDialog}) =>
+      _lookOf(context, style, isPhone: !isDialog),
+  semanticLabel: semanticLabel ?? title ?? message,
+  isScrollable: false,
+  enableDrag: barrierDismissible,
+  barrierDismissible: barrierDismissible,
+  barrierColor: barrierColor,
+  builder: (context) => _Actions(
     title: title,
     message: message,
     actions: actions,
     cancelLabel: cancelLabel,
     titleStyle: titleStyle,
     itemStyle: itemStyle,
-  );
-  final label = semanticLabel ?? title ?? message;
-  if (RawWindowSizeClass.of(context) == RawWindowSizeClass.compact) {
-    return openSheet(
-      context: context,
-      morphs: morphs,
-      lookOf: (context) => _lookOf(context, style, isPhone: true),
-      semanticLabel: label,
-      isScrollable: false,
-      hasCloseButton: true,
-      enableDrag: barrierDismissible,
-      barrierDismissible: barrierDismissible,
-      barrierColor: barrierColor,
-      builder: build,
-    );
-  }
-  return openDialog(
-    context: context,
-    morphs: morphs,
-    lookOf: (context) => _lookOf(context, style, isPhone: false),
-    semanticLabel: label,
-    isScrollable: false,
-    barrierDismissible: barrierDismissible,
-    barrierColor: barrierColor,
-    builder: build,
-  );
-}
+  ),
+);
 
 Style _lookOf(BuildContext context, Style? own, {required bool isPhone}) {
   final base = BaseLook.of(context);
@@ -121,7 +107,7 @@ Style _lookOf(BuildContext context, Style? own, {required bool isPhone}) {
         selfAlignment: isPhone ? Alignment.bottomCenter : Alignment.center,
         shape: base.corners(2, 28),
         motion: base.slowMotion,
-        hidden: isPhone ? null : const Style(opacity: 0, scale: 0.94),
+        hidden: isPhone ? const Style() : const Style(opacity: 0, scale: 0.94),
       ),
     ),
     part: (theme) => theme.actionSheet,

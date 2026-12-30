@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:animated_styled_ui/src/key_signs.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/popup_content.dart';
@@ -49,12 +50,13 @@ Style pageLookOf(BuildContext context, {Style? own, bool isPainted = false}) {
     ).merge(texts);
   }
   final isMirrored = Directionality.of(context) == TextDirection.rtl;
+  final around = context.getInheritedWidgetOfExactType<DefaultTextStyle>();
   return lookOf(
     context,
     base: base,
     plain: Style(
       color: isPainted ? null : page,
-      textStyle: texts,
+      textStyle: withKeySigns(texts, around: around?.style),
       motion: base.slowMotion,
       hidden: Style(opacity: 0, offset: Offset(isMirrored ? -24 : 24, 0)),
     ),

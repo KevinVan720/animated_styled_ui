@@ -7,6 +7,7 @@ import 'package:animated_styled_ui/animated_styled_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_core/ui_core.dart' show RawButton;
 
 import 'support/app.dart';
 import 'support/components.dart';
@@ -143,9 +144,16 @@ void main() {
       for (final MapEntry(:key, :value) in allParts.entries) key: value.other,
     });
 
-    // Everything would come from far away, and from another size.
+    // Everything would come from far away, from another size, and slowly.
+    const slow = StyleMotion.spring(duration: Duration(seconds: 1));
     const far = Style(
-      hidden: Style(offset: Offset(0, 90), scale: 0.5, height: 20),
+      motion: slow,
+      hidden: Style(
+        offset: Offset(0, 90),
+        scale: 0.5,
+        height: 20,
+        motion: slow,
+      ),
     );
 
     for (final MapEntry(key: name, value: opening) in inFront.entries) {
@@ -164,21 +172,31 @@ void main() {
     }
 
     /// What something looks like when it has stopped, after each of [actions].
+    ///
+    /// If it [isCalm], that has to be soon, and also when the app turns dark,
+    /// even with a slow theme. It can take longer if everything gets another
+    /// size.
     Future<List<Pixels>> ends(
       WidgetTester tester,
       Widget component,
-      List<Future<void> Function(WidgetTester)> actions,
-    ) async {
+      List<Future<void> Function(WidgetTester)> actions, {
+      bool isCalm = false,
+    }) async {
       final ends = <Pixels>[];
       // It doesn't blink.
       EditableText.debugDeterministicCursor = true;
       addTearDown(() => EditableText.debugDeterministicCursor = false);
-      Future<void> show({Key? key, StyledThemeData? theme}) async {
+      Future<void> show({
+        Key? key,
+        StyledThemeData? theme,
+        bool isDark = false,
+      }) async {
         await tester.pumpWidget(
           pictured(
             app(
               key: key ?? tester.widget(find.byType(WidgetsApp)).key,
               theme: theme,
+              isDark: isDark,
               Padding(padding: const EdgeInsets.all(40), child: component),
             ),
           ),
@@ -187,7 +205,18 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
       }
 
-      Future<void> look() async {
+      Future<void> look({Duration? after}) async {
+        if (isCalm && after != null) {
+          await tester.pump();
+          final most = after + const Duration(milliseconds: 110);
+          for (var time = 0; time < most.inMilliseconds; time += 10) {
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+          final soon = await exactPicture(tester);
+          await tester.pumpAndSettle();
+          final end = await exactPicture(tester);
+          expect(soon.differencesTo(end), 0, reason: '${ends.length}: soon');
+        }
         await tester.pumpAndSettle();
         ends.add(await picture(tester));
       }
@@ -197,8 +226,14 @@ void main() {
       await look();
       for (final action in actions) {
         await action(tester);
-        await look();
+        // Whatever somebody has pressed stays so for a moment.
+        await look(after: RawButton.minimumPressDuration);
       }
+      await show(
+        isDark: true,
+        theme: isCalm ? const StyledThemeData(motion: slow) : null,
+      );
+      await look(after: Duration.zero);
       await show(theme: others);
       await look();
       tester.resize(const Size(500, 380));
@@ -223,7 +258,12 @@ void main() {
           };
           final usual = await ends(tester, componentNamed(name), actions);
           tester.wantLessMotion();
-          final calm = await ends(tester, componentNamed(name), actions);
+          final calm = await ends(
+            tester,
+            componentNamed(name),
+            actions,
+            isCalm: true,
+          );
           expectSame(usual, calm);
         });
       }
@@ -234,7 +274,9 @@ void main() {
         final usual = await ends(tester, pageFor(opening), [opening.open]);
         await tester.pumpWidget(const SizedBox());
         tester.wantLessMotion();
-        final calm = await ends(tester, pageFor(opening), [opening.open]);
+        final calm = await ends(tester, pageFor(opening), [
+          opening.open,
+        ], isCalm: true);
         expectSame(usual, calm);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 1));

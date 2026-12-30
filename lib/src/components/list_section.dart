@@ -7,6 +7,7 @@ import 'package:animated_styled_ui/src/lazy_container.dart';
 import 'package:animated_styled_ui/src/line.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/moving_rows.dart';
 import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:animated_styled_ui/src/reader.dart';
@@ -128,7 +129,16 @@ class StyledListSection extends StatelessWidget {
             key: const PartKey('rows'),
             look: lookInside(look, isWide: true),
             ground: base.inside(look).page,
-            child: ComeAndGo(
+            child: MovingRows(
+              motion: base.slowMotion,
+              // While one of them moves in front of another, nobody should see
+              // both. But only a plain color is the same everywhere.
+              ground: switch (look) {
+                Style(:final color?, gradient: null, image: null, painter: null)
+                    when color.a == 1 =>
+                  color,
+                _ => null,
+              },
               children: [
                 for (final (index, child) in children.indexed)
                   _Row(

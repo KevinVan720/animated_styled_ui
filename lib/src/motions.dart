@@ -115,16 +115,35 @@ class _SpringCurve extends Curve {
 }
 
 /// What is left of a [motion] if an app or a device asks for less of it.
+StyleMotion motionIn(BuildContext context, StyleMotion motion) =>
+    lessOf(motion, motionsIn(context));
+
+/// What is left of a [motion] in this [mode]. That can be a fade as short as
+/// those of ui_core, so that all of them end together.
 ///
 /// The container already follows the settings of the device, but it doesn't
 /// know the [RawMotionScope] of an app.
-StyleMotion motionIn(BuildContext context, StyleMotion motion) =>
-    switch ((_modeOf(context), motion)) {
+StyleMotion lessOf(StyleMotion motion, RawMotionMode mode) =>
+    switch ((mode, motion)) {
       (RawMotionMode.off, _) => StyleMotion.none,
-      (RawMotionMode.reduced, SpringMotion(:final duration, bounce: > 0)) =>
-        StyleMotion.spring(duration: duration),
-      _ => motion,
+      (RawMotionMode.full, _) => motion,
+      (_, SpringMotion(:final duration)) => StyleMotion.spring(
+        duration: _least(duration, _shortFade * (2 / 3)),
+      ),
+      (_, CurveMotion(:final duration, :final curve)) => StyleMotion.curve(
+        _least(duration, _shortFade),
+        curve,
+      ),
     };
+
+/// The same for the [motion] of a style, which doesn't have to have one.
+StyleMotion? ownMotionIn(BuildContext context, StyleMotion? motion) =>
+    motion == null ? null : motionIn(context, motion);
+
+/// How long a fade takes at most for somebody who wants less motion.
+const _shortFade = Duration(milliseconds: 100);
+
+Duration _least(Duration a, Duration b) => a < b ? a : b;
 
 /// How something moves to another place, or grows. Whoever wants less motion
 /// only sees it there.
@@ -138,17 +157,21 @@ StyleMotion slideIn(BuildContext context, StyleMotion? motion) =>
 Duration laterOf(Duration a, Duration b) => a > b ? a : b;
 
 /// Whether something can move to another place.
-bool canSlide(BuildContext context) => _modeOf(context) == RawMotionMode.full;
+bool canSlide(BuildContext context) => motionsIn(context) == RawMotionMode.full;
 
 /// How something looks that opens or closes, at the closed end. Whoever wants
 /// less motion only sees it fade.
 Style? closedLookIn(BuildContext context, Style? hidden) =>
     hidden == null || canSlide(context)
     ? hidden
-    : Style(opacity: hidden.opacity ?? 0, motion: hidden.motion);
+    : Style(
+        opacity: hidden.opacity ?? 0,
+        motion: ownMotionIn(context, hidden.motion),
+      );
 
-/// Some devices can turn off all animations, and others only those that move.
-RawMotionMode _modeOf(BuildContext context) =>
+/// How much motion somebody wants. Some devices can turn off all animations, and
+/// others only those that move.
+RawMotionMode motionsIn(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false
     ? RawMotionMode.off
     : RawMotionScope.of(context);

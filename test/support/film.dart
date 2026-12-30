@@ -77,7 +77,7 @@ Future<Color> colorAt(WidgetTester tester, Offset place) async {
   return color!;
 }
 
-/// Films everything that is [filmed] after an [action]. A frame takes 16 ms.
+/// Films everything that is [filmed] after an [action]. Each frame takes [step].
 ///
 /// With [next], there is another action after some frames. And [onFrame] is
 /// told the number of each frame when it is there.
@@ -87,6 +87,7 @@ Future<Film> film(
   Future<void> Function()? next,
   void Function(int frame)? onFrame,
   int frames = 36,
+  Duration step = const Duration(milliseconds: 16),
 }) async {
   final pixels = <Uint8List>[];
   Future<void> shoot() => tester.runAsync(() async {
@@ -103,9 +104,7 @@ Future<Film> film(
   await action();
   for (var i = 0; i < frames; i++) {
     if (next != null && i == 6) await next();
-    await tester.pump(
-      i == 0 ? Duration.zero : const Duration(milliseconds: 16),
-    );
+    await tester.pump(i == 0 ? Duration.zero : step);
     onFrame?.call(i);
     await shoot();
   }
@@ -143,16 +142,22 @@ void expectSmooth(Film film, String what) {
   );
 }
 
-/// Something changes slowly, but the [text] is always at the same place.
+/// Something fades for somebody who wants less motion. That is short, but the
+/// [text] is always at the same place.
+///
+/// If this isn't about less motion, it can take [long].
 Future<void> expectToFade(
   WidgetTester tester,
   Finder text,
-  Future<void> Function() action,
-) async {
+  Future<void> Function() action, {
+  bool long = false,
+}) async {
   final places = <Rect>{};
   final change = await film(
     tester,
     action,
+    frames: 46,
+    step: const Duration(milliseconds: 5),
     // Something can still look for its place before anybody can see it.
     onFrame: (frame) {
       if (frame > 1 && tester.any(text)) places.add(tester.getRect(text));
@@ -161,5 +166,10 @@ Future<void> expectToFade(
   expect(places, hasLength(1));
   expect(change.change, greaterThan(20));
   expect(change.biggestStep, lessThan(0.5), reason: '${change.changes}');
+  if (!long) {
+    // What has opened it can stay pressed for the first half of this time.
+    final last = change.changes.skip(42);
+    expect(last, everyElement(0), reason: 'It takes more than 210 ms');
+  }
   await tester.pumpAndSettle();
 }

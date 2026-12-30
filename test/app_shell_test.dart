@@ -250,8 +250,9 @@ void main() {
             navigationItem: Style(minHeight: 70),
           ),
         ]) {
+          // Only the texts of a page have a font for the signs of keys.
           await tester.pumpWidget(
-            app(isCentered: false, theme: theme, build()),
+            app(isCentered: false, theme: theme, StyledScaffold(body: build())),
           );
           await tester.pumpAndSettle();
           final alone = looksOf(tester);

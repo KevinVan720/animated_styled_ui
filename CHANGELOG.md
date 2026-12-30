@@ -1,3 +1,43 @@
+## [1.4.0] - 12/29/2026
+
+- **Sheets in wide windows:** from a width of 600 on, `showStyledBottomSheet` and
+  `showStyledActionSheet` open in the middle, like a dialog. The bottom is close to a
+  thumb, but not to a mouse, and nothing there needs the whole width of a computer. If a
+  window changes while a sheet is open, it moves to its other place. `dialogFrom` is the
+  width where that begins. With null, a sheet is always at the bottom, as before.
+- **A guide for coding agents** comes with the package. It says which component is for
+  what, what each of them can do, how to give an app its own look, and how to check a
+  page. `dart run skills@ get --skill animated-styled-ui-screens` puts it into your app.
+- **Busy buttons:** while a `StyledButton` or a `StyledIconButton` is `busy`, a line runs
+  around in the place of its icon, and nobody can press it a second time. It keeps its
+  color and its focus, and a screen reader says that it is working.
+- The rows of a `StyledListSection` move to their new places when an app sorts them.
+- If there is too little space for the words of a `StyledSegmentedButton`, its segments
+  are below each other. Before, a long word went on in the next line.
+- If somebody wants less motion, whatever changes is there within a tenth of a second.
+  Before, the short fades that are left took as long as everything else.
+- The package also exports a few types of Flutter that its parameters need, such as
+  `TextInputAction` and `LogicalKeyboardKey`. If a file has imported `services.dart` only
+  for them, `dart fix --apply` takes that out.
+- **Fixed:**
+  - In a card or another box with your accent color, nobody could see what is filled
+    with that color, too: buttons, switches, stars and so on. Now all of that has the
+    color of the texts there. So has a `StyledProgressRing` in a filled button. The same
+    is true for the colors of errors, warnings and so on.
+  - Two very short clicks were enough to confirm a `StyledHoldToConfirm`. Now it is empty
+    again as soon as somebody lets go of it.
+  - On a phone, a finger can also close a small sheet by pulling it down slowly. Only a
+    swipe did that before.
+  - A small sheet comes in as soon as it opens. For a moment, there was nothing before.
+  - The arrow keys work in a menu whose button is in a list in another one, such as in a
+    table on a page. There was an error before.
+  - If somebody can sort a table by some of its columns, the names of all columns are
+    still on one line.
+  - While somebody slides a `StyledSlideToConfirm`, no part of its words is there twice.
+  - In a browser, the signs of keys, such as ⌘ and ⇧, are there from the start. Before,
+    they were empty boxes for a moment.
+- This needs ui_core 3.20.
+
 ## [1.3.0] - 12/29/2026
 
 - **Dialogs, sheets and pages can grow out of what opens them.** With `morphs: true`, a

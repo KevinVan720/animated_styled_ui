@@ -96,17 +96,26 @@ Style plainChoiceLabel(BaseLook base, EdgeInsetsGeometry space) =>
     Style(padding: space, motion: base.motion, disabled: BaseLook.disabled);
 
 /// The look of a small box that can be marked, and [isMarked] or not.
-Style plainChoice(BaseLook base, {required bool isMarked}) => Style(
-  width: 20,
-  height: 20,
-  color: base.tint(0),
-  side: BorderSide(color: isMarked ? base.accent : base.tint(0.5), width: 1.5),
-  motion: base.motion,
-  focused: base.focusRing,
-  selected: Style(color: base.accent),
-  error: Style(side: BorderSide(color: base.error, width: 1.5)),
-  disabled: BaseLook.disabled,
-);
+///
+/// Somebody can have given the mark in it the color [mark].
+Style plainChoice(
+  BaseLook base, {
+  required bool isMarked,
+  required Color? mark,
+}) {
+  final fill = base.fillBelow(mark, base.accent);
+  return Style(
+    width: 20,
+    height: 20,
+    color: base.tint(0),
+    side: BorderSide(color: isMarked ? fill : base.tint(0.5), width: 1.5),
+    motion: base.motion,
+    focused: base.focusRing,
+    selected: Style(color: fill),
+    error: Style(side: BorderSide(color: base.error, width: 1.5)),
+    disabled: BaseLook.disabled,
+  );
+}
 
 /// The look of the mark in such a [box], which is only there if it is chosen.
 Style plainMark(BaseLook base, {required Style box}) => Style(

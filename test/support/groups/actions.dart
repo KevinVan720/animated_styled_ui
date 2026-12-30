@@ -67,6 +67,25 @@ final actions = Group(
       icon: const StyledGlyph(RawGlyph.add),
       child: const Text('Write'),
     ),
+    // Otherwise, the line in it would never come to rest.
+    'busy button': () => RawMotionScope(
+      mode: RawMotionMode.reduced,
+      child: StyledButton(
+        busy: true,
+        onPressed: () {},
+        icon: const StyledGlyph(RawGlyph.check),
+        child: const Text('Saving'),
+      ),
+    ),
+    'busy icon button': () => const RawMotionScope(
+      mode: RawMotionMode.reduced,
+      child: StyledIconButton(
+        busy: true,
+        onPressed: null,
+        semanticLabel: 'Refresh',
+        icon: StyledGlyph(RawGlyph.search),
+      ),
+    ),
     'button group': () => StyledButtonGroup(
       semanticLabel: 'Zoom',
       items: [

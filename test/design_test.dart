@@ -122,14 +122,20 @@ void main() {
         tester.resize(Size(variant.width, height.ceilToDouble()));
         await tester.pumpAndSettle();
         for (final check in _checks) {
-          final hasScale =
-              check is DesignDragCursorCheck && group.scales.isNotEmpty;
+          final others = switch (check) {
+            DesignDragCursorCheck() => group.scales,
+            // Nobody can press it for now. But a finger can still ask for its
+            // name, and the check takes that for something that it does.
+            DesignCursorCheck() => const {'busy icon button'},
+            _ => const <String>{},
+          };
+          final names = group.onPage.keys;
           for (final at in [
-            if (!hasScale)
+            if (!names.any(others.contains))
               null
             else
-              for (final name in group.onPage.keys)
-                if (!group.scales.contains(name)) find.byKey(ValueKey(name)),
+              for (final name in names)
+                if (!others.contains(name)) find.byKey(ValueKey(name)),
           ]) {
             expect(
               await tester.runDesignCheck(check, at: at),

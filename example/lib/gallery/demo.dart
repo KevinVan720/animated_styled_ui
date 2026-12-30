@@ -31,8 +31,10 @@ class _KeptState<T> extends State<Kept<T>> {
   late T _value = widget.initial;
 
   @override
-  Widget build(BuildContext context) =>
-      widget.builder(_value, (value) => setState(() => _value = value));
+  Widget build(BuildContext context) => widget.builder(_value, (value) {
+    // Somebody may have left the page in the meantime.
+    if (mounted) setState(() => _value = value);
+  });
 }
 
 /// Shows a short message.

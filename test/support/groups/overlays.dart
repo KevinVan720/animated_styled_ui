@@ -227,6 +227,7 @@ final overlays = Group(
     'sheet': Opening(
       (tester) async => showStyledBottomSheet<void>(
         context: pageIn(tester),
+        dialogFrom: null,
         semanticLabel: 'Sort by',
         builder: (context) => Column(
           children: [
@@ -243,12 +244,29 @@ final overlays = Group(
     'sheet with a title': Opening(
       (tester) async => showStyledBottomSheet<void>(
         context: pageIn(tester),
+        dialogFrom: null,
         title: 'Sort by',
         builder: (context) =>
             StyledButton.secondary(onPressed: () {}, child: const Text('Name')),
       ).ignore(),
       part: 'sheet',
       text: 'Sort by',
+      isModal: true,
+    ),
+    'sheet in the middle': Opening(
+      (tester) async => showStyledBottomSheet<void>(
+        context: pageIn(tester),
+        dialogFrom: 0,
+        title: 'Sort by',
+        builder: (context) => Column(
+          children: [
+            const Text('The first one is on top.'),
+            StyledButton.secondary(onPressed: () {}, child: const Text('Name')),
+          ],
+        ),
+      ).ignore(),
+      part: 'dialog',
+      text: 'Name',
       isModal: true,
     ),
     'image viewer': Opening(

@@ -66,7 +66,7 @@ Future<T?> showStyledDialog<T>({
 }) => openDialog(
   context: context,
   morphs: morphs,
-  lookOf: (context) => _lookOf(context, style),
+  lookOf: (context) => dialogLookOf(context, style),
   title: title,
   titleStyle: titleStyle,
   semanticLabel: semanticLabel,
@@ -168,7 +168,7 @@ Future<T?> showStyledAlert<T>({
 }) => openDialog(
   context: context,
   morphs: morphs,
-  lookOf: (context) => _lookOf(context, style),
+  lookOf: (context) => dialogLookOf(context, style),
   isAlert: true,
   // The texts scroll on their own, so the buttons are always there.
   isScrollable: false,
@@ -225,23 +225,28 @@ Future<T?> openDialog<T>({
   );
 }
 
-Style _lookOf(BuildContext context, Style? own) {
+/// What a dialog looks like that is as wide as [size] says.
+Style dialogLookOf(
+  BuildContext context,
+  Style? own, {
+  Style size = const Style(minWidth: 280, maxWidth: 440),
+}) {
   final base = BaseLook.of(context);
   return lookOf(
     context,
     base: base,
-    plain: plainSurface(base).merge(
-      Style(
-        minWidth: 280,
-        maxWidth: 440,
-        margin: const EdgeInsets.all(24),
-        padding: const EdgeInsets.all(24),
-        selfAlignment: Alignment.center,
-        shape: base.corners(2, 28),
-        motion: base.slowMotion,
-        hidden: const Style(opacity: 0, scale: 0.94),
-      ),
-    ),
+    plain: plainSurface(base)
+        .merge(size)
+        .merge(
+          Style(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
+            selfAlignment: Alignment.center,
+            shape: base.corners(2, 28),
+            motion: base.slowMotion,
+            hidden: const Style(opacity: 0, scale: 0.94),
+          ),
+        ),
     kind: (theme) => theme.popups,
     part: (theme) => theme.dialog,
     own: own,

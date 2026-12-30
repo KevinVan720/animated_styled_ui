@@ -2,6 +2,7 @@ import 'package:animated_styled_ui/src/changing.dart';
 import 'package:animated_styled_ui/src/changing_parts.dart';
 import 'package:animated_styled_ui/src/come_and_go.dart';
 import 'package:animated_styled_ui/src/components/tooltip.dart';
+import 'package:animated_styled_ui/src/confirming.dart';
 import 'package:animated_styled_ui/src/grown.dart';
 import 'package:animated_styled_ui/src/in_header.dart';
 import 'package:animated_styled_ui/src/look.dart';
@@ -43,6 +44,7 @@ class StyledButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.onLongPress,
+    this.busy = false,
     this.style,
     this.semanticLabel,
     this.focusNode,
@@ -59,6 +61,7 @@ class StyledButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.onLongPress,
+    this.busy = false,
     this.style,
     this.semanticLabel,
     this.focusNode,
@@ -75,6 +78,7 @@ class StyledButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.onLongPress,
+    this.busy = false,
     this.style,
     this.semanticLabel,
     this.focusNode,
@@ -90,6 +94,7 @@ class StyledButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.onLongPress,
+    this.busy = false,
     this.style,
     this.semanticLabel,
     this.focusNode,
@@ -115,6 +120,7 @@ class StyledButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.onLongPress,
+    this.busy = false,
     this.style,
     this.semanticLabel,
     this.focusNode,
@@ -135,6 +141,14 @@ class StyledButton extends StatelessWidget {
 
   /// Called if somebody holds the button for a while.
   final VoidCallback? onLongPress;
+
+  /// Whether it is still doing what somebody has pressed it for, such as sending
+  /// something. Then a line runs around in the place of the [icon].
+  ///
+  /// Nobody can press it again until it is done. Unlike a disabled button, it
+  /// keeps its colors, and also the focus. So a second press of the enter key
+  /// doesn't press something else.
+  final bool busy;
 
   /// What it looks like, on top of [StyledThemeData.button],
   /// [StyledThemeData.secondaryButton], [StyledThemeData.plainButton],
@@ -163,6 +177,7 @@ class StyledButton extends StatelessWidget {
     style: style,
     onPressed: onPressed,
     onLongPress: onLongPress,
+    isBusy: busy,
     semanticLabel: semanticLabel,
     around: _kind == ButtonKind.floating
         ? (button) => OptionalTooltip(
@@ -173,7 +188,7 @@ class StyledButton extends StatelessWidget {
         : null,
     focusNode: focusNode,
     autofocus: autofocus,
-    child: IconAndText(icon: icon, child: child),
+    child: IconAndText(icon: busy ? const BusySign() : icon, child: child),
   );
 }
 
@@ -451,6 +466,7 @@ class ButtonBox extends StatelessWidget {
     required this.style,
     required this.onPressed,
     this.onLongPress,
+    this.isBusy = false,
     this.selected = false,
     this.isToggle = false,
     this.isOpen,
@@ -498,6 +514,9 @@ class ButtonBox extends StatelessWidget {
   /// What it does.
   final VoidCallback? onPressed, onLongPress;
 
+  /// Whether it is still doing that.
+  final bool isBusy;
+
   /// Whether it is on.
   final bool selected;
 
@@ -533,14 +552,18 @@ class ButtonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = BaseLook.of(context);
     Style look(Set<WidgetState> states) =>
-        lookIn(context, states, kind: kind, style: style);
+        lookIn(context, states, base: base, kind: kind, style: style);
     final box = RawTapTargetPadding(
       child: CanOpen(
         opener: opener,
         builder: (context, opener) => RawButton(
-          onPressed: opener.around(onPressed),
-          onLongPress: opener.around(onLongPress),
+          // This way, it can still have the focus.
+          enabled: isBusy ? true : null,
+          onPressed: isBusy ? null : opener.around(onPressed),
+          onLongPress: isBusy ? null : opener.around(onLongPress),
+          semanticValue: isBusy ? SaysBusy.wordOf(context) : null,
           selected: selected,
           semanticSelected: isToggle ? selected : null,
           expanded: isOpen,
@@ -552,16 +575,23 @@ class ButtonBox extends StatelessWidget {
             if (morphs && isOpen!) {
               states = states.difference(const {WidgetState.pressed});
             }
+            // A mouse can't do anything with it now.
+            if (isBusy) states = states.difference(answersToPress);
+            final now = look(states);
             final part = Part(
-              look: lookInside(look(states)),
+              look: lookInside(now),
               states: states,
+              ground: base.inside(now).page,
               opener: opener,
-              child: Hug(
-                child: SaidAs(
-                  semanticLabel,
-                  child: IconsLikeText(
-                    canGrow: kind != ButtonKind.icon,
-                    child: child!,
+              child: SaysBusy(
+                isBusy: isBusy,
+                child: Hug(
+                  child: SaidAs(
+                    semanticLabel,
+                    child: IconsLikeText(
+                      canGrow: kind != ButtonKind.icon,
+                      child: child!,
+                    ),
                   ),
                 ),
               ),
@@ -579,7 +609,8 @@ class ButtonBox extends StatelessWidget {
     return Place(
       look: look({
         if (selected) WidgetState.selected,
-        if (onPressed == null && onLongPress == null) WidgetState.disabled,
+        if (onPressed == null && onLongPress == null && !isBusy)
+          WidgetState.disabled,
       }),
       child: button,
     );
