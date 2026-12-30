@@ -201,7 +201,8 @@ final overlayDemos = [
   ),
   Demo(
     'Bottom sheet',
-    'Something to choose, close to the thumb.',
+    'Something to choose, close to the thumb. In a wide window, it is in the '
+        'middle.',
     (context) => StyledButton.secondary(
       onPressed: () => _chooseColor(context),
       child: const Text('Choose a color'),
@@ -209,7 +210,7 @@ final overlayDemos = [
   ),
   Demo(
     'Action sheet',
-    'What somebody can do with one thing, close to the thumb.',
+    'What somebody can do with one thing.',
     (context) => StyledButton.secondary(
       onPressed: () => _chooseAction(context),
       child: const Text('Lake.jpg'),

@@ -1015,6 +1015,37 @@ void main() {
     expect(find.semantics.byLabel('Tasks'), findsOne);
   });
 
+  testWidgets('All names of columns are on one line', (tester) async {
+    addTearDown(tester.view.reset);
+    const more = StyledDataColumn<_Task>(label: 'More', textOf: _titleOf);
+    for (final pixels in [1.0, 2.0, 2.625, 3.0]) {
+      tester.view.devicePixelRatio = pixels;
+      tester.view.physicalSize = const Size(800, 600) * pixels;
+      for (final size in [11.0, 12.5, 14.0, 17.0]) {
+        await tester.pumpWidget(
+          app(
+            StyledTheme(
+              data: StyledThemeData(
+                tableHeader: Style(textStyle: TextStyle(fontSize: size)),
+              ),
+              child: show(columns: [title, more, hours]),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final places = [
+          for (final name in ['Task', 'More', 'Hours'])
+            tester.getTopLeft(find.text(name)).dy,
+        ];
+        expect(
+          places,
+          everyElement(moreOrLessEquals(places.first, epsilon: 0.001)),
+          reason: '$size at $pixels',
+        );
+      }
+    }
+  });
+
   testWidgets('It starts where people start to read', (tester) async {
     await tester.pumpWidget(
       show(direction: TextDirection.rtl, selected: const {}, pageSize: 3),

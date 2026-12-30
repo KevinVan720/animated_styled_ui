@@ -8,7 +8,8 @@ import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/tone.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/widgets.dart';
-import 'package:ui_core/ui_core.dart' show RawDensity, RawGlyphs, RawTapTargets;
+import 'package:ui_core/ui_core.dart'
+    show RawDensity, RawGlyphs, RawMotionMode, RawTapTargets;
 
 /// What the built-in look of all components is made of.
 ///
@@ -21,14 +22,16 @@ class BaseLook {
     required this.page,
     required this.surface,
     required this.onSurface,
-    required this.accent,
-    required this.onAccent,
+    required this._accent,
+    required this._onAccent,
+    required this._hidden,
     required this.radius,
     required this.density,
     required this.target,
     required this.wantsContrast,
     required this._whiteFrom,
     required this._themes,
+    required this._motions,
   });
 
   /// Finds out what is around the [context].
@@ -70,6 +73,9 @@ class BaseLook {
       onSurface: _textOn(surface, ink, whiteFrom),
       accent: accent,
       onAccent: onAccent ?? _textOn(accent, surface, whiteFrom),
+      hidden: page == ground
+          ? AllThemes.hiddenOf(context)
+          : hiddenOn(page, themes, around: const {}),
       // Flutter draws sharp corners for an infinite one.
       radius: min(_last(themes, (theme) => theme.cornerRadius) ?? 8, 9999),
       density: _last(themes, (theme) => theme.density) ?? RawDensity.standard,
@@ -77,11 +83,15 @@ class BaseLook {
       wantsContrast: wantsContrast,
       whiteFrom: whiteFrom,
       themes: themes,
+      motions: motionsIn(context),
     );
   }
 
   /// All themes around the component, from the outermost to the closest one.
   final List<StyledThemeData> _themes;
+
+  /// How much motion somebody wants.
+  final RawMotionMode _motions;
 
   /// What the closest theme has that has anything there.
   static T? _last<T extends Object>(
@@ -104,8 +114,72 @@ class BaseLook {
   /// The color of what is in front of the page, and of texts on it.
   final Color surface, onSurface;
 
-  /// The color of what is filled or switched on, and of texts on it.
-  final Color accent, onAccent;
+  /// The color of what is filled or switched on.
+  ///
+  /// In a box with that color, nobody could see it. So there, it is the [ink].
+  Color get accent => _seen(_accent);
+
+  /// The color of texts on the [accent].
+  Color get onAccent => _hidden.contains(_accent)
+      ? _readable(_accent, on: ink, most: shadeOn(ink), contrast: 4.5)
+      : _onAccent;
+  final Color _accent, _onAccent;
+
+  /// The colors of the themes that nobody could see on the [page].
+  final Set<Color> _hidden;
+
+  Color _seen(Color color) => _hidden.contains(color) ? ink : color;
+
+  /// The colors of these [themes] that nobody could see on a box with the color
+  /// [ground], if those [around] it can't be seen beside the box.
+  ///
+  /// A pale button on a white page is there on purpose, and so is one without a
+  /// color. So only a color that is the same as the ground is hidden, but also in
+  /// all boxes in there that are only a little lighter or darker.
+  static Set<Color> hiddenOn(
+    Color? ground,
+    List<StyledThemeData> themes, {
+    required Set<Color> around,
+  }) {
+    if (ground == null) return const {};
+    return {
+      for (final of in _strongColors)
+        if (_last(themes, of) case final color?
+            when _isSame(ground, color) ||
+                around.contains(color) && _contrast(ground, color) < 2)
+          color,
+    };
+  }
+
+  static final _strongColors = <Color? Function(StyledThemeData theme)>[
+    (theme) => theme.accentColor,
+    (theme) => theme.infoColor,
+    (theme) => theme.successColor,
+    (theme) => theme.warningColor,
+    (theme) => theme.errorColor,
+  ];
+
+  static bool _isSame(Color ground, Color color) {
+    final Color(:r, :g, :b) = blend(color, ground);
+    return color.a > 0.5 &&
+        [
+          r - ground.r,
+          g - ground.g,
+          b - ground.b,
+        ].every((way) => way.abs() < 0.02);
+  }
+
+  /// This [fill] of a box, if somebody has given a [mark] in it that color.
+  ///
+  /// They have chosen it for the accent color, or for that of an error. If the
+  /// [ink] is there instead, nobody may see the mark. Then the box has the color
+  /// that it was chosen for.
+  Color fillBelow(Color? mark, Color fill) {
+    if (mark == null || fill != ink || _hidden.isEmpty) return fill;
+    final hidden = _hidden.first;
+    double seenOn(Color color) => _contrast(blend(mark, color), color);
+    return seenOn(fill) < min(3, seenOn(hidden)) ? hidden : fill;
+  }
 
   /// How round the corners of a button are.
   final double radius;
@@ -146,7 +220,8 @@ class BaseLook {
     return _contrast(white, background) >= (isGray ? 4.5 : whiteFrom);
   }
 
-  StyleMotion? get _motion => _last(_themes, (theme) => theme.motion);
+  StyleMotion _motionOr(StyleMotion plain) =>
+      lessOf(_last(_themes, (theme) => theme.motion) ?? plain, _motions);
 
   /// Whether the button of a menu or a popover turns into that.
   bool get popupsMorph => _last(_themes, (theme) => theme.popupsMorph) ?? false;
@@ -162,11 +237,13 @@ class BaseLook {
   bool get isDark => _isDarker(page, ink);
 
   /// The color of what has this [tone].
-  Color toneColor(StyledTone tone) {
+  Color toneColor(StyledTone tone) => _seen(_colorOf(tone));
+
+  Color _colorOf(StyledTone tone) {
     final isDark = this.isDark;
     return switch (tone) {
       StyledTone.neutral => ink,
-      StyledTone.accent => accent,
+      StyledTone.accent => _accent,
       StyledTone.info =>
         _last(_themes, (theme) => theme.infoColor) ??
             (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
@@ -191,27 +268,27 @@ class BaseLook {
       chartColorsAfter(readable(accent, contrast: 3), isDark: isDark);
 
   /// How something answers to a finger or a mouse.
-  StyleMotion get motion =>
-      _motion ??
-      const StyleMotion.spring(duration: Duration(milliseconds: 180));
+  StyleMotion get motion => _motionOr(
+    const StyleMotion.spring(duration: Duration(milliseconds: 180)),
+  );
 
   /// How something opens or closes, or moves a longer way.
-  StyleMotion get slowMotion =>
-      _motion ??
-      const StyleMotion.spring(duration: Duration(milliseconds: 260));
+  StyleMotion get slowMotion => _motionOr(
+    const StyleMotion.spring(duration: Duration(milliseconds: 260)),
+  );
 
   /// How a mark appears.
-  StyleMotion get popMotion =>
-      _motion ??
-      const StyleMotion.spring(
-        duration: Duration(milliseconds: 260),
-        bounce: 0.4,
-      );
+  StyleMotion get popMotion => _motionOr(
+    const StyleMotion.spring(
+      duration: Duration(milliseconds: 260),
+      bounce: 0.4,
+    ),
+  );
 
   /// How something makes space for itself, and appears after that.
-  StyleMotion get calmMotion =>
-      _motion ??
-      const StyleMotion.spring(duration: Duration(milliseconds: 400));
+  StyleMotion get calmMotion => _motionOr(
+    const StyleMotion.spring(duration: Duration(milliseconds: 400)),
+  );
 
   /// A translucent [ink].
   Color tint(double opacity) => ink.withValues(alpha: opacity);
@@ -280,12 +357,20 @@ class BaseLook {
 
   /// A [color] for texts. If they aren't easy to read in it, it gets more like
   /// the [ink].
-  Color readable(Color color, {double contrast = 4.5}) {
+  Color readable(Color color, {double contrast = 4.5}) =>
+      _readable(color, on: page, most: ink, contrast: contrast);
+
+  static Color _readable(
+    Color color, {
+    required Color on,
+    required Color most,
+    required double contrast,
+  }) {
     for (var part = 0.0; part < 1; part += 0.1) {
-      final mixed = Color.lerp(color, ink, part)!;
-      if (_contrast(mixed, page) >= contrast) return mixed;
+      final mixed = Color.lerp(color, most, part)!;
+      if (_contrast(mixed, on) >= contrast) return mixed;
     }
-    return ink;
+    return most;
   }
 
   /// The style of a text for something that nobody can undo, in a box with this
@@ -385,8 +470,9 @@ class BaseLook {
       page: fill,
       surface: surface,
       onSurface: onSurface,
-      accent: accent,
-      onAccent: onAccent,
+      accent: _accent,
+      onAccent: _onAccent,
+      hidden: hiddenOn(fill, _themes, around: _hidden),
       radius: radius,
       density: density,
       target: target,
@@ -397,6 +483,7 @@ class BaseLook {
         wantsContrast: wantsContrast,
       ),
       themes: _themes,
+      motions: _motions,
     );
   }
 
@@ -542,7 +629,7 @@ Style lookOf(
     ?own,
   ];
   final layers = [if (followsDensity) _dense(plain, base) else plain, ...given];
-  var (:look, :hasPlainText) = _stack(layers, states);
+  var (:look, :hasPlainText, :hasPlainFill) = _stack(layers, states);
 
   // Everybody has to see an error, what is chosen, and where the focus is, with
   // any border.
@@ -561,6 +648,9 @@ Style lookOf(
     if (fitting != color) {
       look = look.merge(Style(textStyle: TextStyle(color: fitting)));
     }
+  } else if (look.color case final fill? when hasPlainFill) {
+    final below = base.fillBelow(look.textStyle!.color, fill);
+    if (below != fill) look = look.merge(Style(color: below));
   }
 
   // Something that is hovered or pressed gets a little darker or lighter, if
@@ -598,13 +688,13 @@ Style lookOf(
         offsetFraction: look.offsetFraction ?? Offset.zero,
         scale: look.scale ?? 1,
         turns: look.turns ?? 0,
+        motion: ownMotionIn(context, hidden.motion),
       ),
     );
   }
-  final motion = look.motion;
   return look.merge(
     Style(
-      motion: motion == null ? null : motionIn(context, motion),
+      motion: motionIn(context, look.motion ?? const StyleMotion.spring()),
       hidden: hidden,
     ),
   );
@@ -674,22 +764,23 @@ Style? _styleFor(WidgetState state, Style style) => switch (state) {
 };
 
 /// All of these [layers] on top of each other, and whether the color of the
-/// texts comes from the first one, or from nowhere.
+/// texts and that of the box come from the first one, or from nowhere.
 ///
 /// What a layer has for the [_touches] only goes with its own colors: if
 /// another layer makes something red, it doesn't turn blue under a mouse. What
 /// it has for the [_facts] stays until another layer has something for the same
 /// one. Otherwise, a red checkbox would look the same with and without a check
 /// mark.
-({Style look, bool hasPlainText}) _stack(
+({Style look, bool hasPlainText, bool hasPlainFill}) _stack(
   List<Style> layers,
   Set<WidgetState> states,
 ) {
-  var look = const Style(), hasPlainText = true;
+  var look = const Style(), hasPlainText = true, hasPlainFill = true;
   void add(int layer, Style? style) {
     if (style == null) return;
     look = look.merge(style);
     if (style.textStyle?.color != null) hasPlainText = layer == 0;
+    if ((style.color ?? style.gradient) != null) hasPlainFill = layer == 0;
   }
 
   for (final (index, layer) in layers.indexed) {
@@ -705,8 +796,21 @@ Style? _styleFor(WidgetState state, Style style) => switch (state) {
       add(index, _styleFor(state, layer)?.resolve(states));
     }
   }
-  return (look: look, hasPlainText: hasPlainText);
+  return (look: look, hasPlainText: hasPlainText, hasPlainFill: hasPlainFill);
 }
+
+/// The color that somebody has given to a part of a component while it is in
+/// these [states], if any.
+Color? givenColorOf(
+  BuildContext context, {
+  required PartOfTheme part,
+  required Style? own,
+  required Set<WidgetState> states,
+}) => _stack([
+  const Style(),
+  for (final theme in StyledTheme.allOf(context)) ?part(theme),
+  ?own,
+], states).look.color;
 
 /// Whether anything that somebody has [given] changes with this [state].
 bool _changesWith(

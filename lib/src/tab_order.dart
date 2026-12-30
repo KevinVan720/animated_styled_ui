@@ -36,7 +36,41 @@ class _TabOrderState extends State<TabOrder> {
 /// the last thing, the tab key would go there, and scroll back to the top. So
 /// it would never get to the buttons beside the title.
 class _Policy extends ReadingOrderTraversalPolicy {
-  _Policy() : super(requestFocusCallback: rawFocusInView);
+  _Policy() : super(requestFocusCallback: _focusInView);
+
+  /// Moves the focus to something, and scrolls to it.
+  ///
+  /// ui_core can't do that in a menu whose button is in a list in another list,
+  /// such as in a table on a page. Flutter can, but then something may end up
+  /// right at the edge.
+  static void _focusInView(
+    FocusNode node, {
+    ScrollPositionAlignmentPolicy? alignmentPolicy,
+    double? alignment,
+    Duration? duration,
+    Curve? curve,
+  }) {
+    final around = {
+      for (
+        var box = node.context!.findRenderObject();
+        box != null;
+        box = box.parent
+      )
+        box,
+    };
+    final behind = _areasAround(node)
+        .where((area) => !around.contains(area.context.findRenderObject()));
+    final focus = behind.length > 1
+        ? FocusTraversalPolicy.defaultTraversalRequestFocusCallback
+        : rawFocusInView;
+    focus(
+      node,
+      alignmentPolicy: alignmentPolicy,
+      alignment: alignment,
+      duration: duration,
+      curve: curve,
+    );
+  }
 
   @override
   Iterable<FocusNode> sortDescendants(

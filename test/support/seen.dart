@@ -10,10 +10,13 @@ extension Seeing on WidgetTester {
   ///
   /// It fails if something never stops. [hasRunningAnimations] would never be
   /// false with Flutter 3.47 while a popup is open.
-  Future<void> everyFrame(FutureOr<void> Function() look) async {
+  Future<void> everyFrame(
+    FutureOr<void> Function() look, {
+    Duration step = const Duration(milliseconds: 16),
+  }) async {
     for (var frame = 0; binding.hasScheduledFrame; frame++) {
       expect(frame, lessThan(300), reason: 'It never stops.');
-      await pump(const Duration(milliseconds: 16));
+      await pump(step);
       await look();
     }
   }

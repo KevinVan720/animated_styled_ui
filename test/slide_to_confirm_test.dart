@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/app.dart';
 import 'support/film.dart';
 import 'support/fonts.dart';
+import 'support/pixels.dart';
 
 /// A thumb that somebody slides to the end of a track.
 void main() {
@@ -177,6 +178,49 @@ void main() {
       expect(tester.getCenter(find.text('Done').at(1)).dx, track.center.dx);
     });
   }
+
+  testWidgets('Nobody sees long words twice on the way', (tester) async {
+    const words = 'Slide to pay for all of it';
+    await tester.pumpWidget(
+      pictured(
+        app(
+          fontFamily: 'Roboto',
+          SizedBox(width: 300, child: coloredSlide(label: words)),
+        ),
+      ),
+    );
+    final track = tester.getRect(partIn(paper));
+    final hand = await tester.startGesture(tester.getCenter(partIn(blue)));
+    await hand.moveBy(const Offset(20, 0));
+    final seen = <String>[];
+    for (var i = 0; i < 24; i++) {
+      await hand.moveBy(const Offset(10, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+      final thumb = tester.getRect(partIn(blue));
+      final pixels = await exactPicture(tester);
+      bool hasWords(double from, double to) {
+        for (var y = track.center.dy - 6; y < track.center.dy + 6; y++) {
+          for (var x = from; x < to; x++) {
+            final color = pixels.at(Offset(x, y));
+            if (contrast(color, paper) > 2) return true;
+          }
+        }
+        return false;
+      }
+
+      seen.add(
+        [
+          if (hasWords(track.left + 16, thumb.left - 8)) 'behind',
+          if (hasWords(thumb.right + 8, track.right - 16)) 'ahead',
+        ].join(' and '),
+      );
+    }
+    expect(seen.first, 'ahead');
+    expect(seen.last, 'behind');
+    expect(seen, isNot(contains('behind and ahead')));
+    await hand.up();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('It says how it goes', (tester) async {
     final payment = Completer<void>();

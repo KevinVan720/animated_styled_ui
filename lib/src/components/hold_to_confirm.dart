@@ -10,6 +10,7 @@ import 'package:animated_styled_ui/src/part.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_core/ui_core.dart';
 
@@ -160,7 +161,7 @@ class StyledHoldToConfirm extends StatelessWidget {
           IconAndText(
             icon: icon == null && !isBusy
                 ? null
-                : _Sign(state: details.state, icon: icon),
+                : WorkSign(state: details.state, icon: icon),
             child: Changing(
               value: details.label,
               motion: base.slowMotion,
@@ -181,65 +182,74 @@ class StyledHoldToConfirm extends StatelessWidget {
     final Size(:width, :height) = RawTapTargets.of(context).sizeOn();
     return Place(
       look: atRest,
-      child: RawHoldToConfirm(
-        label: label,
-        workingLabel: workingLabel,
-        doneLabel: doneLabel,
-        onConfirm: onConfirm,
-        onError: onError,
-        duration: duration,
+      child: _GetsEmpty(
         focusNode: focusNode,
-        autofocus: autofocus,
-        motion: rawMotionOf(atRest.motion),
-        builder: (context, details) {
-          final states = confirmingStates(details);
-          final look = _lookIn(context, base, states);
-          final fill = _fillIn(context, base.inside(look), states);
-          final share = details.progress;
-          // A finger can also touch it a little beside a small one.
-          return ConstrainedBox(
-            constraints: BoxConstraints(minWidth: width, minHeight: height),
-            child: Align(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Part(
-                look: lookInside(look, isAligned: false).merge(
-                  const Style(
-                    padding: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
+        builder: (context, node, onDetails) => RawHoldToConfirm(
+          label: label,
+          workingLabel: workingLabel,
+          doneLabel: doneLabel,
+          onConfirm: onConfirm,
+          onError: onError,
+          duration: duration,
+          focusNode: node,
+          autofocus: autofocus,
+          // Nothing is emptier than empty, so it can't go back any further.
+          motion: rawMotionOf(switch (atRest.motion) {
+            SpringMotion(:final duration) => SpringMotion(duration: duration),
+            final motion => motion,
+          }),
+          builder: (context, details) {
+            onDetails(details);
+            final states = confirmingStates(details);
+            final look = _lookIn(context, base, states);
+            final fill = _fillIn(context, base.inside(look), states);
+            final share = details.progress;
+            // A finger can also touch it a little beside a small one.
+            return ConstrainedBox(
+              constraints: BoxConstraints(minWidth: width, minHeight: height),
+              child: Align(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Part(
+                  look: lookInside(look, isAligned: false).merge(
+                    const Style(
+                      padding: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                    ),
                   ),
-                ),
-                states: states,
-                child: Gliding(
-                  places: const [],
-                  padding: paddingOf(context, look),
-                  motion: look.motion,
-                  builder: (context, places) => _Filling(
-                    share: share,
-                    space: places,
-                    alignment: (look.childAlignment ?? Alignment.center)
-                        .resolve(Directionality.of(context)),
-                    fillShape: fill.shape ?? const RoundedRectangleBorder(),
-                    textDirection: Directionality.of(context),
-                    content: _content(context, details),
-                    fill: Part(look: lookInside(fill), states: states),
-                    contentOnFill: share == 0
-                        ? null
-                        : MovingBox(
-                            style: Style(
-                              textStyle: fill.textStyle,
-                              motion: fill.motion,
+                  states: states,
+                  child: Gliding(
+                    places: const [],
+                    padding: paddingOf(context, look),
+                    motion: look.motion,
+                    builder: (context, places) => _Filling(
+                      share: share,
+                      space: places,
+                      alignment: (look.childAlignment ?? Alignment.center)
+                          .resolve(Directionality.of(context)),
+                      fillShape: fill.shape ?? const RoundedRectangleBorder(),
+                      textDirection: Directionality.of(context),
+                      content: _content(context, details),
+                      fill: Part(look: lookInside(fill), states: states),
+                      contentOnFill: share == 0
+                          ? null
+                          : MovingBox(
+                              style: Style(
+                                textStyle: fill.textStyle,
+                                motion: fill.motion,
+                              ),
+                              child: Builder(
+                                builder: (context) =>
+                                    _content(context, details),
+                              ),
                             ),
-                            child: Builder(
-                              builder: (context) => _content(context, details),
-                            ),
-                          ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -265,50 +275,71 @@ class StyledHoldToConfirm extends StatelessWidget {
   }
 }
 
-/// The icon in the button, which turns into a progress ring and into a check
-/// mark. It has the shape of a `StyledWorkMark`.
-class _Sign extends StatelessWidget {
-  const _Sign({required this.state, required this.icon});
+/// Takes care that a button to hold gets empty when somebody lets go of it.
+///
+/// After a very short click, nothing has come yet. Then ui_core goes on to fill
+/// the button, although nobody holds it, and the next click would already
+/// confirm it. But it gets empty if somebody holds a key and lets go of that, so
+/// this does the same.
+class _GetsEmpty extends StatefulWidget {
+  const _GetsEmpty({required this.focusNode, required this.builder});
 
-  final RawWorkState state;
-  final Widget? icon;
+  final FocusNode? focusNode;
+
+  /// Builds the button with this node. The function has to get everything that
+  /// the button says about itself.
+  final Widget Function(
+    BuildContext context,
+    FocusNode node,
+    ValueChanged<RawConfirmDetails> onDetails,
+  )
+  builder;
 
   @override
-  Widget build(BuildContext context) {
-    final base = BaseLook.of(context);
-    final text = RestingTextStyle.of(context);
-    final size = IconsLikeText.sizeFor(text.fontSize ?? 14);
-    // It is larger with larger letters, but at once, just like them.
-    final letters = MediaQuery.textScalerOf(context).scale(size) / size;
-    final Style(:shape) = lookOf(
-      context,
-      base: base,
-      plain: const Style(shape: CircleBorder()),
-      part: (theme) => theme.workMark,
-    );
-    return Align(
-      widthFactor: letters,
-      heightFactor: letters,
-      child: Transform.scale(
-        scale: letters,
-        child: MediaQuery.withNoTextScaling(
-          child: WorkBox(
-            state: state,
-            look: Style(
-              width: size,
-              height: size,
-              shape: shape,
-              textStyle: TextStyle(color: text.color),
-              motion: base.slowMotion,
-            ),
-            states: const {},
-            lineWidth: 2,
-            icon: icon,
-          ),
+  State<_GetsEmpty> createState() => _GetsEmptyState();
+}
+
+class _GetsEmptyState extends State<_GetsEmpty> {
+  FocusNode? _ownNode;
+  FocusNode get _node => widget.focusNode ?? (_ownNode ??= FocusNode());
+
+  bool _isEmpty = true;
+
+  void _onDetails(RawConfirmDetails details) {
+    final wasEmpty = _isEmpty;
+    _isEmpty = details.progress == 0;
+    if (!wasEmpty || _isEmpty || details.states.contains(WidgetState.pressed)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      const key = LogicalKeyboardKey.space, place = PhysicalKeyboardKey.space;
+      for (final event in const [
+        KeyDownEvent(
+          physicalKey: place,
+          logicalKey: key,
+          timeStamp: Duration.zero,
         ),
-      ),
-    );
+        KeyUpEvent(
+          physicalKey: place,
+          logicalKey: key,
+          timeStamp: Duration.zero,
+        ),
+      ]) {
+        _node.onKeyEvent?.call(_node, event);
+      }
+    });
   }
+
+  @override
+  void dispose() {
+    _ownNode?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _node, _onDetails);
 }
 
 enum _Slot { content, fill, contentOnFill }

@@ -327,8 +327,8 @@ void main() {
         'Rename': true,
         'Delete': true,
         'Cancel': true,
-        // This is what ui_core has around every dialog.
-        if (size == window) 'Dismiss': true,
+        // This is what ui_core has beside everything in front of a page.
+        'Dismiss': true,
       });
       await tester.pumpWidget(page(title: null));
       expect((await heard()).keys, contains('route: What should happen?'));

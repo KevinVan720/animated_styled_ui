@@ -3,6 +3,7 @@ import 'package:animated_styled_ui/src/glyphs.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/motions.dart';
 import 'package:animated_styled_ui/src/part.dart';
+import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_ui/src/seen.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_ui/src/work_painter.dart';
@@ -167,4 +168,117 @@ class WorkBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An icon beside a text, which turns into a line that runs around while some
+/// work goes on, and then into a check mark.
+///
+/// It has the shape of a `StyledWorkMark`, but the size and the color of the
+/// text.
+class WorkSign extends StatelessWidget {
+  /// Creates a sign for work in this [state].
+  const WorkSign({
+    super.key,
+    required this.state,
+    this.icon,
+    this.canGrow = true,
+  });
+
+  /// How the work stands.
+  final RawWorkState state;
+
+  /// What is there before it starts.
+  final Widget? icon;
+
+  /// Whether it is larger with larger letters, see [IconsLikeText.canGrow].
+  final bool canGrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = BaseLook.of(context);
+    final text = RestingTextStyle.of(context);
+    final size = IconsLikeText.sizeFor(text.fontSize ?? 14);
+    // It gets larger at once, just like the letters.
+    final letters = canGrow
+        ? MediaQuery.textScalerOf(context).scale(size) / size
+        : 1.0;
+    final Style(:shape) = lookOf(
+      context,
+      base: base,
+      plain: const Style(shape: CircleBorder()),
+      part: (theme) => theme.workMark,
+    );
+    return Align(
+      widthFactor: letters,
+      heightFactor: letters,
+      child: Transform.scale(
+        scale: letters,
+        child: MediaQuery.withNoTextScaling(
+          child: WorkBox(
+            state: state,
+            look: Style(
+              width: size,
+              height: size,
+              shape: shape,
+              textStyle: TextStyle(color: text.color),
+              motion: base.slowMotion,
+            ),
+            states: const {},
+            lineWidth: 2,
+            icon: icon,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a busy button has in the place of its icon.
+class BusySign extends StatelessWidget {
+  /// Creates the sign of a button that is busy.
+  const BusySign({super.key, this.canGrow = true});
+
+  /// Whether it is larger with larger letters, see [IconsLikeText.canGrow].
+  final bool canGrow;
+
+  // A screen reader hears it from the button.
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: WorkSign(state: RawWorkState.working, canGrow: canGrow),
+  );
+}
+
+/// Lets a screen reader say that a button is busy now.
+class SaysBusy extends StatefulWidget {
+  /// Creates what is in a button.
+  const SaysBusy({super.key, required this.isBusy, required this.child});
+
+  /// Whether the button is busy.
+  final bool isBusy;
+
+  /// What is in it.
+  final Widget child;
+
+  /// How a screen reader says that.
+  static String wordOf(BuildContext context) =>
+      RawWidgetsLocalizations.of(context).workStateLabel(RawWorkState.working);
+
+  @override
+  State<SaysBusy> createState() => _SaysBusyState();
+}
+
+class _SaysBusyState extends State<SaysBusy> {
+  @override
+  void didUpdateWidget(SaysBusy oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.isBusy || oldWidget.isBusy) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) announce(context, SaysBusy.wordOf(context));
+    });
+  }
+
+  // On Android, it reads the whole button again as soon as this is live.
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(liveRegion: widget.isBusy ? true : null, child: widget.child);
 }

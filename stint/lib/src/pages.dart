@@ -363,20 +363,13 @@ Future<T?> _openSheet<T>(
   required String title,
   required WidgetBuilder builder,
   double width = 460,
-}) => context.isPhone
-    ? showStyledBottomSheet<T>(
-        context: context,
-        morphs: true,
-        title: title,
-        builder: (context) => SingleChildScrollView(child: builder(context)),
-      )
-    : showStyledDialog<T>(
-        context: context,
-        morphs: true,
-        title: title,
-        style: Style(width: width),
-        builder: (context) => SingleChildScrollView(child: builder(context)),
-      );
+}) => showStyledBottomSheet<T>(
+  context: context,
+  morphs: true,
+  title: title,
+  style: Style(maxWidth: width),
+  builder: (context) => SingleChildScrollView(child: builder(context)),
+);
 
 /// The files of a project in their folders.
 class _FileTree extends StatelessWidget {

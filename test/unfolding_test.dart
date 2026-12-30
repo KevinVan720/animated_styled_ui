@@ -292,7 +292,7 @@ void main() {
     await show(tester, list('abd'));
     expect(top(tester, 'd'), 80);
     expect(height(tester), 120);
-    await wait(tester, 100);
+    await wait(tester, 30);
     final color = await colorIn(tester, 60);
     expect(color.r, inExclusiveRange(green.r + 0.1, 0.95));
     await tester.pumpAndSettle();

@@ -19,6 +19,7 @@ Every component does the same thing in three layers:
 | `lib/src/` | What several of them share |
 | `test/support/groups/` | All components, for the tests that go through them |
 | `test/pictures/` | What they look like without a style |
+| `skills/` | What a coding agent gets to know about the package |
 
 ## A component, step by step
 
@@ -101,6 +102,24 @@ Some styles are for everything of a kind: `fields`, `boxes`, `popups` and
 
 If a part has the form of another one, but colors of its own, use `formOf`: all
 buttons have the shape and the size of the `button`.
+
+## The guide for coding agents
+
+`skills/animated-styled-ui-screens/` tells an agent how to build an app with this
+package. `SKILL.md` is written by hand, and so are `app.md`, `form.md` and `look.md` in
+`references/`. All code in them is from `test/support/skill/`, where the tests run it. So
+change it there, too. The two files in `assets/` are for the app of the reader.
+`skill_test` compares them with those that run here.
+
+Everything else in `references/` is made out of the comments in the code. Do this again
+whenever you have changed a parameter or the docs of something that apps use:
+
+```sh
+dart run tool/update_skill.dart
+```
+
+`skill_test` says if somebody has forgotten that, and if the guide names something that
+isn't there.
 
 ## Names
 

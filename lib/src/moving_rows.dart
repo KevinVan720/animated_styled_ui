@@ -2,6 +2,7 @@ import 'dart:math' show max;
 import 'dart:ui' show clampDouble, lerpDouble;
 
 import 'package:animated_styled_ui/src/motions.dart';
+import 'package:animated_styled_ui/src/part_key.dart';
 import 'package:animated_styled_ui/src/reader.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -66,7 +67,7 @@ class _MovingRowsState extends State<MovingRows>
     _changes++;
     _gone = [
       for (final child in [..._gone, ...oldWidget.children])
-        if (!there.contains(child.key)) child,
+        if (!there.contains(child.key) && _canStay(child.key!)) child,
     ];
     _end = _clock.now + time;
     if (!_ticker.isActive) {
@@ -74,6 +75,12 @@ class _MovingRowsState extends State<MovingRows>
       _ticker.start();
     }
   }
+
+  /// Whether a row that is gone can stay until it has faded away.
+  ///
+  /// One with a [GlobalKey] of the app can be somewhere else already. But if
+  /// the key itself is one, it is from the list, and only used here.
+  static bool _canStay(Key key) => key is GlobalKey || !PartKey.isUnique(key);
 
   void _onTick(Duration elapsed) {
     _clock.now = laterOf(_clock.now, _start + elapsed);

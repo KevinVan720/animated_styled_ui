@@ -1,6 +1,7 @@
 import 'package:animated_styled_ui/src/changing_parts.dart';
 import 'package:animated_styled_ui/src/components/button.dart';
 import 'package:animated_styled_ui/src/components/tooltip.dart';
+import 'package:animated_styled_ui/src/confirming.dart';
 import 'package:animated_styled_ui/src/theme.dart';
 import 'package:animated_styled_widget/animated_styled_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -38,6 +39,7 @@ class StyledIconButton extends StatelessWidget {
     required this.semanticLabel,
     required this.onPressed,
     this.onLongPress,
+    this.busy = false,
     this.selected,
     this.showTooltip = true,
     this.tooltipPlacement = RawTooltipPlacement.defaultPlacement,
@@ -59,6 +61,11 @@ class StyledIconButton extends StatelessWidget {
   /// Called if somebody holds the button for a while. Then a finger can't open
   /// the tooltip any more.
   final VoidCallback? onLongPress;
+
+  /// Whether it is still doing what somebody has pressed it for. Then a line runs
+  /// around in the place of the [icon], and nobody can press it again. See
+  /// [StyledButton.busy].
+  final bool busy;
 
   /// Whether it is on. With null, it doesn't stay on.
   final bool? selected;
@@ -85,6 +92,7 @@ class StyledIconButton extends StatelessWidget {
     style: style,
     onPressed: onPressed,
     onLongPress: onLongPress,
+    isBusy: busy,
     selected: selected ?? false,
     isToggle: selected != null,
     around: (button) => OptionalTooltip(
@@ -95,7 +103,7 @@ class StyledIconButton extends StatelessWidget {
     semanticLabel: semanticLabel,
     focusNode: focusNode,
     autofocus: autofocus,
-    child: ChangingChild(given: icon),
+    child: ChangingChild(given: busy ? const BusySign(canGrow: false) : icon),
   );
 
   @override
@@ -103,6 +111,7 @@ class StyledIconButton extends StatelessWidget {
     super.debugFillProperties(properties);
     properties
       ..add(StringProperty('semanticLabel', semanticLabel))
+      ..add(FlagProperty('busy', value: busy, ifTrue: 'busy'))
       ..add(DiagnosticsProperty<bool>('selected', selected, defaultValue: null))
       ..add(
         FlagProperty(

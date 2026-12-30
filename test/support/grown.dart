@@ -36,12 +36,20 @@ final growing =
       'A bottom sheet': (context, {morphs}) => showStyledBottomSheet(
         context: context,
         morphs: morphs,
+        dialogFrom: null,
+        title: 'Title',
+        builder: (_) => const SizedBox(height: 200, child: Text('Inside')),
+      ),
+      'A sheet in the middle': (context, {morphs}) => showStyledBottomSheet(
+        context: context,
+        morphs: morphs,
         title: 'Title',
         builder: (_) => const SizedBox(height: 200, child: Text('Inside')),
       ),
       'A sheet with heights': (context, {morphs}) => showStyledBottomSheet(
         context: context,
         morphs: morphs,
+        dialogFrom: null,
         title: 'Title',
         heightFractions: const [0.5, 1],
         builder: (_) => const Text('Inside'),

@@ -305,6 +305,12 @@ class _StyledRadioState<T extends Object> extends State<StyledRadio<T>> {
       plain: plainChoice(
         base,
         isMarked: states.contains(WidgetState.selected),
+        mark: givenColorOf(
+          context,
+          part: (theme) => theme.radioMark,
+          own: widget.markStyle,
+          states: states,
+        ),
       ).merge(const Style(shape: CircleBorder())),
       part: (theme) => theme.radio,
       own: widget.style,

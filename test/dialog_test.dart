@@ -673,6 +673,7 @@ void main() {
     }) => page(
       (context) => showStyledBottomSheet<String>(
         context: context,
+        dialogFrom: null,
         heightFractions: heightFractions,
         enableDrag: enableDrag,
         style: const Style(color: blue),
@@ -750,6 +751,7 @@ void main() {
         page(
           (context) => showStyledBottomSheet<void>(
             context: context,
+            dialogFrom: null,
             style: const Style(color: blue),
             builder: (context) =>
                 const SizedBox(height: 2000, child: Text('In the sheet')),
@@ -976,14 +978,12 @@ void main() {
         final first = find.text('The first line');
         final start = tester.getRect(first).top;
         // The first time, there is something beside the title that has the
-        // focus: the handle of the bottom sheet, or the button of the other
-        // one.
+        // focus: the button of the side sheet.
         await tester.pressKey(LogicalKeyboardKey.tab);
         await tester.pressKey(LogicalKeyboardKey.pageDown);
         expect(tester.getRect(first).top, lessThan(start - 200));
         await tester.pressKey(LogicalKeyboardKey.pageUp);
         expect(tester.getRect(first).top, start);
-        if (name == 'a bottom sheet') return;
         await tester.tapAt(const Offset(5, 5));
         await tester.pumpAndSettle();
         await open(tester);

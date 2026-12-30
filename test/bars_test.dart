@@ -57,6 +57,97 @@ void main() {
     );
     final bar = find.byType(StyledSegmentedButton<String>);
 
+    for (final direction in TextDirection.values) {
+      testWidgets('never breaks a word, ${direction.name}', (tester) async {
+        Widget weeks({required double width, double textScale = 1}) => app(
+          direction: direction,
+          textScale: textScale,
+          SizedBox(
+            width: width,
+            child: Keeper<int?>(
+              2,
+              builder: (value, onChanged) => StyledSegmentedButton<int>(
+                options: {
+                  for (final count in [2, 3, 4]) count: Text('$count weeks'),
+                },
+                value: value,
+                onChanged: onChanged,
+                indicatorStyle: const Style(color: green),
+              ),
+            ),
+          ),
+        );
+        final bar = find.byType(StyledSegmentedButton<int>);
+        List<Rect> places() => [
+          for (final count in [2, 3, 4])
+            tester.getRect(find.text('$count weeks')),
+        ];
+        void expectWholeWords() {
+          for (final count in [2, 3, 4]) {
+            final text = tester.renderObject<RenderParagraph>(
+              find.text('$count weeks'),
+            );
+            // Each letter of a word is on the same line.
+            final tops = {
+              for (final box in text.getBoxesForSelection(
+                const TextSelection(baseOffset: 2, extentOffset: 7),
+              ))
+                box.top,
+            };
+            expect(tops, hasLength(1));
+          }
+        }
+
+        // All in one line, then with two lines each.
+        for (final width in [400.0, 310.0]) {
+          await tester.pumpWidget(weeks(width: width));
+          await tester.pumpAndSettle();
+          expect({for (final place in places()) place.top}, hasLength(1));
+          expect(tester.getSize(bar).width, width);
+          expectWholeWords();
+        }
+
+        // Nothing fits any more.
+        for (final (width, textScale) in [(290.0, 1.0), (400.0, 2.0)]) {
+          await tester.pumpWidget(weeks(width: width, textScale: textScale));
+          await tester.pumpAndSettle();
+          expectWholeWords();
+          final [one, two, three] = places();
+          expect(one.bottom, lessThan(two.top));
+          expect(two.bottom, lessThan(three.top));
+          expect(two.center.dx, one.center.dx);
+          expect(tester.getSize(bar).width, width);
+          expect(
+            indicator(
+              tester,
+              bar,
+              green,
+            ).contains(tester.kept<int?>() == 2 ? one.center : three.center),
+            isTrue,
+          );
+          // Somebody can tap beside the words.
+          await tester.tapAt(
+            Offset(tester.getRect(bar).left + 8, three.center.dy),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.kept<int?>(), 4);
+          expect(indicator(tester, bar, green).contains(three.center), isTrue);
+        }
+
+        // The arrow keys still go through all of them.
+        await tester.pressKey(LogicalKeyboardKey.tab);
+        final back = direction == TextDirection.ltr
+            ? LogicalKeyboardKey.arrowLeft
+            : LogicalKeyboardKey.arrowRight;
+        await tester.pressKey(back);
+        expect(tester.kept<int?>(), 3);
+        await tester.pressKey(LogicalKeyboardKey.arrowUp);
+        expect(tester.kept<int?>(), 2);
+        await tester.pressKey(LogicalKeyboardKey.arrowDown);
+        expect(tester.kept<int?>(), 3);
+      });
+    }
+
     testWidgets('has segments of the same size, and a box that moves', (
       tester,
     ) async {
@@ -194,13 +285,11 @@ void main() {
         final last = indicator(tester, bar, green);
         final isRight = direction == TextDirection.rtl;
         expect(isRight ? last.left - box.left : box.right - last.right, 3);
-        // Then each word has to break.
+        // Then each of them gets a line, even if a word is too long for that.
         await show(200);
         expect(tester.takeException(), isNull);
         expect(tester.getSize(bar).width, 200);
-        final [all, waiting, today] = widths();
-        expect(waiting, allOf(greaterThan(today), greaterThan(all)));
-        expect(all + waiting + today, moreOrLessEquals(194));
+        expect(widths(), [194, 194, 194]);
       }
     });
 

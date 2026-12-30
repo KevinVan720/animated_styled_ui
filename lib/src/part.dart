@@ -83,10 +83,12 @@ class Part extends StatelessWidget {
         states: states,
         startsHidden: false,
         animations: [
-          Keyframes([
-            closedLookIn(context, look.hidden ?? const Style(opacity: 0))!,
-            const Style(),
-          ], timeline: StyleTimeline.animation(open)),
+          if (closedLookIn(context, look.hidden ?? const Style(opacity: 0))
+              case final closed? when closed != const Style())
+            Keyframes([
+              closed,
+              const Style(),
+            ], timeline: StyleTimeline.animation(open)),
         ],
         ground: ground,
         child: child,

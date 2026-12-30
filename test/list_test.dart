@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/app.dart';
 import 'support/film.dart';
 import 'support/fonts.dart';
+import 'support/pixels.dart';
 
 void main() {
   final tile = find.byType(StyledListTile);
@@ -662,6 +663,58 @@ void main() {
       }
     });
 
+    testWidgets('lets a row go to somewhere else at once', (tester) async {
+      // For example to another list. It keeps its state on the way there.
+      final row = GlobalKey();
+      Widget lists({required bool isDone}) => inBox(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final has in [!isDone, isDone])
+              StyledListSection(
+                children: [
+                  const StyledListTile(title: Text('A')),
+                  if (has) StyledListTile(key: row, title: const Text('B')),
+                ],
+              ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(lists(isDone: false));
+      for (final isDone in [true, false, true]) {
+        await tester.pumpWidget(lists(isDone: isDone));
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.byKey(row), findsOne);
+        await tester.pumpAndSettle();
+        expect(find.text('B'), findsOne);
+      }
+    });
+
+    testWidgets('has the same color in all of its rows', (tester) async {
+      // Two layers of this would be darker than one.
+      await tester.pumpWidget(
+        pictured(
+          inBox(rows(['A', 'B'], style: const Style(color: Color(0x40FF0000)))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<Color> color() async =>
+          (await exactPicture(tester))
+              .at(tester.getRect(tile.first).centerRight.translate(-20, 0));
+      final before = await color();
+      expect(before.g, moreOrLessEquals(0.75, epsilon: 0.01));
+      await tester.pumpWidget(
+        pictured(
+          inBox(rows(['B', 'A'], style: const Style(color: Color(0x40FF0000)))),
+        ),
+      );
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        // The line between them can be there, too.
+        expect((await color()).g, greaterThan(0.7));
+      }
+    });
+
     testWidgets('has rows with the corners of its box', (tester) async {
       Future<List<ShapeBorder?>> shapes(
         ShapeBorder shape, {
@@ -899,6 +952,104 @@ void main() {
       expect(find.text('There are 2 more'), findsNothing);
       expect(find.text('There are 12 more'), findsOne);
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('has rows that move when they are sorted', (tester) async {
+      tester.resize(const Size(420, 420));
+      Widget page(List<String> names) =>
+          filmed(inBox(rows(names, style: const Style(color: paper))));
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      await tester.pumpWidget(page(['A', 'B', 'C']));
+      final box = tester.getSize(find.byType(StyledListSection));
+      final places = {
+        for (final name in ['A', 'B', 'C']) name: top(name),
+      };
+      for (final names in [
+        ['C', 'A', 'B'],
+        ['A', 'B', 'C'],
+        ['C', 'B', 'A'],
+      ]) {
+        final last = {...places};
+        final change = await film(
+          tester,
+          () => tester.pumpWidget(page(names)),
+          onFrame: (_) {
+            for (final name in names) {
+              expect((top(name) - last[name]!).abs(), lessThan(30));
+              last[name] = top(name);
+            }
+            expect(tester.getSize(find.byType(StyledListSection)), box);
+          },
+        );
+        expectSmooth(change, '$names');
+        await tester.pumpAndSettle();
+        for (final name in names) {
+          places[name] = top(name);
+        }
+        expect(
+          (names.toList()..sort((a, b) => places[a]!.compareTo(places[b]!))),
+          names,
+        );
+        // There is no line above the first one.
+        expect(
+          tester.getRect(find.byType(StyledListSection)).top,
+          tester
+              .getRect(
+                find.ancestor(of: find.text(names.first), matching: tile),
+              )
+              .top,
+        );
+      }
+    });
+
+    testWidgets('hides a row behind another one on the way', (tester) async {
+      Widget mark(String name, Color color, double left) => Padding(
+        key: ValueKey(name),
+        padding: EdgeInsets.only(left: left, top: 10, bottom: 10),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox.square(
+            key: ValueKey(color),
+            dimension: 20,
+            child: ColoredBox(color: color),
+          ),
+        ),
+      );
+      final one = mark('one', blue, 0), two = mark('two', green, 60);
+      for (final isPlain in [true, false]) {
+        Widget page({required bool isSorted}) => pictured(
+          inBox(
+            StyledListSection(
+              style: isPlain
+                  ? const Style(color: yellow)
+                  : const Style(
+                      gradient: LinearGradient(colors: [yellow, paper]),
+                    ),
+              children: isSorted ? [one, two] : [two, one],
+            ),
+          ),
+        );
+        await tester.pumpWidget(page(isSorted: true));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(page(isSorted: false));
+        // The first one is behind the other one when both are at one place.
+        Rect place(Color color) => tester.getRect(find.byKey(ValueKey(color)));
+        while ((place(blue).top - place(green).top).abs() > 6) {
+          await tester.pump(const Duration(milliseconds: 4));
+        }
+        final pixels = await exactPicture(tester);
+        final seen = {
+          for (final color in [blue, green])
+            color: pixels.at(place(color).center),
+        };
+        expect(
+          seen.entries.where((entry) => entry.key == entry.value),
+          // Behind a gradient, a row can't know its color. So both can be seen.
+          hasLength(isPlain ? 1 : 2),
+          reason: '$seen',
+        );
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('keeps the state of a row that moves', (tester) async {

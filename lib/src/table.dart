@@ -388,6 +388,7 @@ class HeaderRow extends StatelessWidget {
       columns: columns,
       leads: leads,
       bleed: look.bleed,
+      hasWholePixels: true,
       children: [...firsts, ...labels],
     ),
   );
@@ -460,7 +461,9 @@ class HeaderLabel extends StatelessWidget {
                     ? AlignmentDirectional.centerStart
                     : AlignmentDirectional.centerEnd,
                 widthFactor: 1,
-                heightFactor: 1,
+                // It can be higher than a small name. But then this name wouldn't
+                // be on a line with those of the other columns.
+                heightFactor: 0,
                 child: _SortArrow(
                   sort: sort,
                   isHovered: states.contains(WidgetState.hovered),

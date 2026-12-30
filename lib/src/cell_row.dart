@@ -114,6 +114,7 @@ class CellRow extends MultiChildRenderObjectWidget {
     required this.columns,
     this.leads = const [],
     this.bleed = 0,
+    this.hasWholePixels = false,
     required super.children,
   });
 
@@ -128,13 +129,22 @@ class CellRow extends MultiChildRenderObjectWidget {
   /// How much wider the cells are at both sides than their columns.
   final double bleed;
 
+  /// Whether the cells are on whole pixels of the screen. ui_core puts small
+  /// buttons there, so then a text that is one is on a line with the others.
+  final bool hasWholePixels;
+
   /// How much space something in front of the columns takes if it is this
   /// [width] and all of the space for it is open.
   static double leadSpaceFor(double width) => _RenderCellRow.spaceFor(width);
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderCellRow(columns, leads, bleed, Directionality.of(context));
+  RenderObject createRenderObject(BuildContext context) => _RenderCellRow(
+    columns,
+    leads,
+    bleed,
+    Directionality.of(context),
+    _pixelsIn(context),
+  );
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
@@ -142,8 +152,12 @@ class CellRow extends MultiChildRenderObjectWidget {
       ..columns = columns
       ..leads = leads
       ..bleed = bleed
-      ..direction = Directionality.of(context);
+      ..direction = Directionality.of(context)
+      ..pixels = _pixelsIn(context);
   }
+
+  double? _pixelsIn(BuildContext context) =>
+      hasWholePixels ? MediaQuery.devicePixelRatioOf(context) : null;
 }
 
 /// The surroundings of what is in a cell. All digits in a column with numbers
@@ -181,7 +195,13 @@ class _RenderCellRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _CellData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _CellData> {
-  _RenderCellRow(this._columns, this._leads, this._bleed, this._direction);
+  _RenderCellRow(
+    this._columns,
+    this._leads,
+    this._bleed,
+    this._direction,
+    this._pixels,
+  );
 
   ColumnSpaces _columns;
   set columns(ColumnSpaces value) {
@@ -222,6 +242,15 @@ class _RenderCellRow extends RenderBox
   set direction(TextDirection value) {
     if (value == _direction) return;
     _direction = value;
+    markNeedsLayout();
+  }
+
+  /// How many pixels of the screen are in one of ours, if the cells have to be on
+  /// whole ones.
+  double? _pixels;
+  set pixels(double? value) {
+    if (value == _pixels) return;
+    _pixels = value;
     markNeedsLayout();
   }
 
@@ -394,9 +423,13 @@ class _RenderCellRow extends RenderBox
 
     final isMirrored = _direction == TextDirection.rtl;
     void place(RenderBox child, double start) {
+      final free = (size.height - child.size.height) / 2;
       (child.parentData! as _CellData).offset = Offset(
         isMirrored ? width - start - child.size.width : start,
-        (size.height - child.size.height) / 2,
+        switch (_pixels) {
+          final pixels? => (free * pixels + 1e-6).floorToDouble() / pixels,
+          null => free,
+        },
       );
     }
 

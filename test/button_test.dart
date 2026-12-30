@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app.dart';
+import 'support/pixels.dart';
 
 void main() {
   group('StyledButton', () {
@@ -359,6 +360,42 @@ void main() {
       expect(tester.lookIn(find.byType(StyledToggle)).opacity, 0.4);
     });
   });
+
+  for (final accent in [null, blue]) {
+    testWidgets('A mark in a filled button can be seen, '
+        '${accent == null ? 'black' : 'blue'}', (tester) async {
+      for (final mark in [
+        const StyledProgressRing(value: 0.6, semanticLabel: 'Progress'),
+        const StyledProgressBar(value: 0.6, semanticLabel: 'Progress'),
+        const StyledWorkMark(state: RawWorkState.done),
+        const StyledSparkline(values: [3, 1, 2], semanticLabel: 'Visitors'),
+      ]) {
+        await tester.pumpWidget(
+          pictured(
+            app(
+              theme: StyledThemeData(accentColor: accent),
+              StyledButton(
+                onPressed: () {},
+                child: SizedBox.square(dimension: 24, child: mark),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final place = tester.getRect(find.byWidget(mark));
+        final pixels = await exactPicture(tester);
+        final button = pixels.at(place.topLeft);
+        var most = 1.0;
+        for (var y = place.top; y < place.bottom; y++) {
+          for (var x = place.left; x < place.right; x++) {
+            final found = contrast(pixels.at(Offset(x, y)), button);
+            if (found > most) most = found;
+          }
+        }
+        expect(most, greaterThan(3), reason: '$mark');
+      }
+    });
+  }
 
   testWidgets('Icons beside a text grow with the letters', (tester) async {
     const icon = Icon(IconData(0x2b));

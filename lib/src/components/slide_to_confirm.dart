@@ -634,8 +634,9 @@ class _RenderSlide extends RenderBox
     );
     _put(thumb, at + (thumbWidth - thumb.size.width) / 2);
 
-    // If a part of the words is missing, they are on their way out.
-    double visible(double share) => ((share - 0.4) / 0.6).clamp(0, 1);
+    // As soon as a part of the words is missing, they are on their way out. So
+    // nobody sees two halves of them.
+    double visible(double share) => ((share - 0.75) / 0.25).clamp(0, 1);
     final before = alwaysNeedsCompositing;
     _ahead = visible(
       _putWords(

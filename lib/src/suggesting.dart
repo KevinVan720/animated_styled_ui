@@ -157,7 +157,7 @@ class SuggestingState extends State<Suggesting>
       look: lookOf(
         context,
         base: base,
-        plain: plainKey(base),
+        plain: plainKey(context, base),
         part: (theme) => theme.kbd,
         // It has to fit into a line of the text.
         always: Style(

@@ -6,7 +6,6 @@ import 'package:animated_styled_ui/src/floating_list.dart';
 import 'package:animated_styled_ui/src/look.dart';
 import 'package:animated_styled_ui/src/option_finder.dart';
 import 'package:animated_styled_ui/src/option_list.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_core/ui_core.dart' show RawTagInput;

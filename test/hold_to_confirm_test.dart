@@ -117,24 +117,90 @@ void main() {
     });
   }
 
-  testWidgets('It gets empty if somebody lets go too early', (tester) async {
-    var count = 0;
-    await show(tester, coloredHold(onConfirm: () => count++));
-    final hand = await tester.startGesture(tester.getCenter(hold));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await hand.up();
-    await tester.pump();
-    final widths = <double>[];
-    do {
-      widths.add(tester.getSize(partIn(blue)).width);
-      await tester.pump(const Duration(milliseconds: 16));
-    } while (widths.last > 0 && widths.length < 60);
-    expect(widths.length, inExclusiveRange(5, 60));
-    expect(widths, <double>[...widths]..sort((a, b) => b.compareTo(a)));
-    expect(count, 0);
-    await tester.pumpAndSettle();
-  });
+  for (final bounce in [0.0, 0.5]) {
+    testWidgets('It gets empty if somebody lets go too early, with a bounce of '
+        '$bounce', (tester) async {
+      var count = 0;
+      await show(
+        tester,
+        coloredHold(onConfirm: () => count++),
+        theme: StyledThemeData(motion: StyleMotion.spring(bounce: bounce)),
+      );
+      final hand = await tester.startGesture(tester.getCenter(hold));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await hand.up();
+      await tester.pump();
+      final widths = <double>[];
+      for (var frame = 0; frame < 120; frame++) {
+        widths.add(tester.getSize(partIn(blue)).width);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(widths.indexOf(0), inExclusiveRange(5, 60));
+      for (final (index, width) in widths.skip(1).indexed) {
+        // The box around it gets wider for "Keep holding".
+        expect(width, lessThan(widths[index] + 0.1));
+      }
+      expect(widths.last, 0);
+      expect(count, 0);
+      await tester.pumpAndSettle();
+    });
+  }
+
+  for (final MapEntry(key: way, value: press)
+      in <String, Future<void> Function(WidgetTester tester)>{
+        'A click': (tester) => tester.tapAt(tester.getCenter(hold)),
+        'A click of one frame': (tester) async {
+          final hand = await tester.startGesture(tester.getCenter(hold));
+          await tester.pump(const Duration(milliseconds: 16));
+          await hand.up();
+        },
+        'A touch before a list scrolls': (tester) async {
+          final hand = await tester.startGesture(tester.getCenter(hold));
+          await hand.cancel();
+        },
+        'A short press of a key': (tester) =>
+            tester.sendKeyEvent(LogicalKeyboardKey.space),
+      }.entries) {
+    testWidgets('$way never fills it, however often', (tester) async {
+      var count = 0;
+      await show(
+        tester,
+        StyledTheme(
+          data: const StyledThemeData(motion: StyleMotion.spring(bounce: 0.5)),
+          child: StyledHoldToConfirm(
+            label: 'Hold it',
+            onConfirm: () => count++,
+            autofocus: true,
+            fillStyle: const Style(color: blue),
+          ),
+        ),
+      );
+      double full() =>
+          tester.getSize(partIn(blue)).width / tester.getSize(hold).width;
+      for (final pause in [2000, 100, 20, 2000]) {
+        await press(tester);
+        for (var time = 0; time < pause; time += 10) {
+          await tester.pump(const Duration(milliseconds: 10));
+          expect(full(), lessThan(0.05), reason: 'after $time ms');
+          if (time == 100) expect(find.text('Keep holding'), findsWidgets);
+        }
+      }
+      expect(full(), 0);
+      expect(find.text('Hold it'), findsWidgets);
+
+      // And it still takes as long as before.
+      final hand = await tester.startGesture(tester.getCenter(hold));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(full(), moreOrLessEquals(1000 / 1100, epsilon: 0.02));
+      expect(count, 0);
+      await tester.pump(const Duration(milliseconds: 200));
+      await hand.up();
+      await tester.pumpAndSettle();
+      expect(count, 1);
+    });
+  }
 
   for (final (label, how) in [
     ('Hold to send it to Ada', 'keeps its size'),
@@ -205,25 +271,34 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('A key holds it, too', (tester) async {
-    var count = 0;
-    await show(
-      tester,
-      StyledHoldToConfirm(
-        label: 'Hold it',
-        onConfirm: () => count++,
-        autofocus: true,
-      ),
-    );
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(count, 0);
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(count, 1);
-  });
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets('${key.keyLabel} holds it, too', (tester) async {
+      var count = 0;
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await show(
+        tester,
+        StyledHoldToConfirm(
+          label: 'Hold it',
+          onConfirm: () => count++,
+          focusNode: node,
+        ),
+      );
+      // The app gives it the focus.
+      node.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(key);
+      await tester.pump();
+      for (var time = 0; time < 1000; time += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(count, 0);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle();
+      expect(count, 1);
+    });
+  }
 
   testWidgets('It is a button in the theme, with styles of its own', (
     tester,

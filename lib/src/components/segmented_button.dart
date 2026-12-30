@@ -23,7 +23,8 @@ import 'package:ui_core/ui_core.dart';
 /// ```
 ///
 /// An indicator moves behind the chosen one. All options have the same size.
-/// If the parent wants the button to be wider, they share the space.
+/// If the parent wants the button to be wider, they share the space. If there is
+/// too little for their words, they are below each other.
 ///
 /// In a `StyledToggleGroup`, more than one can be chosen.
 class StyledSegmentedButton<T extends Object> extends StatelessWidget {
@@ -241,6 +242,7 @@ class _StripState extends State<_Strip> {
     builder: (context, place) => SegmentStrip(
       place: place,
       direction: widget.direction,
+      canStack: true,
       indicator: widget.indicator,
       segments: widget.segments,
     ),

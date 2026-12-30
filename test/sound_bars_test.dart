@@ -307,7 +307,7 @@ void main() {
       await tester.pumpAndSettle();
       final before = await barsIn(tester);
       await show(tester, message(heard: 0, levels: const [0]));
-      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pump(const Duration(milliseconds: 20));
       final after = await barsIn(tester);
       expect(after, hasLength(20));
       expect(after.first.top, before.first.top);

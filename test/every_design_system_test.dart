@@ -2,12 +2,17 @@
 library;
 
 import 'package:animated_styled_ui/animated_styled_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_core_test/action_sheet.dart';
 import 'package:ui_core_test/avatar_group.dart';
 import 'package:ui_core_test/figures.dart';
+import 'package:ui_core_test/hint.dart';
+import 'package:ui_core_test/key_signs.dart';
 import 'package:ui_core_test/page_keyboard.dart';
+import 'package:ui_core_test/page_time.dart';
+import 'package:ui_core_test/panel_theme.dart';
 import 'package:ui_core_test/status_bar.dart';
 import 'package:ui_core_test/swipe_back.dart';
 import 'package:ui_core_test/tooltip.dart';
@@ -195,6 +200,116 @@ void main() {
       app: ({navigatorKey, builder, home}) =>
           StyledApp(navigatorKey: navigatorKey, builder: builder, home: home),
       route: (builder) => StyledPageRoute<void>(builder: builder),
+    );
+  });
+
+  group('Somebody who wants less motion', () {
+    testPageTime(
+      app: ({navigatorKey, builder, home}) => StyledApp(
+        debugShowCheckedModeBanner: false,
+        navigatorKey: navigatorKey,
+        builder: builder,
+        home: home,
+      ),
+      route: (builder) => StyledPageRoute<void>(builder: builder),
+    );
+  });
+
+  group('A text field', () {
+    testHint(
+      app: _app,
+      field: (hint, minLines, maxLines) => StyledTextField(
+        hintText: hint,
+        minLines: minLines,
+        maxLines: maxLines,
+      ),
+    );
+  });
+
+  group('Keys', () {
+    testKeySigns(
+      app: (home) => StyledApp(home: home),
+      ownTypeface: (home) => StyledApp(
+        theme: const StyledThemeData(textStyle: TextStyle(fontFamily: 'Mine')),
+        home: home,
+      ),
+      parts: () => const [
+        StyledKbd('⌘'),
+        StyledKbd.shortcut(
+          SingleActivator(LogicalKeyboardKey.keyS, meta: true),
+        ),
+      ],
+    );
+  });
+
+  group('What is open', () {
+    testPanelTheme(
+      app: (brightness, home) => StyledApp(brightness: brightness, home: home),
+      // The color of a page and of its texts are for a page.
+      theme: (brightness, child) => StyledTheme(
+        data: switch (brightness) {
+          Brightness.light => const StyledThemeData(
+            pageColor: Color(0xFFFFFFFF),
+            textStyle: TextStyle(color: Color(0xFF1B1B1F)),
+          ),
+          Brightness.dark => const StyledThemeData(
+            pageColor: Color(0xFF121214),
+            textStyle: TextStyle(color: Color(0xFFF2F2F5)),
+          ),
+        },
+        child: StyledScaffold(body: child),
+      ),
+      card: (child) => StyledCard(child: child),
+      panels: {
+        'a sheet': (context, words) => showStyledBottomSheet<void>(
+          context: context,
+          title: 'New task',
+          builder: (context) => Text(words),
+        ),
+        'a side sheet': (context, words) => showStyledSideSheet<void>(
+          context: context,
+          title: 'New task',
+          builder: (context) => Text(words),
+        ),
+        'an action sheet': (context, words) => showStyledActionSheet<void>(
+          context: context,
+          title: 'New task',
+          actions: [StyledAlertAction(label: words)],
+        ),
+        'a dialog': (context, words) => showStyledDialog<void>(
+          context: context,
+          title: 'New task',
+          builder: (context) => Text(words),
+        ),
+        'an alert': (context, words) => showStyledAlert<void>(
+          context: context,
+          title: 'New task',
+          message: words,
+          actions: const [StyledAlertAction(label: 'OK')],
+        ),
+        'a command palette': (context, words) => showStyledCommandPalette(
+          context: context,
+          commands: [StyledCommand(label: words, onPressed: () {})],
+        ),
+      },
+      controls: {
+        'a select': (words) => StyledSelect<String>(
+          options: {'a': 'Rename', 'b': words},
+          value: 'a',
+          onChanged: (_) {},
+        ),
+        'a menu': (words) => StyledMenuButton(
+          items: [
+            StyledMenuItem(label: 'Rename', onPressed: () {}),
+            StyledMenuItem(label: words, onPressed: () {}),
+          ],
+          child: const Text('More'),
+        ),
+        'a popover': (words) => StyledPopover(
+          builder: (context, close) => Text(words),
+          child: const Text('More'),
+        ),
+      },
     );
   });
 

@@ -17,6 +17,17 @@ moves there smoothly.
 flutter pub add animated_styled_ui
 ```
 
+If a coding agent works on your app, give it the guide that comes with the package. It
+says which component is for what, what each of them can do, how to give an app its own
+look, and how to check a page:
+
+```sh
+dart run skills@ get --skill animated-styled-ui-screens
+```
+
+If your app has no folder for your agent yet, add `--agent claude`, `cursor`, `codex` or
+another one that this command knows. Run it again whenever you upgrade the package.
+
 ## A first app
 
 ```dart
@@ -166,7 +177,8 @@ What you leave out fits what you set:
 - **Texts and marks can be read on any color.** On a yellow button, the text is black,
   and on a blue one, white. If you give a text a color, it keeps it.
 - **Your accent color can be read, too.** In a link, it gets a little darker on a light
-  page, and a little lighter on a dark one.
+  page, and a little lighter on a dark one. In a card with that color, a filled button
+  has the color of the texts there.
 - **States show on any color.** Under a mouse, everything gets a little darker or
   lighter. What is chosen, wrong, disabled or has the focus still looks like that, until
   you give it a style for it.
@@ -214,9 +226,9 @@ showStyledDialog(
 );
 ```
 
-If somebody has asked their device for less motion, all of this only fades, thumbs are
-at their new place at once, and nothing bounces. Without any animations, everything
-changes at once.
+If somebody has asked their device for less motion, all of this only fades for a tenth of
+a second, thumbs are at their new place at once, and nothing bounces. Without any
+animations, everything changes at once.
 
 ### Buttons that turn into what they open
 
@@ -362,6 +374,10 @@ final isSure = await showStyledAlert(
 
 `showStyledDialog`, `showStyledBottomSheet` and `showStyledSideSheet` are for your own
 content. `Navigator.pop(context, value)` closes them, as in Flutter.
+
+On a phone, a sheet is at the bottom, close to a thumb. In a window that is at least 600
+wide, it is in the middle, like a dialog. `dialogFrom` is that width, and with null, a
+sheet is always at the bottom.
 
 For a step that should never happen by accident, there is something to slide, too:
 

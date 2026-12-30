@@ -644,9 +644,13 @@ void main() {
               StyledButton(onPressed: () {}, child: const Text('Save')),
             ),
           );
-          expect(tester.lookIn(find.byType(StyledButton)).color, accent);
+          final color = tester.lookIn(find.byType(StyledButton)).color!;
+          // On a white page, nobody would see a white button.
+          final isHidden = accent == (isDark ? ink : paper);
+          expect(color, isHidden ? isNot(accent) : accent);
+          expect(contrast(color, isDark ? ink : paper), greaterThan(1.5));
           expect(
-            contrast(accent, tester.textStyleOf('Save').color!),
+            contrast(color, tester.textStyleOf('Save').color!),
             greaterThanOrEqualTo(4.5),
             reason: '$accent',
           );
